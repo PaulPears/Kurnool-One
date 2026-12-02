@@ -27,26 +27,71 @@ export default function RefundPolicyPage() {
             </div>
             <h1 className="text-3xl font-black text-slate-900 tracking-tight">Refund & Cancellation Policy</h1>
             <p className="text-xs text-slate-500">
-              Last Updated: December 2026 • Applicable to Paid Business &amp; Professional Visibility Plans
+              Last Updated: December 2026 • Operated by <strong className="text-slate-700">M PAUL PEARS</strong> • Applicable to Paid Business &amp; Professional Visibility Plans
             </p>
           </div>
 
           <section className="space-y-3">
-            <h2 className="text-base font-bold text-slate-900">1. Listing Subscription Fees</h2>
+            <h2 className="text-base font-bold text-slate-900">1. Listing Subscription Plans &amp; Transparent Pricing (INR)</h2>
             <p className="text-xs text-slate-600 leading-relaxed">
-              Kurnool One offers paid visibility plans — <strong>6-Month Standard</strong> and <strong>1-Year Featured / Elite</strong> packages for local businesses and skilled professionals — providing priority search ranking, direct WhatsApp inquiries, and offer/bazaar publishing privileges. All fees are one-time term payments in Indian Rupees (INR) with no automatic recurring debit.
+              Kurnool One offers optional paid visibility plans for local businesses and skilled professionals in Kurnool, providing priority search ranking, direct WhatsApp inquiries, verified badges, and offer/bazaar publishing privileges. All fees are one-time term payments in Indian Rupees (INR) with <strong>no automatic recurring debit</strong>.
+            </p>
+            <div className="overflow-x-auto rounded-2xl border border-slate-200">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-slate-50 text-slate-700 border-b border-slate-200">
+                  <tr>
+                    <th className="px-4 py-3 font-bold">Plan Name</th>
+                    <th className="px-4 py-3 font-bold">Category</th>
+                    <th className="px-4 py-3 font-bold">Validity</th>
+                    <th className="px-4 py-3 font-bold">Price (INR)</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 text-slate-700">
+                  <tr>
+                    <td className="px-4 py-3 font-semibold text-slate-900">Standard Business Listing</td>
+                    <td className="px-4 py-3">Local Business</td>
+                    <td className="px-4 py-3">6 Months (180 Days)</td>
+                    <td className="px-4 py-3 font-bold text-slate-900">₹399</td>
+                  </tr>
+                  <tr>
+                    <td className="px-4 py-3 font-semibold text-slate-900">Premium Featured Business</td>
+                    <td className="px-4 py-3">Local Business</td>
+                    <td className="px-4 py-3">1 Year (365 Days)</td>
+                    <td className="px-4 py-3 font-bold text-slate-900">₹999</td>
+                  </tr>
+                  <tr>
+                    <td className="px-4 py-3 font-semibold text-slate-900">Standard Pro Listing</td>
+                    <td className="px-4 py-3">Skilled Professional</td>
+                    <td className="px-4 py-3">6 Months (180 Days)</td>
+                    <td className="px-4 py-3 font-bold text-slate-900">₹199</td>
+                  </tr>
+                  <tr>
+                    <td className="px-4 py-3 font-semibold text-slate-900">Elite Pro Listing</td>
+                    <td className="px-4 py-3">Skilled Professional</td>
+                    <td className="px-4 py-3">1 Year (365 Days)</td>
+                    <td className="px-4 py-3 font-bold text-slate-900">₹499</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <section className="space-y-3">
+            <h2 className="text-base font-bold text-slate-900">2. Service Delivery / Shipping Policy (Digital Services)</h2>
+            <p className="text-xs text-slate-600 leading-relaxed">
+              Kurnool One provides purely digital directory and visibility services. Paid listing upgrades, verified/featured badges, and dashboard features are activated <strong>digitally and instantaneously</strong> upon successful payment confirmation from Razorpay (or within 15 minutes in case of bank/UPI confirmation delay). <strong>No physical goods or shipping are involved.</strong>
             </p>
           </section>
 
           <section className="space-y-3">
-            <h2 className="text-base font-bold text-slate-900">2. Cancellation & Non-Renewal</h2>
+            <h2 className="text-base font-bold text-slate-900">3. Cancellation &amp; Non-Renewal</h2>
             <p className="text-xs text-slate-600 leading-relaxed">
               Because paid plans are non-recurring, you will not be auto-charged when your 6-month or 1-year term ends. To request early deactivation of a listing or assistance with billing, contact our support team at <a href="mailto:kurnoolone1@gmail.com" className="text-blue-600 font-bold hover:underline">kurnoolone1@gmail.com</a>. After a paid term expires, the listing automatically reverts to the Free tier unless renewed.
             </p>
           </section>
 
           <section className="space-y-3">
-            <h2 className="text-base font-bold text-slate-900">3. Refund Eligibility (7-Day Window)</h2>
+            <h2 className="text-base font-bold text-slate-900">4. Refund Eligibility (7-Day Window)</h2>
             <p className="text-xs text-slate-600 leading-relaxed">
               Once a paid listing is activated, subscription fees are generally non-refundable. However, a full refund will be issued if you experience a <strong>duplicate charge</strong> or a <strong>verified technical activation failure</strong> and report it within <strong>7 days of payment</strong> to <a href="mailto:kurnoolone1@gmail.com" className="text-blue-600 font-bold hover:underline">kurnoolone1@gmail.com</a> with your Razorpay Payment ID.
             </p>
@@ -56,10 +101,16 @@ export default function RefundPolicyPage() {
           </section>
 
           <section className="space-y-3">
-            <h2 className="text-base font-bold text-slate-900">4. Non-Refundable Scenarios</h2>
+            <h2 className="text-base font-bold text-slate-900">5. Non-Refundable Scenarios</h2>
             <p className="text-xs text-slate-600 leading-relaxed">
               Refunds will not be issued for listings suspended due to fraud, deceptive advertising, or violation of Kurnool One community terms.
             </p>
+          </section>
+
+          <section className="space-y-2 border-t border-slate-100 pt-5 text-xs text-slate-600">
+            <p><strong>Merchant / Operator:</strong> M PAUL PEARS (Kurnool One)</p>
+            <p><strong>Operating Address:</strong> 44-72-A2, Prakash Nagar, Kurnool, Andhra Pradesh – 518004, India</p>
+            <p><strong>Support Email:</strong> <a href="mailto:kurnoolone1@gmail.com" className="text-blue-600 font-bold hover:underline">kurnoolone1@gmail.com</a> • <strong>Phone / WhatsApp:</strong> +91 77805 33086</p>
           </section>
         </div>
       </div>

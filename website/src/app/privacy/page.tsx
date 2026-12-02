@@ -124,9 +124,9 @@ export default function PrivacyPolicyPage() {
           <section className="space-y-3 border-t border-slate-100 pt-6">
             <h2 className="text-base font-bold text-slate-900">6. Grievance Officer (IT Rules 2021)</h2>
             <div className="text-xs text-slate-600 space-y-1 bg-slate-50 p-4 rounded-xl border border-slate-200">
-              <p><strong>Designation:</strong> Resident Grievance Officer</p>
-              <p><strong>Entity:</strong> Kurnool One Platform</p>
-              <p><strong>Location:</strong> Kurnool, Andhra Pradesh 518002, India</p>
+              <p><strong>Officer:</strong> M PAUL PEARS (Resident Grievance Officer)</p>
+              <p><strong>Entity:</strong> Kurnool One Platform (Operated by M PAUL PEARS)</p>
+              <p><strong>Address:</strong> 44-72-A2, Prakash Nagar, Kurnool, Andhra Pradesh – 518004, India</p>
               <p><strong>Email:</strong> <a href="mailto:kurnoolone1@gmail.com" className="text-blue-600 hover:underline">kurnoolone1@gmail.com</a></p>
               <p><strong>Response Turnaround:</strong> Acknowledged within 24 hours, resolved within 15 days.</p>
             </div>
