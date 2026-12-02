@@ -123,7 +123,11 @@ export default function Footer() {
             <div className="space-y-3 text-sm">
               <div className="flex items-start gap-2.5">
                 <MapPin className="w-4 h-4 text-blue-600 shrink-0 mt-1" />
-                <span>Kurnool City, Andhra Pradesh 518001, India</span>
+                <span>44-72-A2, Prakash Nagar, Kurnool, Andhra Pradesh – 518004, India</span>
+              </div>
+              <div className="flex items-center gap-2.5">
+                <Phone className="w-4 h-4 text-emerald-600 shrink-0" />
+                <span>+91 77805 33086</span>
               </div>
               <div className="flex items-center gap-2.5">
                 <Mail className="w-4 h-4 text-blue-600 shrink-0" />
@@ -140,18 +144,22 @@ export default function Footer() {
         {/* Bottom Bar */}
         <div className="mt-14 pt-8 border-t border-slate-200 flex flex-col md:flex-row items-center justify-between text-xs text-slate-500 gap-4">
           <p>© {new Date().getFullYear()} Kurnool One (కర్నూలు వన్). All rights reserved.</p>
-          <div className="flex flex-wrap items-center justify-center gap-4 text-xs font-semibold text-slate-600">
+          <div className="flex flex-wrap items-center justify-center gap-3 text-xs font-semibold text-slate-600">
+            <Link href="/pricing" className="hover:text-blue-600 transition">Pricing</Link>
+            <span>•</span>
             <Link href="/privacy" className="hover:text-blue-600 transition">Privacy Policy</Link>
             <span>•</span>
-            <Link href="/terms" className="hover:text-blue-600 transition">Terms of Service</Link>
+            <Link href="/terms" className="hover:text-blue-600 transition">Terms &amp; Conditions</Link>
             <span>•</span>
-            <Link href="/refund-policy" className="hover:text-blue-600 transition">Refunds</Link>
+            <Link href="/shipping-policy" className="hover:text-blue-600 transition">Shipping Policy</Link>
+            <span>•</span>
+            <Link href="/refund-policy" className="hover:text-blue-600 transition">Cancellation &amp; Refunds</Link>
             <span>•</span>
             <Link href="/disclaimer" className="hover:text-blue-600 transition">Disclaimer</Link>
             <span>•</span>
             <Link href="/delete-account" className="hover:text-rose-600 transition">Delete Account</Link>
             <span>•</span>
-            <Link href="/contact" className="hover:text-blue-600 transition">Grievance / Contact</Link>
+            <Link href="/contact" className="hover:text-blue-600 transition">Contact Us</Link>
           </div>
           <div className="flex items-center gap-1">
             <span>Built with</span>
