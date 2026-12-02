@@ -28,7 +28,7 @@ export default function PrivacyPolicyPage() {
             </div>
             <h1 className="text-3xl font-black text-slate-900 tracking-tight">Privacy Policy</h1>
             <p className="text-xs text-slate-500">
-              Last Updated: September 2026 | Effective for Kurnool One Android App and KurnoolOne.com
+              Last Updated: December 2026 • Operated by <strong className="text-slate-700">M PAUL PEARS</strong> • Effective for Kurnool One Android App and KurnoolOne.com
             </p>
           </div>
 
@@ -36,7 +36,7 @@ export default function PrivacyPolicyPage() {
           <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-900 leading-relaxed">
             <p className="font-bold mb-1">Government Non-Affiliation Disclaimer:</p>
             <p>
-              Kurnool One is an independent private digital city directory and community discovery platform operated by local technology entrepreneurs. It is <strong>NOT affiliated with, authorized by, endorsed by, or in any way officially connected</strong> with the Government of Andhra Pradesh, Kurnool Municipal Corporation (KMC), or the District Collectorate of Kurnool.
+              Kurnool One is an independent private digital city directory and community discovery platform operated by <strong>M PAUL PEARS</strong>. It is <strong>NOT affiliated with, authorized by, endorsed by, or in any way officially connected</strong> with the Government of Andhra Pradesh, Kurnool Municipal Corporation (KMC), or the District Collectorate of Kurnool.
             </p>
           </div>
 
@@ -44,20 +44,23 @@ export default function PrivacyPolicyPage() {
           <section className="space-y-3">
             <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
               <Eye className="w-5 h-5 text-blue-600" />
-              1. Information We Collect
+              1. Information We Collect (Mobile App &amp; Website)
             </h2>
             <p className="text-sm text-slate-600 leading-relaxed">
-              We collect information to provide local city directory services, verify shop owners, and facilitate contact between Kurnool citizens and verified local professionals:
+              We collect only the information necessary to provide local city directory services, verify shop owners and skilled professionals, and facilitate direct contact on both the <strong>Kurnool One Android App</strong> and <strong>KurnoolOne.com</strong>:
             </p>
             <ul className="list-disc pl-5 space-y-2 text-xs text-slate-600 leading-relaxed">
               <li>
-                <strong>Mobile Phone Number:</strong> Used as the primary identity credential for Business and Professional accounts to prevent fraudulent listings and impersonation.
+                <strong>Account &amp; Identity Data (App &amp; Website):</strong> Mobile phone number (OTP verification), Google Sign-In / email address, display name, and optional <strong>Partner Program UPI ID</strong> (voluntarily provided by referral partners solely for commission payouts).
               </li>
               <li>
-                <strong>Business & Professional Listing Data:</strong> Storefront names, trade categories, operational hours, shop addresses, photos, service areas, and consultation fees voluntarily provided for public directory display.
+                <strong>Business, Professional &amp; Community Listing Data (App &amp; Website):</strong> Storefront names, trade categories, operational hours, addresses, photos, service areas, consultation fees, offers, Kurnool Bazaar classifieds, rental listings, and voluntary Blood Donor contact details submitted for public display.
               </li>
               <li>
-                <strong>Device & Network Information:</strong> App version, operating system, and anonymous crash logs strictly for app performance diagnostics.
+                <strong>Mobile App Permissions &amp; Device Data (Android App Only):</strong> Optional <strong>Camera &amp; Photo Gallery</strong> access (when uploading listing/offer/bazaar photos), optional <strong>Approximate/Precise Location</strong> (for nearby listings), <strong>Push Notifications</strong> via Firebase Cloud Messaging (lead alerts &amp; city updates), Android Advertising ID (via Google AdMob), and anonymous crash diagnostics.
+              </li>
+              <li>
+                <strong>Website Session Data (KurnoolOne.com Only):</strong> Browser <code>localStorage</code> and essential session cookies strictly for Firebase Authentication state and UI preferences. The website does not use third-party behavioral ad-tracking cookies.
               </li>
             </ul>
           </section>
@@ -76,19 +79,19 @@ export default function PrivacyPolicyPage() {
             </p>
           </section>
 
-          {/* Section 3: Credential Separation */}
+          {/* Section 3: Account Roles & Listing Verification */}
           <section className="space-y-3">
             <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
               <FileText className="w-5 h-5 text-blue-600" />
-              3. Business vs Professional Credential Exclusivity
+              3. Account Roles &amp; Listing Verification
             </h2>
             <p className="text-sm text-slate-600 leading-relaxed">
-              To prevent misrepresentation and maintain high directory trust, Kurnool One enforces strict role exclusivity:
+              To maintain high directory trust across both the Android App and Website, Kurnool One distinguishes between Citizen accounts, commercial Business listings, and individual Professional profiles:
             </p>
             <ul className="list-disc pl-5 space-y-1 text-xs text-slate-600">
-              <li>A mobile number registered as a commercial Business cannot register or sign in as an individual Professional.</li>
-              <li>A mobile number registered as a Professional cannot register or sign in as a Business.</li>
-              <li>Separate credentials are required if an individual operates both an enterprise and a personal practice.</li>
+              <li>Eligible users may maintain a Citizen profile, a commercial Business listing, an individual Professional profile, or both under the same verified account if they legitimately operate both.</li>
+              <li>All commercial establishments must list under Business, and solo specialists (Doctors, Advocates, Technicians, Freelancers) must list under Professional.</li>
+              <li>Listings are subject to moderation and verification to prevent impersonation or spam.</li>
             </ul>
           </section>
 

@@ -117,20 +117,20 @@ export default function TermsScreen({ navigation }: any) {
           </Text>
           <Text style={styles.bodyText}>
             {language === 'en'
-              ? 'Paid visibility plans (6-Month Standard and 1-Year Featured/Elite plans for Businesses and Professionals) are processed securely via Razorpay and activated upon payment verification. Subscriptions do not auto-renew. Once activated, fees are generally non-refundable except in cases of duplicate charge or verified technical activation failure reported within 7 days to kurnoolone1@gmail.com. Approved refunds are returned to the original payment method within 5–7 business days.'
-              : 'చెల్లింపు ప్లాన్‌లు (6 నెలల స్టాండర్డ్ మరియు 1 సంవత్సరం ఫీచర్డ్/ఎలైట్) Razorpay ద్వారా సురక్షితంగా ప్రాసెస్ చేయబడతాయి. ఆటో-రెన్యూవల్ ఉండదు. డబుల్ పేమెంట్ లేదా సాంకేతిక లోపం జరిగితే 7 రోజులలోపు kurnoolone1@gmail.com కు తెలియజేస్తే 5–7 పనిదినాల్లో రీఫండ్ చేయబడుతుంది.'}
+              ? 'Paid visibility plans — Business (₹399 / 6 months; ₹999 / 1 year) and Professional (₹199 / 6 months; ₹499 / 1 year) — are processed securely via Razorpay and activated digitally upon payment confirmation (no physical shipping applies). Subscriptions do not auto-renew. Once activated, fees are generally non-refundable except in cases of duplicate charge or verified technical activation failure reported within 7 days to kurnoolone1@gmail.com. Approved refunds are returned to the original payment method within 5–7 business days.'
+              : 'చెల్లింపు ప్లాన్‌లు — వ్యాపారం (₹399 / 6 నెలలు; ₹999 / 1 సంవత్సరం) మరియు ప్రొఫెషనల్స్ (₹199 / 6 నెలలు; ₹499 / 1 సంవత్సరం) — Razorpay ద్వారా సురక్షితంగా ప్రాసెస్ చేయబడతాయి. ఆటో-రెన్యూవల్ ఉండదు. డబుల్ పేమెంట్ లేదా సాంకేతిక లోపం జరిగితే 7 రోజులలోపు kurnoolone1@gmail.com కు తెలియజేస్తే 5–7 పనిదినాల్లో రీఫండ్ చేయబడుతుంది.'}
           </Text>
         </View>
 
         {/* Section 6 */}
         <View style={[styles.section, { borderBottomWidth: 0 }]}>
           <Text style={styles.sectionHeading}>
-            {language === 'en' ? '6. Jurisdiction & Applicable Law' : '6. న్యాయ పరిధి'}
+            {language === 'en' ? '6. Jurisdiction & Operator Details' : '6. న్యాయ పరిధి & నిర్వాహకుల వివరాలు'}
           </Text>
           <Text style={styles.bodyText}>
             {language === 'en'
-              ? 'These terms are governed by the laws of India. Any disputes arising from the use of Kurnool One shall be subject to the exclusive jurisdiction of the competent courts in Kurnool, Andhra Pradesh.'
-              : 'ఈ నిబంధనలు భారతదేశ చట్టాలకు లోబడి ఉంటాయి. ఏదైనా వివాదం కర్నూలు, ఆంధ్రప్రదేశ్ కోర్టుల పరిధికి లోబడి ఉంటుంది.'}
+              ? 'These terms are governed by the laws of India. Any disputes arising from the use of Kurnool One (Android App or KurnoolOne.com) shall be subject to the exclusive jurisdiction of the competent courts in Kurnool, Andhra Pradesh.\n\nOperated by: M PAUL PEARS (Kurnool One), 44-72-A2, Prakash Nagar, Kurnool, Andhra Pradesh – 518004, India.'
+              : 'ఈ నిబంధనలు భారతదేశ చట్టాలకు లోబడి ఉంటాయి. ఏదైనా వివాదం కర్నూలు, ఆంధ్రప్రదేశ్ కోర్టుల పరిధికి లోబడి ఉంటుంది.\n\nనిర్వాహకులు: M PAUL PEARS (Kurnool One), 44-72-A2, Prakash Nagar, Kurnool, Andhra Pradesh – 518004.'}
           </Text>
         </View>
       </ScrollView>

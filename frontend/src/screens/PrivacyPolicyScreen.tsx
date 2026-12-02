@@ -46,8 +46,8 @@ export default function PrivacyPolicyScreen({ navigation }: any) {
         </Text>
         <Text style={styles.lastUpdated}>
           {language === 'en'
-            ? 'Last Updated: October 2026 • Effective for Kurnool One Android App & Platform'
-            : 'చివరిగా నవీకరించబడింది: అక్టోబర్ 2026'}
+            ? 'Last Updated: December 2026 • Operated by M PAUL PEARS • Effective for Kurnool One Android App & KurnoolOne.com'
+            : 'చివరిగా నవీకరించబడింది: డిసెంబర్ 2026 • నిర్వాహకులు: M PAUL PEARS'}
         </Text>
 
         {/* Government Non-Affiliation Banner */}
@@ -59,8 +59,8 @@ export default function PrivacyPolicyScreen({ navigation }: any) {
             </Text>
             <Text style={styles.disclaimerText}>
               {language === 'en'
-                ? 'Kurnool One is an independent private digital city directory and community discovery platform operated by local technology entrepreneurs. It is NOT affiliated with, authorized by, endorsed by, or in any way officially connected with the Government of Andhra Pradesh, Kurnool Municipal Corporation (KMC), or the District Collectorate of Kurnool.'
-                : 'కర్నూలు వన్ అనేది ఒక స్వతంత్ర ప్రైవేట్ డిజిటల్ సిటీ డైరెక్టరీ. ఇది ఆంధ్రప్రదేశ్ ప్రభుత్వం లేదా కర్నూలు మున్సిపల్ కార్పొరేషన్‌తో ఎటువంటి అధికారిక సంబంధం కలిగి లేదు.'}
+                ? 'Kurnool One is an independent private digital city directory and community discovery platform operated by M PAUL PEARS. It is NOT affiliated with, authorized by, endorsed by, or in any way officially connected with the Government of Andhra Pradesh, Kurnool Municipal Corporation (KMC), or the District Collectorate of Kurnool.'
+                : 'కర్నూలు వన్ అనేది M PAUL PEARS నిర్వహించే స్వతంత్ర ప్రైవేట్ డిజిటల్ సిటీ డైరెక్టరీ. ఇది ఆంధ్రప్రదేశ్ ప్రభుత్వం లేదా కర్నూలు మున్సిపల్ కార్పొరేషన్‌తో ఎటువంటి అధికారిక సంబంధం కలిగి లేదు.'}
             </Text>
           </View>
         </View>
@@ -102,9 +102,16 @@ export default function PrivacyPolicyScreen({ navigation }: any) {
                 : 'రక్తదాతలుగా నమోదు చేసుకున్న పౌరులు అందించిన వివరాలు అత్యవసర పరిస్థితుల్లో మాత్రమే ఉపయోగించబడతాయి.'}
             </Text>
           </View>
+          <View style={styles.bulletItem}>
+            <Text style={styles.bulletDot}>•</Text>
+            <Text style={styles.bulletText}>
+              <Text style={{ fontWeight: '700' }}>{language === 'en' ? 'App Permissions & Partner UPI: ' : 'యాప్ అనుమతులు & UPI: '}</Text>
+              {language === 'en'
+                ? 'Optional Camera/Gallery (uploading listing & bazaar photos), optional Location (nearby businesses), Push Notifications (lead alerts), and optional Partner Program UPI ID (strictly for referral commission payouts).'
+                : 'ఫోటో అప్‌లోడ్ కోసం కెమెరా/గ్యాలరీ, సమీప సేవల కోసం లొకేషన్, నోటిఫికేషన్లు మరియు పార్ట్‌నర్ కమిషన్ చెల్లింపుల కోసం UPI ID.'}
+            </Text>
+          </View>
         </View>
-
-        {/* Section 2: Zero SMS Policy */}
         <View style={[styles.section, { backgroundColor: '#F0FDF4', borderColor: '#BBF7D0' }]}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 8 }}>
             <Ionicons name="lock-closed" size={16} color="#16A34A" />
@@ -168,8 +175,8 @@ export default function PrivacyPolicyScreen({ navigation }: any) {
             <Text style={styles.bulletDot}>•</Text>
             <Text style={styles.bulletText}>
               {language === 'en'
-                ? 'Web Portal: Request deletion anytime at kurnool-one.web.app/delete-account.'
-                : 'వెబ్‌సైట్ ద్వారా: kurnool-one.web.app/delete-account ద్వారా తొలగింపు అభ్యర్థించవచ్చు.'}
+                ? 'Web Portal: Request deletion anytime at kurnoolone.com/delete-account.'
+                : 'వెబ్‌సైట్ ద్వారా: kurnoolone.com/delete-account ద్వారా తొలగింపు అభ్యర్థించవచ్చు.'}
             </Text>
           </View>
         </View>
@@ -185,10 +192,10 @@ export default function PrivacyPolicyScreen({ navigation }: any) {
               : 'గోప్యతా సమస్యలు లేదా ప్రశ్నల కోసం సంప్రదించండి:'}
           </Text>
           <Text style={[styles.bodyText, { marginTop: 6, fontWeight: '700', color: '#1E293B' }]}>
-            Kurnool One Grievance Redressal Cell
+            M PAUL PEARS — Resident Grievance Officer, Kurnool One
           </Text>
           <Text style={styles.bodyText}>Email: kurnoolone1@gmail.com</Text>
-          <Text style={styles.bodyText}>Location: Kurnool, Andhra Pradesh 518001</Text>
+          <Text style={styles.bodyText}>Address: 44-72-A2, Prakash Nagar, Kurnool, Andhra Pradesh – 518004</Text>
         </View>
       </ScrollView>
     </SafeAreaView>

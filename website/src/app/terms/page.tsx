@@ -27,7 +27,7 @@ export default function TermsPage() {
             </div>
             <h1 className="text-3xl font-black text-slate-900 tracking-tight">Terms of Service</h1>
             <p className="text-xs text-slate-500">
-              Last Updated: September 2026 | Kurnool One Platform
+              Last Updated: December 2026 • Operated by <strong className="text-slate-700">M PAUL PEARS</strong> • Effective for Kurnool One Android App &amp; KurnoolOne.com
             </p>
           </div>
 
@@ -74,9 +74,12 @@ export default function TermsPage() {
           </section>
 
           <section className="space-y-3">
-            <h2 className="text-base font-bold text-slate-900">6. Kurnool One Partner Program</h2>
+            <h2 className="text-base font-bold text-slate-900">6. Paid Visibility Plans, Refunds &amp; Partner Program</h2>
             <p className="text-xs text-slate-600 leading-relaxed">
-              Referral partners participating in the Kurnool One Partner Program are additionally bound by the{' '}
+              Paid Business listings (₹399 / 6 months; ₹999 / 1 year) and Professional listings (₹199 / 6 months; ₹499 / 1 year) are one-time non-recurring digital visibility subscriptions processed securely via Razorpay and governed by our{' '}
+              <Link href="/refund-policy" className="text-blue-600 font-bold hover:underline">
+                Refund, Cancellation &amp; Service Delivery Policy
+              </Link>. Referral partners participating in the Kurnool One Partner Program are additionally bound by the{' '}
               <Link href="/partner-terms" className="text-blue-600 font-bold hover:underline">
                 Kurnool One Partner Program Terms &amp; Conditions
               </Link>.
@@ -84,9 +87,12 @@ export default function TermsPage() {
           </section>
 
           <section className="space-y-3 border-t border-slate-100 pt-6">
-            <h2 className="text-base font-bold text-slate-900">7. Jurisdiction</h2>
+            <h2 className="text-base font-bold text-slate-900">7. Jurisdiction &amp; Operator Details</h2>
             <p className="text-xs text-slate-600 leading-relaxed">
-              These terms are governed by the laws of India. Any disputes arising from the use of Kurnool One shall be subject to the exclusive jurisdiction of the competent courts in Kurnool, Andhra Pradesh.
+              These terms are governed by the laws of India. Any disputes arising from the use of Kurnool One (Android App or Website) shall be subject to the exclusive jurisdiction of the competent courts in Kurnool, Andhra Pradesh.
+            </p>
+            <p className="text-xs text-slate-500">
+              <strong>Operated by:</strong> M PAUL PEARS (Kurnool One), 44-72-A2, Prakash Nagar, Kurnool, Andhra Pradesh – 518004, India • Email: <a href="mailto:kurnoolone1@gmail.com" className="text-blue-600 font-semibold hover:underline">kurnoolone1@gmail.com</a>
             </p>
           </section>
         </div>

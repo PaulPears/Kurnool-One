@@ -259,9 +259,9 @@ export default function MobileFirebaseLogin({ navigation, route }: any) {
         navigation.navigate('Terms');
         return;
       }
-      await WebBrowser.openBrowserAsync('https://kurnool-one.web.app/terms');
+      await WebBrowser.openBrowserAsync('https://kurnoolone.com/terms');
     } catch {
-      Alert.alert('Terms of Service', 'Please visit https://kurnool-one.web.app/terms in your browser.');
+      Alert.alert('Terms of Service', 'Please visit https://kurnoolone.com/terms in your browser.');
     }
   };
 
@@ -271,9 +271,9 @@ export default function MobileFirebaseLogin({ navigation, route }: any) {
         navigation.navigate('PrivacyPolicy');
         return;
       }
-      await WebBrowser.openBrowserAsync('https://kurnool-one.web.app/privacy');
+      await WebBrowser.openBrowserAsync('https://kurnoolone.com/privacy');
     } catch {
-      Alert.alert('Privacy Policy', 'Please visit https://kurnool-one.web.app/privacy in your browser.');
+      Alert.alert('Privacy Policy', 'Please visit https://kurnoolone.com/privacy in your browser.');
     }
   };
 

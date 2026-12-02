@@ -27,7 +27,7 @@ export default function DisclaimerPage() {
             </div>
             <h1 className="text-3xl font-black text-slate-900 tracking-tight">Legal Disclaimers & Limitations</h1>
             <p className="text-xs text-slate-500">
-              Effective Date: November 2026 | Kurnool One Digital Platform
+              Effective Date: December 2026 • Operated by <strong className="text-slate-700">M PAUL PEARS</strong> • Kurnool One Android App &amp; KurnoolOne.com
             </p>
           </div>
 
@@ -38,7 +38,7 @@ export default function DisclaimerPage() {
               <span>1. Government Non-Affiliation Statement</span>
             </div>
             <p className="text-xs text-amber-950 leading-relaxed">
-              Kurnool One is an independent, privately-operated civic discovery and local directory platform created by local technology entrepreneurs. Kurnool One is <strong>NOT</strong> affiliated with, operated by, endorsed by, or in any way officially associated with the Government of Andhra Pradesh, the District Collectorate of Kurnool, the Kurnool Municipal Corporation (KMC), Andhra Pradesh Police, or any official government agency.
+              Kurnool One is an independent, privately-operated civic discovery and local directory platform operated by <strong>M PAUL PEARS</strong>. Kurnool One is <strong>NOT</strong> affiliated with, operated by, endorsed by, or in any way officially associated with the Government of Andhra Pradesh, the District Collectorate of Kurnool, the Kurnool Municipal Corporation (KMC), Andhra Pradesh Police, or any official government agency.
             </p>
           </div>
 
@@ -76,9 +76,9 @@ export default function DisclaimerPage() {
               In accordance with Information Technology (Intermediary Guidelines and Digital Media Ethics Code) Rules, 2021:
             </p>
             <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 text-xs text-slate-700 space-y-1">
-              <p className="font-bold text-slate-900">Grievance Redressal Officer, Kurnool One</p>
+              <p className="font-bold text-slate-900">M PAUL PEARS — Resident Grievance Officer, Kurnool One</p>
               <p>Email: <a href="mailto:kurnoolone1@gmail.com" className="text-blue-600 font-bold hover:underline">kurnoolone1@gmail.com</a></p>
-              <p>Physical Address: Kurnool One Technology Desk, Kurnool, Andhra Pradesh 518001</p>
+              <p>Physical Address: 44-72-A2, Prakash Nagar, Kurnool, Andhra Pradesh – 518004, India</p>
             </div>
           </section>
         </div>

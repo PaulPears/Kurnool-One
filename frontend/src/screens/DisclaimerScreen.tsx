@@ -133,10 +133,10 @@ export default function DisclaimerScreen({ navigation }: any) {
               : 'ఐటీ రూల్స్ 2021 నిబంధనల ప్రకారం:'}
           </Text>
           <Text style={[styles.bodyText, { marginTop: 6, fontWeight: '700', color: '#1E293B' }]}>
-            Grievance Redressal Officer, Kurnool One
+            M PAUL PEARS — Resident Grievance Officer, Kurnool One
           </Text>
           <Text style={styles.bodyText}>Email: kurnoolone1@gmail.com</Text>
-          <Text style={styles.bodyText}>Postal Address: Kurnool One Technology Desk, Kurnool, AP 518001</Text>
+          <Text style={styles.bodyText}>Address: 44-72-A2, Prakash Nagar, Kurnool, Andhra Pradesh – 518004</Text>
         </View>
       </ScrollView>
     </SafeAreaView>
