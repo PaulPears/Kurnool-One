@@ -9,6 +9,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useLanguage } from '../context/LanguageContext';
 import { SafeNativeAd } from '../components/SafeNativeAd';
+import { SafeBannerAd } from '../components/SafeBannerAd';
+import { getAdUnitId } from '../config/ads';
+import SwipeableImageGallery from '../components/SwipeableImageGallery';
 import {
   fetchPlaces,
   fetchWorshipPlaces,
@@ -79,10 +82,15 @@ export default function ExploreScreen({ navigation }: any) {
   };
 
   const handleDirections = (place: PlaceItem) => {
+    const customMapUrl = (place as any).mapUrl;
+    if (customMapUrl && typeof customMapUrl === 'string' && customMapUrl.trim().startsWith('http')) {
+      Linking.openURL(customMapUrl.trim()).catch(() => {});
+      return;
+    }
     if (place.latitude && place.longitude) {
       Linking.openURL(`https://www.google.com/maps/dir/?api=1&destination=${place.latitude},${place.longitude}`).catch(() => {});
     } else {
-      const q = encodeURIComponent(`${place.name_en}, Kurnool`);
+      const q = encodeURIComponent(`${place.name_en}, ${place.address || ''} Kurnool`);
       Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${q}`).catch(() => {});
     }
   };
@@ -90,7 +98,7 @@ export default function ExploreScreen({ navigation }: any) {
   const handleShare = async (place: PlaceItem) => {
     try {
       await Share.share({
-        message: `Explore ${place.name_en} in Kurnool!\n${place.address}\nTimings: ${place.timings}\nDiscovered via Kurnool One app.`,
+        message: `Explore ${place.name_en} in Kurnool!\n${place.address}\nTimings: ${place.timings}\n\n📲 Download Kurnool One App:\nhttps://play.google.com/store/apps/details?id=com.kurnoolone`,
       });
     } catch {}
   };
@@ -213,7 +221,10 @@ export default function ExploreScreen({ navigation }: any) {
             return (
               <TouchableOpacity
                 activeOpacity={0.92}
-                onPress={() => setSelectedPlace(item)}
+                onPress={() => {
+                  setSelectedPhotoIdx(0);
+                  setSelectedPlace(item);
+                }}
                 style={styles.compactCard}
               >
                 {itemPhotos.length > 0 ? (
@@ -303,7 +314,10 @@ export default function ExploreScreen({ navigation }: any) {
                       <TouchableOpacity
                         key={pIdx}
                         activeOpacity={0.9}
-                        onPress={() => setFullScreenPhoto(pUrl)}
+                        onPress={() => {
+                          setSelectedPhotoIdx(pIdx);
+                          setFullScreenPhoto(pUrl);
+                        }}
                       >
                         <Image
                           source={{ uri: pUrl }}
@@ -382,7 +396,7 @@ export default function ExploreScreen({ navigation }: any) {
               >
                 <Ionicons name="navigate" size={18} color="#FFFFFF" />
                 <Text style={styles.directionsStickyText}>
-                  {language === 'en' ? 'Google Maps Route' : 'గూగుల్ మ్యాప్స్ రూట్'}
+                  {language === 'en' ? 'Get Directions' : 'దిశలు చూడండి'}
                 </Text>
               </TouchableOpacity>
               <TouchableOpacity
@@ -396,29 +410,17 @@ export default function ExploreScreen({ navigation }: any) {
         )}
       </Modal>
 
-      {/* Full Screen Image Modal */}
-      <Modal
+      {/* Bottom Banner Ad */}
+      <SafeBannerAd unitId={getAdUnitId('BANNER')} />
+
+      {/* Full Screen Swipeable Image Gallery */}
+      <SwipeableImageGallery
         visible={!!fullScreenPhoto}
-        transparent={true}
-        animationType="fade"
-        onRequestClose={() => setFullScreenPhoto(null)}
-      >
-        <SafeAreaView style={styles.fullScreenOverlay}>
-          <TouchableOpacity
-            style={styles.fullScreenCloseBtn}
-            onPress={() => setFullScreenPhoto(null)}
-          >
-            <Ionicons name="close-circle" size={36} color="#FFFFFF" />
-          </TouchableOpacity>
-          {fullScreenPhoto && (
-            <Image
-              source={{ uri: fullScreenPhoto }}
-              style={styles.fullScreenImg}
-              resizeMode="contain"
-            />
-          )}
-        </SafeAreaView>
-      </Modal>
+        photos={selectedPlace?.photos || (fullScreenPhoto ? [fullScreenPhoto] : [])}
+        initialIndex={selectedPhotoIdx}
+        title={selectedPlace?.name_en}
+        onClose={() => setFullScreenPhoto(null)}
+      />
     </SafeAreaView>
   );
 }

@@ -1,13 +1,15 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   View, Text, ScrollView, TextInput, TouchableOpacity,
-  Alert, ActivityIndicator, StyleSheet, Modal, Linking, Image, StatusBar,
+  Alert, ActivityIndicator, StyleSheet, Modal, Linking, Image, StatusBar, BackHandler,
 } from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import { Ionicons } from '@expo/vector-icons';
 import { useLanguage } from '../context/LanguageContext';
 import {
+  MASTER_CATEGORIES,
   fetchMyBusinesses,
   updateBusinessProfile,
   createBusinessOffer,
@@ -25,6 +27,104 @@ import {
   LeadItem,
   MarketplaceItem,
 } from '../services/directoryService';
+
+const getBusinessPlanMeta = (b: BusinessItem | null) => {
+  if (!b) {
+    return {
+      tierKey: 'free' as const,
+      isPaidActive: false,
+      isFeatured: false,
+      isExpired: false,
+      badgeLabel: '🆓 FREE BASIC',
+      shortBadge: 'FREE',
+      badgeBg: '#F1F5F9',
+      badgeColor: '#475569',
+      heroPillBg: 'rgba(255,255,255,0.2)',
+      planTitle: '🆓 Basic Merchant Listing (Free)',
+      planDesc: 'Direct Call only. Upgrade to Standard or Premium Featured for WhatsApp, Live Leads, Offers & Store Products.',
+      maxProducts: 0,
+    };
+  }
+  const isExpired = b.planExpiresAt ? new Date(b.planExpiresAt).getTime() < Date.now() : false;
+  const tier = String(b.tier || '').toLowerCase();
+  const planId = String(b.planId || '').toLowerCase();
+  const isFeaturedRaw =
+    tier === 'featured' ||
+    tier === 'premium' ||
+    planId === 'biz_premium' ||
+    planId === 'premium' ||
+    planId === 'yearly';
+  const isStandardRaw =
+    !isFeaturedRaw &&
+    (b.paymentStatus === 'paid' ||
+      tier === 'standard' ||
+      planId === 'biz_standard' ||
+      planId === 'verified' ||
+      planId === 'half_yearly');
+
+  if (isExpired && (isFeaturedRaw || isStandardRaw)) {
+    return {
+      tierKey: 'expired' as const,
+      isPaidActive: false,
+      isFeatured: false,
+      isExpired: true,
+      badgeLabel: '⚠️ PLAN EXPIRED',
+      shortBadge: 'EXPIRED',
+      badgeBg: '#FEE2E2',
+      badgeColor: '#B91C1C',
+      heroPillBg: '#DC2626',
+      planTitle: '⚠️ Subscription Expired',
+      planDesc: 'Paid features (WhatsApp, Live Leads, Offers, Products) are paused. Renew your plan to reactivate immediately.',
+      maxProducts: 0,
+    };
+  }
+  if (isFeaturedRaw) {
+    return {
+      tierKey: 'featured' as const,
+      isPaidActive: true,
+      isFeatured: true,
+      isExpired: false,
+      badgeLabel: '👑 PREMIUM FEATURED',
+      shortBadge: '👑 FEATURED',
+      badgeBg: '#FEF3C7',
+      badgeColor: '#B45309',
+      heroPillBg: '#D97706',
+      planTitle: '👑 Premium Featured Listing (1 Year)',
+      planDesc: 'Gold Crown, #1 Priority Rank, Homepage Spotlight, Live Leads, Unlimited Offers & up to 50 Bazaar Products.',
+      maxProducts: 50,
+    };
+  }
+  if (isStandardRaw) {
+    return {
+      tierKey: 'standard' as const,
+      isPaidActive: true,
+      isFeatured: false,
+      isExpired: false,
+      badgeLabel: '☑️ STANDARD LISTING',
+      shortBadge: '☑️ STANDARD',
+      badgeBg: '#DBEAFE',
+      badgeColor: '#1D4ED8',
+      heroPillBg: '#2563EB',
+      planTitle: '☑️ Standard Listing (6 Months)',
+      planDesc: 'Blue Tick Badge, Call + WhatsApp + Maps, Live Customer Leads, Offers & up to 15 Bazaar Products.',
+      maxProducts: 15,
+    };
+  }
+  return {
+    tierKey: 'free' as const,
+    isPaidActive: false,
+    isFeatured: false,
+    isExpired: false,
+    badgeLabel: '🆓 FREE BASIC',
+    shortBadge: 'FREE',
+    badgeBg: '#F1F5F9',
+    badgeColor: '#475569',
+    heroPillBg: 'rgba(255,255,255,0.2)',
+    planTitle: '🆓 Basic Merchant Listing (Free)',
+    planDesc: 'Direct Call only. Upgrade to Standard or Premium Featured for WhatsApp, Live Leads, Offers & Store Products.',
+    maxProducts: 0,
+  };
+};
 import { auth, db } from '../config/firebase';
 import { doc, getDoc } from 'firebase/firestore';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -32,6 +132,7 @@ import RazorpayModal from '../components/RazorpayModal';
 import BusinessHoursSelector, { OperatingHoursSchedule } from '../components/BusinessHoursSelector';
 import { CalendarDatePickerModal } from '../components/CalendarDatePickerModal';
 import { pickImageWithFreeStyleCrop } from '../utils/imageUploadHelper';
+import { summarizeOperatingHours } from '../utils/workingHoursHelper';
 
 export default function ManageBusinessScreen({ navigation, route }: any) {
   const { language } = useLanguage();
@@ -125,23 +226,44 @@ export default function ManageBusinessScreen({ navigation, route }: any) {
   });
   const [offerTitle, setOfferTitle] = useState('');
   const [discountTag, setDiscountTag] = useState('FLAT 20% OFF');
-  const [validUntil, setValidUntil] = useState('Valid for next 15 days');
+  const [offerPrice, setOfferPrice] = useState('');
+  const [validUntil, setValidUntil] = useState('');
   const [publishingOffer, setPublishingOffer] = useState(false);
   const [offerImages, setOfferImages] = useState<string[]>([]);
 
   // Bazaar Product Posting State
   const [bazaarModalVisible, setBazaarModalVisible] = useState(false);
+  const [showProductsManagerModal, setShowProductsManagerModal] = useState(false);
   const [myBazaarItems, setMyBazaarItems] = useState<MarketplaceItem[]>([]);
   const [bazaarTitle, setBazaarTitle] = useState('');
   const [bazaarPrice, setBazaarPrice] = useState('');
-  const [bazaarCategory, setBazaarCategory] = useState('Electronics');
+  const [bazaarCategory, setBazaarCategory] = useState('');
   const [bazaarDescription, setBazaarDescription] = useState('');
   const [bazaarImages, setBazaarImages] = useState<string[]>([]);
   const [publishingBazaar, setPublishingBazaar] = useState(false);
 
+  const selectedBusinessIdRef = useRef<string | undefined>(route?.params?.businessId);
+
+  useFocusEffect(
+    useCallback(() => {
+      loadData();
+    }, [])
+  );
+
   useEffect(() => {
-    loadData();
-  }, []);
+    const onBackPress = () => {
+      if (showProductsManagerModal) { setShowProductsManagerModal(false); return true; }
+      if (showRazorpayModal) { setShowRazorpayModal(false); return true; }
+      if (showUpgradeModal) { setShowUpgradeModal(false); return true; }
+      if (offerModalVisible) { setOfferModalVisible(false); return true; }
+      if (bazaarModalVisible) { setBazaarModalVisible(false); return true; }
+      if (showAllLeadsModal) { setShowAllLeadsModal(false); return true; }
+      if (showShopPicker) { setShowShopPicker(false); return true; }
+      return false; // Allow native Android stack back navigation
+    };
+    const sub = BackHandler.addEventListener('hardwareBackPress', onBackPress);
+    return () => sub.remove();
+  }, [showProductsManagerModal, showRazorpayModal, showUpgradeModal, offerModalVisible, bazaarModalVisible, showAllLeadsModal, showShopPicker]);
 
   const loadData = async () => {
     setLoading(true);
@@ -157,31 +279,35 @@ export default function ManageBusinessScreen({ navigation, route }: any) {
         } catch {}
       }
 
-      let b: BusinessItem | null = null;
-      const targetBizId = route?.params?.businessId;
-      if (targetBizId) {
-        try {
-          const docSnap = await getDoc(doc(db, 'businesses', targetBizId));
-          if (docSnap.exists()) {
-            const bizData = docSnap.data();
-            if (bizData.ownerUid === uid) {
-              b = { id: docSnap.id, ...bizData } as BusinessItem;
-            }
-          }
-        } catch (fetchErr) {
-          console.warn('Direct fetch error:', fetchErr);
-        }
-      }
-
       const list = await fetchMyBusinesses(uid);
       setAllBusinesses(list);
+
+      let b: BusinessItem | null = null;
+      const preferredId = selectedBusinessIdRef.current || route?.params?.businessId;
+      if (preferredId) {
+        b = list.find(item => item.id === preferredId) || null;
+        if (!b) {
+          try {
+            const docSnap = await getDoc(doc(db, 'businesses', preferredId));
+            if (docSnap.exists()) {
+              const bizData = docSnap.data();
+              if (bizData.ownerUid === uid) {
+                b = { id: docSnap.id, ...bizData } as BusinessItem;
+              }
+            }
+          } catch (fetchErr) {
+            console.warn('Direct fetch error:', fetchErr);
+          }
+        }
+      }
 
       if (!b && list && list.length > 0) {
         b = list[0];
       }
 
       if (b) {
-        populateBusinessFields(b, uid);
+        selectedBusinessIdRef.current = b.id;
+        await populateBusinessFields(b, uid);
       }
     } catch (e) {
       console.error(e);
@@ -191,6 +317,7 @@ export default function ManageBusinessScreen({ navigation, route }: any) {
   };
 
   const populateBusinessFields = async (b: BusinessItem, uid?: string) => {
+    selectedBusinessIdRef.current = b.id;
     setBusiness(b);
     setPhone(b.phone || '');
     setWhatsapp(b.whatsapp || '');
@@ -353,15 +480,8 @@ export default function ManageBusinessScreen({ navigation, route }: any) {
 
   const pickAndUploadGalleryPhoto = async () => {
     if (!business) return;
-    const isPaid = business.paymentStatus === 'paid' && (
-      business.tier === 'standard' ||
-      business.tier === 'featured' ||
-      business.tier === 'premium' ||
-      business.planId === 'premium' ||
-      business.planId === 'yearly' ||
-      business.planId === 'half_yearly'
-    );
-    if (!isPaid) {
+    const planMeta = getBusinessPlanMeta(business);
+    if (!planMeta.isPaidActive) {
       Alert.alert(
         language === 'en' ? 'Standard / Featured Perk' : 'స్టాండర్డ్ / ఫీచర్డ్ ఫీచర్',
         language === 'en'
@@ -420,7 +540,7 @@ export default function ManageBusinessScreen({ navigation, route }: any) {
       await updateBusinessProfile(business.id, {
         phone: phone.trim(),
         whatsapp: whatsapp.trim(),
-        timing: timing.trim(),
+        timing: summarizeOperatingHours(operatingHours, timing),
         operatingHours: operatingHours,
         address: address.trim(),
         landmark: landmark.trim(),
@@ -489,6 +609,10 @@ export default function ManageBusinessScreen({ navigation, route }: any) {
       Alert.alert('Required', 'Please enter an offer headline');
       return;
     }
+    if (!validUntil.trim()) {
+      Alert.alert('Select Expiry Date', 'Please select an expiry date for your offer using the quick presets or Calendar.');
+      return;
+    }
 
     setPublishingOffer(true);
     try {
@@ -506,6 +630,7 @@ export default function ManageBusinessScreen({ navigation, route }: any) {
         title_en: offerTitle.trim(),
         description_en: `Exclusive offer from ${business.name_en}. Call or visit to redeem.`,
         discountText: discountTag.trim(),
+        offerPrice: offerPrice.trim() ? (offerPrice.trim().startsWith('₹') ? offerPrice.trim() : `₹${offerPrice.trim()}`) : '',
         businessId: business.id,
         businessName: business.name_en,
         validUntil: validUntil.trim(),
@@ -516,8 +641,10 @@ export default function ManageBusinessScreen({ navigation, route }: any) {
         category: business.categoryId,
       });
 
-      Alert.alert('Offer Published!', 'Your deal is now visible on the Offers tab across Kurnool.');
+      Alert.alert('Offer Published!', 'Your offer is now live on the Offers tab across Kurnool.');
       setOfferTitle('');
+      setOfferPrice('');
+      setValidUntil('');
       setOfferImages([]);
       setOfferModalVisible(false);
     } catch (err: any) {
@@ -597,6 +724,12 @@ export default function ManageBusinessScreen({ navigation, route }: any) {
     );
   }
 
+  const planMeta = getBusinessPlanMeta(business);
+  const readableCategory =
+    MASTER_CATEGORIES.find(c => c.id === business.categoryId)?.name_en ||
+    (business as any).category ||
+    (business.categoryId ? business.categoryId.replace(/_/g, ' ').replace(/\b\w/g, ch => ch.toUpperCase()) : 'Local Business');
+
   return (
     <SafeAreaView style={styles.container}>
       <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" />
@@ -610,7 +743,7 @@ export default function ManageBusinessScreen({ navigation, route }: any) {
             {business.name_en || (language === 'en' ? 'My Business Portal' : 'నా వ్యాపార నిర్వహణ')}
           </Text>
           <Text style={{ fontSize: 11, color: '#6B7280' }} numberOfLines={1}>
-            {(business as any).category || business.categoryId || 'Local Business'} • Kurnool
+            {readableCategory} • Kurnool
           </Text>
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
@@ -647,14 +780,14 @@ export default function ManageBusinessScreen({ navigation, route }: any) {
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 16, paddingBottom: 60 }} showsVerticalScrollIndicator={false}>
         {/* Business Hero Card */}
         <View style={styles.heroCard}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
-            <View style={styles.tierPill}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6, gap: 8 }}>
+            <View style={[styles.tierPill, { backgroundColor: planMeta.heroPillBg }]}>
               <Text style={styles.tierPillText}>
-                {business.tier === 'featured' ? '👑 FEATURED MERCHANT' : '🏬 REGISTERED STORE'}
+                {planMeta.badgeLabel}
               </Text>
             </View>
             <Text style={{ fontSize: 11, color: '#DBEAFE', fontWeight: 'bold' }}>
-              {business.planExpiresAt ? `Expires: ${business.planExpiresAt}` : 'Active Plan'}
+              {business.planExpiresAt ? `Valid till: ${business.planExpiresAt}` : (planMeta.isPaidActive ? 'Active Plan' : 'Free Forever')}
             </Text>
           </View>
           <Text style={styles.heroTitle} numberOfLines={2}>{business.name_en}</Text>
@@ -689,33 +822,30 @@ export default function ManageBusinessScreen({ navigation, route }: any) {
           <View style={{ flex: 1 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
               <Ionicons
-                name={business.tier === 'featured' ? 'ribbon' : business.paymentStatus === 'paid' ? 'shield-checkmark' : 'information-circle'}
+                name={planMeta.isFeatured ? 'ribbon' : planMeta.isPaidActive ? 'shield-checkmark' : 'information-circle'}
                 size={16}
-                color={business.tier === 'featured' ? '#D97706' : business.paymentStatus === 'paid' ? '#059669' : '#2563EB'}
+                color={planMeta.isFeatured ? '#D97706' : planMeta.isPaidActive ? '#2563EB' : '#64748B'}
               />
               <Text style={styles.planStatusTitle}>
-                {business.tier === 'featured'
-                  ? '👑 Premium Featured Listing (1 Year)'
-                  : business.paymentStatus === 'paid'
-                  ? '⭐ Standard Merchant Listing (6 Months)'
-                  : '🆓 Basic Merchant Listing (Free)'}
+                {planMeta.planTitle}
               </Text>
             </View>
             <Text style={styles.planStatusDesc}>
-              {business.tier === 'featured'
-                ? 'Priority rank on Kurnool One homepage, unlimited Hot Deals & verified customer inquiries.'
-                : business.paymentStatus === 'paid'
-                ? 'Active commercial listing with direct customer phone and WhatsApp connections.'
-                : 'Basic directory listing. Upgrade to Featured for top search rank, leads & Hot Deals.'}
+              {planMeta.planDesc}
             </Text>
           </View>
-          {business.tier !== 'featured' && (
+          {!planMeta.isFeatured && (
             <TouchableOpacity
-              onPress={() => setShowUpgradeModal(true)}
+              onPress={() => {
+                setSelectedUpgradePlan(planMeta.tierKey === 'standard' ? 'biz_premium' : 'biz_standard');
+                setShowUpgradeModal(true);
+              }}
               style={styles.upgradeBtn}
             >
               <Ionicons name="sparkles" size={13} color="#FFFFFF" />
-              <Text style={styles.upgradeBtnText}>Upgrade</Text>
+              <Text style={styles.upgradeBtnText}>
+                {planMeta.isExpired ? 'Renew' : planMeta.tierKey === 'standard' ? 'Go Featured' : 'Upgrade'}
+              </Text>
             </TouchableOpacity>
           )}
         </View>
@@ -791,18 +921,46 @@ export default function ManageBusinessScreen({ navigation, route }: any) {
           </View>
         </View>
 
-        {/* ─── LIVE CUSTOMER LEADS SECTION (JUSTDIAL-STYLE) ─────────────── */}
+        {/* ─── LIVE CUSTOMER LEADS SECTION (STANDARD & PREMIUM FEATURED ONLY) ─────────────── */}
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 18, marginBottom: 10 }}>
-          <Text style={styles.sectionHeader}>
-            {language === 'en' ? 'Live Customer Leads' : 'కస్టమర్ లీడ్స్'} ({leads.length})
-          </Text>
-          <TouchableOpacity onPress={loadData} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-            <Ionicons name="refresh" size={14} color="#2563EB" />
-            <Text style={{ fontSize: 12, color: '#2563EB', fontWeight: '700' }}>Refresh</Text>
-          </TouchableOpacity>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <Text style={styles.sectionHeader}>
+              {language === 'en' ? 'Live Customer Leads' : 'కస్టమర్ లీడ్స్'} ({leads.length})
+            </Text>
+            {!planMeta.isPaidActive && (
+              <View style={{ backgroundColor: '#FEF3C7', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6 }}>
+                <Text style={{ fontSize: 10, fontWeight: '800', color: '#B45309' }}>🔒 PAID</Text>
+              </View>
+            )}
+          </View>
+          {planMeta.isPaidActive && (
+            <TouchableOpacity onPress={loadData} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+              <Ionicons name="refresh" size={14} color="#2563EB" />
+              <Text style={{ fontSize: 12, color: '#2563EB', fontWeight: '700' }}>Refresh</Text>
+            </TouchableOpacity>
+          )}
         </View>
 
-        {leads.length === 0 ? (
+        {!planMeta.isPaidActive ? (
+          <View style={[styles.emptyLeadsBox, { backgroundColor: '#FFFBEB', borderColor: '#FDE68A' }]}>
+            <Ionicons name="lock-closed" size={26} color="#D97706" />
+            <Text style={[styles.emptyLeadsTitle, { color: '#92400E' }]}>
+              {leads.length > 0
+                ? `${leads.length} Customer Lead${leads.length > 1 ? 's' : ''} Waiting!`
+                : 'Live Customer Leads Locked'}
+            </Text>
+            <Text style={[styles.emptyLeadsSub, { color: '#78350F' }]}>
+              Upgrade to Standard Listing (₹399) or Premium Featured (₹999) to unlock live customer phone numbers, Call & WhatsApp inquiry details, and 1-tap callback.
+            </Text>
+            <TouchableOpacity
+              onPress={() => setShowUpgradeModal(true)}
+              style={{ marginTop: 12, backgroundColor: '#D97706', paddingHorizontal: 16, paddingVertical: 9, borderRadius: 10, flexDirection: 'row', alignItems: 'center', gap: 6 }}
+            >
+              <Ionicons name="sparkles" size={14} color="#FFFFFF" />
+              <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '800' }}>Upgrade to Unlock Leads</Text>
+            </TouchableOpacity>
+          </View>
+        ) : leads.length === 0 ? (
           <View style={styles.emptyLeadsBox}>
             <Ionicons name="notifications-outline" size={26} color="#94A3B8" />
             <Text style={styles.emptyLeadsTitle}>No Leads Yet</Text>
@@ -899,16 +1057,7 @@ export default function ManageBusinessScreen({ navigation, route }: any) {
         {/* Festival Offer CTA */}
         <TouchableOpacity
           onPress={() => {
-            const isEligible = business.paymentStatus === 'paid' && (
-              business.tier === 'featured' ||
-              business.tier === 'premium' ||
-              business.planId === 'premium' ||
-              business.planId === 'verified' ||
-              business.planId === 'yearly' ||
-              (business.planId as any) === 'biz_premium' ||
-              (business.planId as any) === 'biz_standard'
-            );
-            if (!isEligible) {
+            if (!planMeta.isPaidActive) {
               Alert.alert(
                 language === 'en' ? 'Promotional Feature' : 'ప్రచార ఫీచర్',
                 language === 'en'
@@ -928,7 +1077,7 @@ export default function ManageBusinessScreen({ navigation, route }: any) {
           <View style={{ flex: 1 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
               <Text style={styles.offerCtaTitle}>🎁 Post an Offer</Text>
-              {business.paymentStatus !== 'paid' && (
+              {!planMeta.isPaidActive && (
                 <View style={{ backgroundColor: 'rgba(255,255,255,0.25)', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6 }}>
                   <Text style={{ color: '#FFFFFF', fontSize: 10, fontWeight: '800' }}>🔒 UPGRADE</Text>
                 </View>
@@ -943,16 +1092,23 @@ export default function ManageBusinessScreen({ navigation, route }: any) {
         <TouchableOpacity
           activeOpacity={0.9}
           onPress={() => {
-            if (business.paymentStatus !== 'paid') {
+            if (!planMeta.isPaidActive) {
               Alert.alert(
                 language === 'en' ? 'Store Product Feature' : 'స్టోర్ ప్రొడక్ట్ ఫీచర్',
                 language === 'en'
-                  ? 'Posting store products in Kurnool Bazaar is exclusive to Standard and Premium subscribers. Upgrade to start selling your products online.'
+                  ? 'Posting store products in Kurnool Bazaar is exclusive to Standard (up to 15 products) and Premium Featured (up to 50 products) subscribers. Upgrade to start selling your products online.'
                   : 'కర్నూలు బజార్‌లో స్టోర్ ఉత్పత్తులను జాబితా చేయడానికి మీ ప్లాన్‌ను అప్‌గ్రేడ్ చేయండి.',
                 [
                   { text: 'Cancel', style: 'cancel' },
                   { text: 'Upgrade Plan', onPress: () => setShowUpgradeModal(true) },
                 ]
+              );
+              return;
+            }
+            if (myBazaarItems.length >= planMeta.maxProducts) {
+              Alert.alert(
+                'Product Limit Reached',
+                `Your current plan allows up to ${planMeta.maxProducts} listed products. Manage existing items or upgrade to Premium Featured (up to 50 products).`
               );
               return;
             }
@@ -963,63 +1119,121 @@ export default function ManageBusinessScreen({ navigation, route }: any) {
           <View style={{ flex: 1 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
               <Text style={styles.offerCtaTitle}>📦 Post a Product</Text>
-              {business.paymentStatus !== 'paid' && (
+              {!planMeta.isPaidActive && (
                 <View style={{ backgroundColor: 'rgba(255,255,255,0.25)', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6 }}>
                   <Text style={{ color: '#FFFFFF', fontSize: 10, fontWeight: '800' }}>🔒 UPGRADE</Text>
                 </View>
               )}
             </View>
-            <Text style={styles.offerCtaSub}>List products for sale in Kurnool Bazaar.</Text>
+            <Text style={styles.offerCtaSub}>
+              {planMeta.isPaidActive
+                ? `List up to ${planMeta.maxProducts} store products in Kurnool Bazaar (${myBazaarItems.length} listed).`
+                : 'List products for sale in Kurnool Bazaar.'}
+            </Text>
           </View>
           <Ionicons name="chevron-forward" size={20} color="#FFFFFF" />
         </TouchableOpacity>
 
-        {/* ─── MY BAZAAR PRODUCTS LIST ─── */}
-        {myBazaarItems.length > 0 && (
-          <View style={{ marginTop: 16, backgroundColor: '#FFFFFF', borderRadius: 16, padding: 16, borderWidth: 1, borderColor: '#E2E8F0' }}>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-              <Text style={{ fontSize: 15, fontWeight: '800', color: '#0F172A' }}>
-                🏪 My Bazaar Products ({myBazaarItems.length})
-              </Text>
-              <TouchableOpacity onPress={() => setBazaarModalVisible(true)}>
-                <Text style={{ fontSize: 12, fontWeight: '700', color: '#059669' }}>+ Add New</Text>
+        {/* ─── COMPACT MY PRODUCTS SUMMARY CARD (OPENS DEDICATED MANAGER MODAL) ─── */}
+        {myBazaarItems.length > 0 && (() => {
+          const maxProducts = planMeta.isPaidActive ? planMeta.maxProducts : 0;
+          const activeCount = myBazaarItems.filter(i => i.status !== 'sold').length;
+          return (
+            <View style={{ marginTop: 14, backgroundColor: '#FFFFFF', borderRadius: 16, padding: 14, borderWidth: 1, borderColor: '#E2E8F0', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontSize: 14, fontWeight: '800', color: '#0F172A' }}>
+                  🛍️ Store Products ({myBazaarItems.length} / {maxProducts})
+                </Text>
+                <Text style={{ fontSize: 11, color: '#64748B', marginTop: 2 }}>
+                  {activeCount} Active • Tap Manage All to mark sold or delete
+                </Text>
+              </View>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <TouchableOpacity
+                  onPress={() => {
+                    if (myBazaarItems.length >= maxProducts) {
+                      Alert.alert(
+                        'Product Limit Reached',
+                        `Your current plan allows up to ${maxProducts} listed products. Delete an old item or upgrade to Premium Featured (up to 50 products).`
+                      );
+                      return;
+                    }
+                    setBazaarModalVisible(true);
+                  }}
+                  style={{ backgroundColor: '#ECFDF5', paddingHorizontal: 10, paddingVertical: 7, borderRadius: 8, borderWidth: 1, borderColor: '#A7F3D0' }}
+                >
+                  <Text style={{ fontSize: 11, fontWeight: '800', color: '#059669' }}>+ Add</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  onPress={() => setShowProductsManagerModal(true)}
+                  style={{ backgroundColor: '#0F172A', paddingHorizontal: 10, paddingVertical: 7, borderRadius: 8 }}
+                >
+                  <Text style={{ fontSize: 11, fontWeight: '800', color: '#FFFFFF' }}>Manage All →</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          );
+        })()}
+
+        {/* ─── DEDICATED PRODUCTS MANAGER MODAL ─── */}
+        <Modal
+          visible={showProductsManagerModal}
+          animationType="slide"
+          onRequestClose={() => setShowProductsManagerModal(false)}
+        >
+          <SafeAreaView style={{ flex: 1, backgroundColor: '#F8FAFC' }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 14, backgroundColor: '#FFFFFF', borderBottomWidth: 1, borderBottomColor: '#E2E8F0' }}>
+              <View>
+                <Text style={{ fontSize: 16, fontWeight: '900', color: '#0F172A' }}>
+                  🛍️ Manage Store Products ({myBazaarItems.length})
+                </Text>
+                <Text style={{ fontSize: 11, color: '#64748B', marginTop: 1 }}>
+                  Mark items sold or delete to free up product slots
+                </Text>
+              </View>
+              <TouchableOpacity onPress={() => setShowProductsManagerModal(false)} style={{ padding: 6 }}>
+                <Ionicons name="close" size={24} color="#0F172A" />
               </TouchableOpacity>
             </View>
-            {myBazaarItems.map((item) => (
-              <View key={item.id} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' }}>
-                <View style={{ flex: 1, marginRight: 10 }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                    <Text style={{ fontSize: 13, fontWeight: '800', color: '#1E293B' }} numberOfLines={1}>
-                      {item.title_en}
+            <ScrollView contentContainerStyle={{ padding: 16, gap: 10 }}>
+              {myBazaarItems.map((item) => (
+                <View key={item.id} style={{ backgroundColor: '#FFFFFF', borderRadius: 14, padding: 14, borderWidth: 1, borderColor: '#E2E8F0', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <View style={{ flex: 1, marginRight: 10 }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                      <Text style={{ fontSize: 14, fontWeight: '800', color: '#1E293B', flexShrink: 1 }} numberOfLines={1}>
+                        {item.title_en}
+                      </Text>
+                      {item.status === 'sold' && (
+                        <View style={{ backgroundColor: '#FEE2E2', paddingHorizontal: 5, paddingVertical: 1, borderRadius: 4 }}>
+                          <Text style={{ fontSize: 9, fontWeight: '800', color: '#DC2626' }}>SOLD</Text>
+                        </View>
+                      )}
+                    </View>
+                    <Text style={{ fontSize: 13, fontWeight: '700', color: '#059669', marginTop: 2 }}>
+                      {String(item.price || '').startsWith('₹') ? item.price : `₹${item.price}`}
                     </Text>
-                    {item.status === 'sold' && (
-                      <View style={{ backgroundColor: '#FEE2E2', paddingHorizontal: 4, paddingVertical: 1, borderRadius: 4 }}>
-                        <Text style={{ fontSize: 9, fontWeight: '800', color: '#DC2626' }}>SOLD</Text>
-                      </View>
-                    )}
                   </View>
-                  <Text style={{ fontSize: 12, fontWeight: '700', color: '#059669', marginTop: 2 }}>{item.price}</Text>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                    <TouchableOpacity
+                      onPress={() => handleMarkSoldBazaar(item)}
+                      style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8, backgroundColor: item.status === 'sold' ? '#ECFDF5' : '#F1F5F9' }}
+                    >
+                      <Text style={{ fontSize: 11, fontWeight: '700', color: item.status === 'sold' ? '#059669' : '#475569' }}>
+                        {item.status === 'sold' ? 'Activate' : 'Mark Sold'}
+                      </Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      onPress={() => handleDeleteBazaarItem(item.id)}
+                      style={{ padding: 8, borderRadius: 8, backgroundColor: '#FEE2E2' }}
+                    >
+                      <Ionicons name="trash-outline" size={16} color="#DC2626" />
+                    </TouchableOpacity>
+                  </View>
                 </View>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                  <TouchableOpacity
-                    onPress={() => handleMarkSoldBazaar(item)}
-                    style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6, backgroundColor: item.status === 'sold' ? '#ECFDF5' : '#F1F5F9' }}
-                  >
-                    <Text style={{ fontSize: 11, fontWeight: '700', color: item.status === 'sold' ? '#059669' : '#64748B' }}>
-                      {item.status === 'sold' ? 'Activate' : 'Mark Sold'}
-                    </Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    onPress={() => handleDeleteBazaarItem(item.id)}
-                    style={{ padding: 6, borderRadius: 6, backgroundColor: '#FEE2E2' }}
-                  >
-                    <Ionicons name="trash-outline" size={14} color="#DC2626" />
-                  </TouchableOpacity>
-                </View>
-              </View>
-            ))}
-          </View>
-        )}
+              ))}
+            </ScrollView>
+          </SafeAreaView>
+        </Modal>
 
         {/* ─── EDIT PROFILE FORM ────────────────────────────────────────── */}
         <Text style={[styles.sectionHeader, { marginTop: 24 }]}>Edit Listing Information</Text>
@@ -1326,7 +1540,7 @@ export default function ManageBusinessScreen({ navigation, route }: any) {
         <View style={styles.modalBackdrop}>
           <View style={styles.modalContent}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-              <Text style={styles.modalTitle}>Post Festival Deal</Text>
+              <Text style={styles.modalTitle}>Post an Offer</Text>
               <TouchableOpacity onPress={() => setOfferModalVisible(false)}>
                 <Ionicons name="close" size={24} color="#111827" />
               </TouchableOpacity>
@@ -1336,6 +1550,7 @@ export default function ManageBusinessScreen({ navigation, route }: any) {
             <TextInput
               style={styles.input}
               placeholder="e.g. Festival Special 25% Off on Dinner"
+              maxLength={100}
               value={offerTitle}
               onChangeText={setOfferTitle}
             />
@@ -1344,12 +1559,13 @@ export default function ManageBusinessScreen({ navigation, route }: any) {
             <TextInput
               style={styles.input}
               placeholder="e.g. FLAT 25% OFF"
+              maxLength={40}
               value={discountTag}
               onChangeText={setDiscountTag}
             />
 
-            {/* Quick Discount Suggestions */}
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, marginVertical: 6 }}>
+            {/* Quick Discount Suggestions (shown immediately under Discount Tag) */}
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, marginTop: -6, marginBottom: 12 }}>
               {[
                 'FLAT 10% OFF',
                 'FLAT 20% OFF',
@@ -1380,7 +1596,45 @@ export default function ManageBusinessScreen({ navigation, route }: any) {
               ))}
             </ScrollView>
 
+            <Text style={styles.label}>Offer Price (Optional)</Text>
+            <TextInput
+              style={styles.input}
+              placeholder="e.g. ₹499 (leave blank if not applicable)"
+              maxLength={30}
+              value={offerPrice}
+              onChangeText={setOfferPrice}
+            />
+
             <Text style={styles.label}>Offer Expiry Date *</Text>
+            <View style={{ flexDirection: 'row', gap: 8, marginBottom: 8 }}>
+              {[7, 15, 30].map((days) => {
+                const applyPreset = () => {
+                  const d = new Date();
+                  d.setDate(d.getDate() + days);
+                  d.setHours(23, 59, 59, 999);
+                  setValidUntilDate(d);
+                  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+                  setValidUntil(`Valid till ${d.getDate()} ${months[d.getMonth()]}, ${d.getFullYear()}`);
+                };
+                return (
+                  <TouchableOpacity
+                    key={days}
+                    onPress={applyPreset}
+                    style={{
+                      flex: 1,
+                      paddingVertical: 7,
+                      borderRadius: 8,
+                      borderWidth: 1,
+                      borderColor: '#BFDBFE',
+                      backgroundColor: '#F8FAFC',
+                      alignItems: 'center',
+                    }}
+                  >
+                    <Text style={{ fontSize: 11, fontWeight: '800', color: '#1D4ED8' }}>{days} Days</Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
             <TouchableOpacity
               activeOpacity={0.8}
               onPress={() => setShowDatePicker(true)}
@@ -1391,14 +1645,16 @@ export default function ManageBusinessScreen({ navigation, route }: any) {
                 padding: 12,
                 borderRadius: 10,
                 borderWidth: 1,
-                borderColor: '#BFDBFE',
+                borderColor: validUntil ? '#2563EB' : '#BFDBFE',
                 backgroundColor: '#EFF6FF',
                 marginBottom: 14,
               }}
             >
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                 <Ionicons name="calendar" size={18} color="#2563EB" />
-                <Text style={{ fontSize: 14, fontWeight: '700', color: '#1D4ED8' }}>{validUntil}</Text>
+                <Text style={{ fontSize: 14, fontWeight: '700', color: validUntil ? '#1D4ED8' : '#64748B' }}>
+                  {validUntil || 'Select Expiry Date...'}
+                </Text>
               </View>
               <Text style={{ fontSize: 12, fontWeight: '800', color: '#2563EB' }}>Pick Date ▼</Text>
             </TouchableOpacity>
@@ -1473,6 +1729,7 @@ export default function ManageBusinessScreen({ navigation, route }: any) {
             <ScrollView style={{ maxHeight: 320 }}>
               {allBusinesses.map((b) => {
                 const isCurrent = b.id === business?.id;
+                const bMeta = getBusinessPlanMeta(b);
                 return (
                   <TouchableOpacity
                     key={b.id}
@@ -1492,11 +1749,18 @@ export default function ManageBusinessScreen({ navigation, route }: any) {
                       marginBottom: 8,
                     }}
                   >
-                    <View style={{ flex: 1 }}>
-                      <Text style={{ fontSize: 14, fontWeight: '800', color: isCurrent ? '#1D4ED8' : '#0F172A' }}>
-                        {b.name_en}
-                      </Text>
-                      <Text style={{ fontSize: 11, color: '#64748B', marginTop: 2 }}>
+                    <View style={{ flex: 1, marginRight: 8 }}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                        <Text style={{ fontSize: 14, fontWeight: '800', color: isCurrent ? '#1D4ED8' : '#0F172A' }}>
+                          {b.name_en}
+                        </Text>
+                        <View style={{ backgroundColor: bMeta.badgeBg, paddingHorizontal: 7, paddingVertical: 2, borderRadius: 6 }}>
+                          <Text style={{ fontSize: 10, fontWeight: '800', color: bMeta.badgeColor }}>
+                            {bMeta.shortBadge}
+                          </Text>
+                        </View>
+                      </View>
+                      <Text style={{ fontSize: 11, color: '#64748B', marginTop: 2 }} numberOfLines={1}>
                         {b.address || 'Kurnool'}
                       </Text>
                     </View>
@@ -1548,9 +1812,9 @@ export default function ManageBusinessScreen({ navigation, route }: any) {
                   </View>
                 </View>
                 <View style={{ marginTop: 6, gap: 3, paddingLeft: 28 }}>
-                  <Text style={styles.upgradePerk}>• ⭐ Standard Merchant Badge</Text>
-                  <Text style={styles.upgradePerk}>• Direct WhatsApp & Call buttons</Text>
-                  <Text style={styles.upgradePerk}>• Priority ranking above free stores</Text>
+                  <Text style={styles.upgradePerk}>• ☑️ Blue Tick Badge & Priority Ranking</Text>
+                  <Text style={styles.upgradePerk}>• Direct Call, WhatsApp & Google Maps</Text>
+                  <Text style={styles.upgradePerk}>• Live Customer Leads, Offers & up to 15 Products</Text>
                 </View>
               </TouchableOpacity>
 
@@ -1579,9 +1843,9 @@ export default function ManageBusinessScreen({ navigation, route }: any) {
                   </View>
                 </View>
                 <View style={{ marginTop: 6, gap: 3, paddingLeft: 28 }}>
-                  <Text style={styles.upgradePerk}>• Top #1 Homepage Featured Banner</Text>
-                  <Text style={styles.upgradePerk}>• Unlimited Hot Deals & Offers publishing</Text>
-                  <Text style={styles.upgradePerk}>• Full photo gallery & direct inquiries</Text>
+                  <Text style={styles.upgradePerk}>• 👑 Gold Crown & Homepage Featured Spotlight</Text>
+                  <Text style={styles.upgradePerk}>• Live Customer Leads & Unlimited Offers</Text>
+                  <Text style={styles.upgradePerk}>• Up to 50 Store Products & 10-photo Gallery</Text>
                 </View>
               </TouchableOpacity>
             </View>
@@ -1605,66 +1869,33 @@ export default function ManageBusinessScreen({ navigation, route }: any) {
       <RazorpayModal
         visible={showRazorpayModal}
         onClose={() => setShowRazorpayModal(false)}
+        planId={selectedUpgradePlan === 'biz_premium' ? 'biz_premium' : 'biz_standard'}
+        businessId={business?.id}
         planName={selectedUpgradePlan === 'biz_premium' ? 'Premium Featured Business (1 Year)' : 'Standard Business Listing (6 Months)'}
         amount={selectedUpgradePlan === 'biz_premium' ? 999 : 399}
         entityName={business?.name_en || 'Business'}
         customerPhone={business?.phone}
-        onSuccess={async (paymentData) => {
+        onSuccess={async () => {
           setShowRazorpayModal(false);
-          const paymentId = paymentData.razorpay_payment_id;
-          const orderId = paymentData.razorpay_order_id;
           if (business) {
-            try {
-              const expiryDays = selectedUpgradePlan === 'biz_premium' ? 365 : 180;
-              const expiryDate = new Date(Date.now() + expiryDays * 86400000).toISOString().split('T')[0];
-              const newTier: 'featured' | 'premium' = selectedUpgradePlan === 'biz_premium' ? 'featured' : 'premium';
-              const targetPlanId = selectedUpgradePlan === 'biz_premium' ? 'premium' : 'verified';
+            // /api/payments/verify has already updated Firestore & subscriptions ledger via Admin SDK
+            const expiryDays = selectedUpgradePlan === 'biz_premium' ? 365 : 180;
+            const expiryDate = new Date(Date.now() + expiryDays * 86400000).toISOString().split('T')[0];
+            const newTier: 'featured' | 'standard' = selectedUpgradePlan === 'biz_premium' ? 'featured' : 'standard';
+            const targetPlanId = selectedUpgradePlan === 'biz_premium' ? 'biz_premium' : 'biz_standard';
 
-              await updateBusinessProfile(business.id, {
-                paymentStatus: 'paid',
-                tier: newTier,
-                planId: targetPlanId,
-                verificationBadge: 'verified_business',
-                planExpiresAt: expiryDate,
-                paymentId,
-                orderId,
-                status: 'published',
-              });
-
-              try {
-                await recordSubscriptionPayment({
-                  userId: auth.currentUser?.uid || '',
-                  userPhone: business.phone,
-                  userEmail: (business as any).ownerEmail || (business as any).email || '',
-                  entityId: business.id,
-                  entityType: 'business',
-                  entityName: business.name_en,
-                  planId: targetPlanId,
-                  planName: selectedUpgradePlan === 'biz_premium' ? 'Premium Featured Business (1 Year)' : 'Standard Verified Business (6 Months)',
-                  amount: selectedUpgradePlan === 'biz_premium' ? 999 : 399,
-                  currency: 'INR',
-                  transactionId: paymentId || orderId || `pay_${Date.now()}`,
-                  orderId: orderId || undefined,
-                  startDate: new Date().toISOString().split('T')[0],
-                  expiresAt: expiryDate,
-                  status: 'active',
-                });
-              } catch (subErr) {
-                console.warn('Subscription ledger record error:', subErr);
-              }
-
-              setBusiness((prev) => (prev ? {
-                ...prev,
-                paymentStatus: 'paid',
-                tier: newTier,
-                planId: targetPlanId,
-                planExpiresAt: expiryDate,
-                status: 'published'
-              } : null));
-              Alert.alert('Upgrade Successful!', 'Your store has been upgraded to verified status with full privileges on Kurnool One!');
-            } catch (updErr) {
-              console.warn('Update post-payment error:', updErr);
-            }
+            const updatedBiz: BusinessItem = {
+              ...business,
+              paymentStatus: 'paid',
+              tier: newTier,
+              planId: targetPlanId as any,
+              verificationBadge: 'verified_business',
+              planExpiresAt: expiryDate,
+              status: 'published',
+            };
+            setBusiness(updatedBiz);
+            setAllBusinesses(prev => prev.map(item => (item.id === updatedBiz.id ? updatedBiz : item)));
+            Alert.alert('Upgrade Successful!', `Your store is now upgraded to ${selectedUpgradePlan === 'biz_premium' ? 'Premium Featured' : 'Standard Listing'}!`);
           }
         }}
       />

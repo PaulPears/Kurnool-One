@@ -188,7 +188,14 @@ export const deleteUserAccount = async (uid: string, userPhone?: string) => {
       }
     }
 
-    // 10. Delete user profile doc
+    // 10. Delete linked Partner Program account (preserve partner_ledger for tax/accounting audit)
+    try {
+      batch.delete(doc(db, 'partners', uid));
+    } catch (e) {
+      console.warn('Error queuing partner account for deletion:', e);
+    }
+
+    // 11. Delete user profile doc
     batch.delete(doc(db, 'users', uid));
 
     // Commit all deletions in Firestore atomically

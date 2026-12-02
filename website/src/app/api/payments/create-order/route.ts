@@ -1,40 +1,95 @@
 import { NextRequest, NextResponse } from 'next/server';
 import Razorpay from 'razorpay';
-import { db } from '@/config/firebase';
-import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
+import { getAuth } from 'firebase-admin/auth';
+import { getAdminDb, FieldValue } from '@/config/firebaseAdmin';
 
 const PLAN_PRICES: Record<string, { amount: number; name: string }> = {
-  // Business Plans
-  biz_monthly: { amount: 19900, name: 'Business Listing (Monthly - ₹199)' },
-  biz_half_yearly: { amount: 99900, name: 'Business Listing (6 Months - ₹999)' },
-  biz_yearly: { amount: 200000, name: 'Business Listing (1 Year - ₹2,000)' },
+  // Primary Business Plans (synced with Mobile & Web UI)
+  biz_standard: { amount: 39900, name: 'Standard Business Listing (6 Months - ₹399)' },
+  biz_premium: { amount: 99900, name: 'Premium Featured Business (1 Year - ₹999)' },
 
-  // Personal Profile Plans
-  pro_monthly: { amount: 9900, name: 'Personal Profile (Monthly - ₹99)' },
-  pro_half_yearly: { amount: 50000, name: 'Personal Profile (6 Months - ₹500)' },
-  pro_yearly: { amount: 90000, name: 'Personal Profile (1 Year - ₹900)' },
-
-  // Event Promotion Plan
-  event_listing: { amount: 299900, name: 'Kurnool Event Listing (Flat ₹2,999)' },
+  // Primary Professional Plans (synced with Mobile & Web UI: ₹199 / ₹499)
+  pro_standard: { amount: 19900, name: 'Standard Pro (6 Months - ₹199)' },
+  pro_premium: { amount: 49900, name: 'Elite Pro (1 Year - ₹499)' },
+  pro_elite: { amount: 49900, name: 'Elite Pro (1 Year - ₹499)' },
 
   // Backward compatibility mappings
-  monthly: { amount: 19900, name: 'Business Listing (Monthly - ₹199)' },
-  half_yearly: { amount: 99900, name: 'Business Listing (6 Months - ₹999)' },
-  yearly: { amount: 200000, name: 'Business Listing (1 Year - ₹2,000)' },
-  verified: { amount: 99900, name: 'Business Listing (6 Months - ₹999)' },
-  premium: { amount: 200000, name: 'Business Listing (1 Year - ₹2,000)' },
+  biz_monthly: { amount: 39900, name: 'Standard Business Listing (6 Months - ₹399)' },
+  biz_half_yearly: { amount: 39900, name: 'Standard Business Listing (6 Months - ₹399)' },
+  biz_yearly: { amount: 99900, name: 'Premium Featured Business (1 Year - ₹999)' },
+  pro_monthly: { amount: 19900, name: 'Standard Pro (6 Months - ₹199)' },
+  pro_half_yearly: { amount: 19900, name: 'Standard Pro (6 Months - ₹199)' },
+  pro_yearly: { amount: 49900, name: 'Elite Pro (1 Year - ₹499)' },
+  monthly: { amount: 39900, name: 'Standard Business Listing (6 Months - ₹399)' },
+  half_yearly: { amount: 39900, name: 'Standard Business Listing (6 Months - ₹399)' },
+  yearly: { amount: 99900, name: 'Premium Featured Business (1 Year - ₹999)' },
+  standard: { amount: 39900, name: 'Standard Business Listing (6 Months - ₹399)' },
+  verified: { amount: 39900, name: 'Standard Business Listing (6 Months - ₹399)' },
+  premium: { amount: 99900, name: 'Premium Featured Business (1 Year - ₹999)' },
 };
 
 export async function POST(req: NextRequest) {
   try {
+    // Verify authenticated Firebase user to prevent anonymous bot order spam
+    const authHeader = req.headers.get('authorization') || '';
+    const idToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+    if (!idToken) {
+      return NextResponse.json(
+        { success: false, error: 'Authentication required to initiate payment.' },
+        { status: 401 }
+      );
+    }
+    let decoded;
+    try {
+      // Ensure Admin app is initialized via getAdminDb() before calling getAuth()
+      getAdminDb();
+      decoded = await getAuth().verifyIdToken(idToken);
+    } catch {
+      return NextResponse.json(
+        { success: false, error: 'Invalid or expired session. Please sign in again.' },
+        { status: 401 }
+      );
+    }
+
     const body = await req.json();
-    const { planId, businessId, businessName, phone, email } = body;
+    const { planId, businessId, professionalId, proId, businessName, phone, email } = body;
+    const targetProId = String(professionalId || proId || '').trim();
+    const targetBizId = String(businessId || '').trim();
 
     if (!planId || !PLAN_PRICES[planId]) {
       return NextResponse.json(
         { success: false, error: 'Invalid plan selected' },
         { status: 400 }
       );
+    }
+
+    const adminDb = getAdminDb();
+
+    // Verify ownership of the target listing (if provided)
+    if (targetBizId) {
+      const bizSnap = await adminDb.collection('businesses').doc(targetBizId).get();
+      if (bizSnap.exists) {
+        const bizOwner = bizSnap.data()?.ownerUid;
+        if (bizOwner && bizOwner !== decoded.uid) {
+          return NextResponse.json(
+            { success: false, error: 'You do not have permission to pay for this business.' },
+            { status: 403 }
+          );
+        }
+      }
+    }
+    if (targetProId) {
+      const proSnap = await adminDb.collection('professionals').doc(targetProId).get();
+      if (proSnap.exists) {
+        const proData = proSnap.data();
+        const proOwner = proData?.userId || proData?.ownerUid;
+        if (proOwner && proOwner !== decoded.uid) {
+          return NextResponse.json(
+            { success: false, error: 'You do not have permission to pay for this profile.' },
+            { status: 403 }
+          );
+        }
+      }
     }
 
     const plan = PLAN_PRICES[planId];
@@ -49,49 +104,46 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    let orderId = '';
+    const razorpay = new Razorpay({
+      key_id: keyId,
+      key_secret: keySecret,
+    });
 
-    // Call Razorpay API
-    if (keyId && keySecret) {
-      const razorpay = new Razorpay({
-        key_id: keyId,
-        key_secret: keySecret,
-      });
+    const entityRef = targetBizId || targetProId || '';
+    const safeName = String(businessName || '').trim().slice(0, 120);
+    const safePhone = String(phone || '').trim().slice(0, 20);
+    const safeEmail = String(email || decoded.email || '').trim().slice(0, 120);
 
-      const order = await razorpay.orders.create({
-        amount: plan.amount,
-        currency: 'INR',
-        receipt: `rcpt_${businessId ? businessId.slice(-8) : Date.now().toString().slice(-8)}`,
-        notes: {
-          businessId: businessId || '',
-          businessName: businessName || '',
-          planId: planId,
-        },
-      });
-      orderId = order.id;
-    } else {
-      // Test/Demo fallback order ID
-      orderId = `order_test_${Date.now()}_${Math.random().toString(36).substring(7)}`;
-    }
+    const order = await razorpay.orders.create({
+      amount: plan.amount,
+      currency: 'INR',
+      receipt: `rcpt_${entityRef ? entityRef.slice(-8) : Date.now().toString().slice(-8)}`,
+      notes: {
+        businessId: targetBizId,
+        professionalId: targetProId,
+        businessName: safeName,
+        planId: planId,
+        userId: decoded.uid,
+      },
+    });
+    const orderId = order.id;
 
-    // Record order initiation in Firestore
-    try {
-      await addDoc(collection(db, 'payments'), {
-        orderId,
-        businessId: businessId || '',
-        businessName: businessName || '',
-        planId,
-        planName: plan.name,
-        amount: plan.amount / 100,
-        currency: 'INR',
-        status: 'created',
-        phone: phone || '',
-        email: email || '',
-        createdAt: serverTimestamp(),
-      });
-    } catch (dbErr) {
-      console.warn('Could not log payment order to Firestore:', dbErr);
-    }
+    // Record order initiation in Firestore via Admin SDK (authoritative server record — fail closed)
+    await adminDb.collection('payments').add({
+      orderId,
+      userId: decoded.uid,
+      businessId: targetBizId,
+      professionalId: targetProId,
+      businessName: safeName,
+      planId,
+      planName: plan.name,
+      amount: plan.amount / 100,
+      currency: 'INR',
+      status: 'created',
+      phone: safePhone,
+      email: safeEmail,
+      createdAt: FieldValue.serverTimestamp(),
+    });
 
     return NextResponse.json({
       success: true,
@@ -104,7 +156,7 @@ export async function POST(req: NextRequest) {
   } catch (error: any) {
     console.error('create-order error:', error);
     return NextResponse.json(
-      { success: false, error: error.message || 'Failed to create payment order' },
+      { success: false, error: 'Failed to create payment order. Please try again.' },
       { status: 500 }
     );
   }

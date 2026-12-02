@@ -24,18 +24,70 @@ import {
   ExternalLink,
   Sparkles,
   LogOut,
+  ShoppingBag,
+  Trash2,
+  Upload,
+  Lock,
 } from 'lucide-react';
 import {
   fetchMyBusinesses,
   updateBusinessProfile,
   createBusinessOffer,
+  deleteBusinessOffer,
+  fetchOffersByEntity,
+  fetchMyLeads,
+  fetchMarketplaceByEntity,
+  createMarketplaceItem,
+  deleteMarketplaceItem,
+  deleteBusiness,
   uploadBusinessLogo,
   uploadBusinessCover,
+  uploadMediaFile,
   BusinessItem,
+  OfferItem,
+  LeadItem,
+  MarketplaceItem,
 } from '@/services/directoryService';
 import { useAuth } from '@/context/AuthContext';
+import { launchWebRazorpayUpgrade } from '@/utils/webRazorpay';
 
-type PortalTab = 'analytics' | 'edit' | 'offers' | 'plan';
+type PortalTab = 'analytics' | 'edit' | 'offers' | 'products' | 'plan';
+
+const OFFER_DISCOUNT_CHIPS = [
+  'FLAT 10% OFF',
+  'FLAT 20% OFF',
+  'FLAT 50% OFF',
+  'BUY 1 GET 1 FREE',
+  'UP TO 40% OFF',
+  'FREE CONSULTATION',
+  'FESTIVAL SPECIAL',
+  '₹100 OFF ON ₹500+',
+];
+
+const BAZAAR_PRODUCT_CATEGORIES = [
+  'Electronics',
+  'Mobiles & Tablets',
+  'Fashion & Lifestyle',
+  'Furniture & Home',
+  'Appliances',
+  'Two-Wheelers',
+  'Tools & Equipment',
+  'Other',
+];
+
+function formatDateLabel(dateStr: string): string {
+  if (!dateStr) return '';
+  const d = new Date(`${dateStr}T23:59:59`);
+  if (Number.isNaN(d.getTime())) return dateStr;
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  return `Valid till ${d.getDate()} ${months[d.getMonth()]}, ${d.getFullYear()}`;
+}
+
+function getIsoDateDaysFromNow(days: number): string {
+  const d = new Date();
+  d.setDate(d.getDate() + days);
+  return d.toISOString().split('T')[0];
+}
 
 export default function BusinessDashboardPage() {
   const router = useRouter();
@@ -81,9 +133,58 @@ export default function BusinessDashboardPage() {
   // New offer form state
   const [offerTitle, setOfferTitle] = useState('');
   const [discountTag, setDiscountTag] = useState('FLAT 20% OFF');
-  const [validUntil, setValidUntil] = useState('Valid for next 15 days');
+  const [offerPrice, setOfferPrice] = useState('');
+  const [validUntilDateStr, setValidUntilDateStr] = useState('');
+  const [offerBannerFile, setOfferBannerFile] = useState<File | null>(null);
   const [savingOffer, setSavingOffer] = useState(false);
+  const [upgradingPlan, setUpgradingPlan] = useState<string | null>(null);
+  const [uploadingGallery, setUploadingGallery] = useState(false);
   const [offerSuccess, setOfferSuccess] = useState(false);
+  const [myOffers, setMyOffers] = useState<OfferItem[]>([]);
+  const [myLeads, setMyLeads] = useState<LeadItem[]>([]);
+  const [myProducts, setMyProducts] = useState<MarketplaceItem[]>([]);
+
+  // Bazaar product form state
+  const [prodTitle, setProdTitle] = useState('');
+  const [prodPrice, setProdPrice] = useState('');
+  const [prodCategory, setProdCategory] = useState('Electronics');
+  const [prodDesc, setProdDesc] = useState('');
+  const [prodFile, setProdFile] = useState<File | null>(null);
+  const [savingProd, setSavingProd] = useState(false);
+
+  const isBizExpired = selectedBiz?.planExpiresAt ? new Date(selectedBiz.planExpiresAt).getTime() < Date.now() : false;
+  const isBizFeatured = Boolean(
+    selectedBiz && !isBizExpired && (
+      selectedBiz.tier === 'featured' ||
+      selectedBiz.tier === 'premium' ||
+      selectedBiz.planId === 'yearly' ||
+      selectedBiz.planId === 'premium' ||
+      (selectedBiz.planId as string) === 'biz_premium'
+    )
+  );
+  const isBizPaidActive = Boolean(
+    selectedBiz && !isBizExpired && (
+      isBizFeatured ||
+      selectedBiz.tier === 'standard' ||
+      selectedBiz.paymentStatus === 'paid' ||
+      (selectedBiz.planId as string) === 'biz_standard'
+    )
+  );
+  const bazaarProductLimit = isBizFeatured ? 50 : isBizPaidActive ? 15 : 0;
+
+  useEffect(() => {
+    if (selectedBiz?.id) {
+      Promise.all([
+        fetchOffersByEntity(selectedBiz.id),
+        fetchMyLeads(user?.uid, selectedBiz.id),
+        fetchMarketplaceByEntity('businessId', selectedBiz.id),
+      ]).then(([offs, lds, prods]) => {
+        setMyOffers(offs || []);
+        setMyLeads(lds || []);
+        setMyProducts(prods || []);
+      }).catch(() => {});
+    }
+  }, [selectedBiz?.id, user?.uid]);
 
   useEffect(() => {
     if (user) {
@@ -210,27 +311,134 @@ export default function BusinessDashboardPage() {
   const handleCreateOffer = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedBiz || !offerTitle.trim()) return;
+    if (!isBizPaidActive) {
+      alert('Upgrade to Standard or Featured plan to publish City Offers.');
+      return;
+    }
+    if (!validUntilDateStr) {
+      alert('Please select an Offer Expiry Date using the Calendar or quick presets.');
+      return;
+    }
     setSavingOffer(true);
     setOfferSuccess(false);
     try {
+      let bannerUrl = selectedBiz.coverImage || selectedBiz.images?.[0] || '';
+      if (offerBannerFile) {
+        bannerUrl = await uploadMediaFile(offerBannerFile, 'offers');
+      }
+      const expIso = new Date(`${validUntilDateStr}T23:59:59`).toISOString();
       await createBusinessOffer({
         businessId: selectedBiz.id,
         businessName: selectedBiz.name_en,
+        ownerUid: user?.uid || '',
         title_en: offerTitle.trim(),
         description_en: `Exclusive offer from ${selectedBiz.name_en}. Call or visit to redeem.`,
         discountText: discountTag.trim(),
-        validUntil: validUntil.trim(),
+        offerPrice: offerPrice.trim() ? (offerPrice.trim().startsWith('₹') ? offerPrice.trim() : `₹${offerPrice.trim()}`) : '',
+        validUntil: formatDateLabel(validUntilDateStr),
+        expiresAt: expIso,
+        bannerUrl,
+        images: bannerUrl ? [bannerUrl] : [],
         phone: selectedBiz.phone,
         category: selectedBiz.categoryId,
       });
       setOfferTitle('');
+      setOfferPrice('');
+      setValidUntilDateStr('');
+      setOfferBannerFile(null);
       setOfferSuccess(true);
+      const refreshed = await fetchOffersByEntity(selectedBiz.id);
+      setMyOffers(refreshed);
       setTimeout(() => setOfferSuccess(false), 4000);
     } catch (err) {
       console.error(err);
       alert('Failed to publish offer');
     } finally {
       setSavingOffer(false);
+    }
+  };
+
+  const handleDeleteOffer = async (offerId: string) => {
+    if (!confirm('Delete this offer?')) return;
+    try {
+      await deleteBusinessOffer(offerId);
+      setMyOffers((prev) => prev.filter((o) => o.id !== offerId));
+    } catch {
+      alert('Failed to delete offer');
+    }
+  };
+
+  const handleCreateBazaarProduct = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedBiz || !prodTitle.trim() || !prodPrice.trim()) return;
+    if (!isBizPaidActive) {
+      alert('Upgrade to Standard or Featured plan to list products on Kurnool Bazaar.');
+      return;
+    }
+    if (myProducts.length >= bazaarProductLimit) {
+      alert(`Plan limit reached (${bazaarProductLimit} products).`);
+      return;
+    }
+    setSavingProd(true);
+    try {
+      let imageUrl = '';
+      if (prodFile) {
+        imageUrl = await uploadMediaFile(prodFile, 'marketplace');
+      }
+      await createMarketplaceItem({
+        title_en: prodTitle.trim(),
+        title_te: prodTitle.trim(),
+        price: prodPrice.trim().startsWith('₹') ? prodPrice.trim() : `₹${prodPrice.trim()}`,
+        category: prodCategory,
+        sellerName: selectedBiz.name_en,
+        sellerUid: user?.uid || '',
+        sellerPhone: selectedBiz.phone,
+        sellerWhatsapp: selectedBiz.whatsapp || selectedBiz.phone,
+        area: selectedBiz.area || selectedBiz.address || 'Kurnool',
+        condition: 'New / Store Item',
+        postedDate: 'Just now',
+        imageUrl,
+        images: imageUrl ? [imageUrl] : [],
+        description: prodDesc.trim() || `Sold by ${selectedBiz.name_en}, Kurnool.`,
+        status: 'active',
+        sourceType: 'business',
+        businessId: selectedBiz.id,
+        businessName: selectedBiz.name_en,
+      });
+      setProdTitle('');
+      setProdPrice('');
+      setProdDesc('');
+      setProdFile(null);
+      const refreshed = await fetchMarketplaceByEntity('businessId', selectedBiz.id);
+      setMyProducts(refreshed);
+    } catch {
+      alert('Failed to post product');
+    } finally {
+      setSavingProd(false);
+    }
+  };
+
+  const handleDeleteBazaarProduct = async (itemId: string) => {
+    if (!confirm('Remove this product from Kurnool Bazaar?')) return;
+    try {
+      await deleteMarketplaceItem(itemId);
+      setMyProducts((prev) => prev.filter((p) => p.id !== itemId));
+    } catch {
+      alert('Failed to remove product');
+    }
+  };
+
+  const handleDeleteBusinessListing = async () => {
+    if (!selectedBiz) return;
+    if (!confirm(`Permanently delete "${selectedBiz.name_en}"? This cannot be undone.`)) return;
+    try {
+      await deleteBusiness(selectedBiz.id);
+      const remaining = businesses.filter((b) => b.id !== selectedBiz.id);
+      setBusinesses(remaining);
+      setSelectedBiz(remaining[0] || null);
+      alert('Business listing deleted.');
+    } catch {
+      alert('Failed to delete business.');
     }
   };
 
@@ -243,7 +451,7 @@ export default function BusinessDashboardPage() {
             <Building2 className="w-8 h-8" />
           </div>
           <div>
-            <h2 className="text-2xl font-black text-slate-900 tracking-tight">Merchant Portal Access</h2>
+            <h2 className="text-2xl font-black text-slate-900 tracking-tight">Manage Business Access</h2>
             <p className="text-slate-600 text-sm mt-1">
               Please sign in with your business credentials to access your store analytics, inquiries, and settings.
             </p>
@@ -308,8 +516,41 @@ export default function BusinessDashboardPage() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 py-8 px-4 sm:px-6">
+    <div className="min-h-screen bg-slate-100 py-8 px-4 sm:px-6">
       <div className="max-w-7xl mx-auto space-y-6">
+
+        {/* Multi-Business Switcher Bar (App Parity) */}
+        <div className="bg-blue-700 text-white rounded-3xl p-4 sm:p-5 shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-[11px] font-black uppercase tracking-wider text-blue-200 mr-1 whitespace-nowrap">
+              My Businesses ({businesses.length}):
+            </span>
+            {businesses.map((b) => {
+              const isSelected = selectedBiz?.id === b.id;
+              return (
+                <button
+                  key={b.id}
+                  type="button"
+                  onClick={() => selectBusiness(b)}
+                  className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer whitespace-nowrap ${
+                    isSelected
+                      ? 'bg-white text-blue-800 shadow-sm'
+                      : 'bg-blue-600/70 hover:bg-blue-600 text-blue-100 border border-blue-400/40'
+                  }`}
+                >
+                  {b.name_en}
+                </button>
+              );
+            })}
+          </div>
+          <Link
+            href="/register-business"
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs transition shrink-0 whitespace-nowrap self-start sm:self-auto"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>Add Another Business</span>
+          </Link>
+        </div>
 
         {/* Top Header Card */}
         <div className="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -320,7 +561,7 @@ export default function BusinessDashboardPage() {
             <div>
               <div className="flex items-center gap-2">
                 <span className="text-[11px] font-black uppercase tracking-wider text-blue-600 bg-blue-50 px-2.5 py-0.5 rounded-full border border-blue-100">
-                  Merchant Portal
+                  Manage Business
                 </span>
                 <span className="text-xs text-slate-400 font-medium">• {user?.email}</span>
               </div>
@@ -331,18 +572,20 @@ export default function BusinessDashboardPage() {
           </div>
 
           <div className="flex items-center gap-3 flex-wrap">
-            <Link
-              href="/register-business"
-              className="inline-flex items-center gap-2 py-2 px-3.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-all"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              Add Another Business
-            </Link>
+            {selectedBiz?.planExpiresAt && (
+              <span className={`px-3 py-1.5 rounded-xl text-xs font-bold border whitespace-nowrap ${
+                isBizExpired
+                  ? 'bg-rose-50 text-rose-700 border-rose-200'
+                  : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+              }`}>
+                {isBizExpired ? `Expired: ${selectedBiz.planExpiresAt}` : `Valid till: ${selectedBiz.planExpiresAt}`}
+              </span>
+            )}
             {selectedBiz && (
               <Link
                 href={`/business/${selectedBiz.id}`}
                 target="_blank"
-                className="inline-flex items-center gap-2 py-2 px-3.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-bold transition-all"
+                className="inline-flex items-center gap-2 py-2 px-3.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-bold transition-all whitespace-nowrap"
               >
                 <ExternalLink className="w-3.5 h-3.5" />
                 View Public Listing
@@ -350,7 +593,7 @@ export default function BusinessDashboardPage() {
             )}
             <button
               onClick={logout}
-              className="inline-flex items-center gap-2 py-2 px-3.5 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 text-xs font-bold transition-all"
+              className="inline-flex items-center gap-2 py-2 px-3.5 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 text-xs font-bold transition-all cursor-pointer whitespace-nowrap"
             >
               <LogOut className="w-3.5 h-3.5" />
               Sign Out
@@ -358,39 +601,21 @@ export default function BusinessDashboardPage() {
           </div>
         </div>
 
-        {/* Business Selector (if multiple) */}
-        {businesses.length > 1 && (
-          <div className="flex items-center gap-2 overflow-x-auto pb-1">
-            <span className="text-xs font-bold text-slate-500 uppercase tracking-wider shrink-0 mr-1">Switch Shop:</span>
-            {businesses.map((b) => (
-              <button
-                key={b.id}
-                onClick={() => selectBusiness(b)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all shrink-0 ${selectedBiz?.id === b.id
-                    ? 'bg-blue-600 text-white shadow-sm'
-                    : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-200'
-                  }`}
-              >
-                {b.name_en}
-              </button>
-            ))}
-          </div>
-        )}
-
         {/* Navigation Tabs */}
         <div className="flex bg-white p-1.5 rounded-2xl border border-slate-200 shadow-sm gap-1 overflow-x-auto">
           {[
             { id: 'analytics', label: 'Overview & Leads', icon: Eye },
             { id: 'edit', label: 'Storefront & Hours', icon: Edit3 },
-            { id: 'offers', label: 'Deals & Offers', icon: Tag },
+            { id: 'offers', label: 'Offers & Deals', icon: Tag },
+            { id: 'products', label: `Bazaar Products (${myProducts.length})`, icon: ShoppingBag },
             { id: 'plan', label: 'Plan & Verification', icon: Crown },
           ].map((tab) => (
             <button
               key={tab.id}
               onClick={() => setActiveTab(tab.id as any)}
               className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition-all shrink-0 ${activeTab === tab.id
-                  ? 'bg-blue-600 text-white shadow-sm'
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                ? 'bg-blue-600 text-white shadow-sm'
+                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
                 }`}
             >
               <tab.icon className="w-4 h-4" />
@@ -408,8 +633,8 @@ export default function BusinessDashboardPage() {
                   <span className="text-xs font-bold uppercase tracking-wider">Total Impressions</span>
                   <Eye className="w-4 h-4 text-blue-600" />
                 </div>
-                <div className="text-2xl font-black text-slate-900">{selectedBiz?.viewCount || 142}</div>
-                <p className="text-[11px] text-emerald-600 font-semibold mt-1">↑ 18% this month</p>
+                <div className="text-2xl font-black text-slate-900">{selectedBiz?.viewCount || 0}</div>
+                <p className="text-[11px] text-slate-500 font-medium mt-1">Live directory views</p>
               </div>
 
               <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
@@ -417,7 +642,7 @@ export default function BusinessDashboardPage() {
                   <span className="text-xs font-bold uppercase tracking-wider">Customer Calls</span>
                   <Phone className="w-4 h-4 text-emerald-600" />
                 </div>
-                <div className="text-2xl font-black text-slate-900">{selectedBiz?.callCount || 28}</div>
+                <div className="text-2xl font-black text-slate-900">{selectedBiz?.callCount || 0}</div>
                 <p className="text-[11px] text-slate-500 font-medium mt-1">Direct click-to-call taps</p>
               </div>
 
@@ -426,7 +651,7 @@ export default function BusinessDashboardPage() {
                   <span className="text-xs font-bold uppercase tracking-wider">WhatsApp Inquiries</span>
                   <MessageCircle className="w-4 h-4 text-teal-600" />
                 </div>
-                <div className="text-2xl font-black text-slate-900">{selectedBiz?.whatsappCount || 19}</div>
+                <div className="text-2xl font-black text-slate-900">{selectedBiz?.whatsappCount || 0}</div>
                 <p className="text-[11px] text-slate-500 font-medium mt-1">Customer chats started</p>
               </div>
 
@@ -436,28 +661,89 @@ export default function BusinessDashboardPage() {
                   <Star className="w-4 h-4 text-amber-500 fill-amber-500" />
                 </div>
                 <div className="text-2xl font-black text-slate-900 flex items-center gap-1.5">
-                  {selectedBiz?.ratingAvg || 4.8}
-                  <span className="text-xs font-medium text-slate-400">({selectedBiz?.ratingCount || 12} reviews)</span>
+                  {selectedBiz?.ratingCount ? Number(selectedBiz.ratingAvg || 0).toFixed(1) : '—'}
+                  <span className="text-xs font-medium text-slate-400">({selectedBiz?.ratingCount || 0} reviews)</span>
                 </div>
                 <p className="text-[11px] text-emerald-600 font-semibold mt-1">Excellent reputation</p>
               </div>
             </div>
 
-            {/* Quick Summary Card */}
-            <div className="bg-blue-50/70 border border-blue-100 rounded-3xl p-6">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center font-bold">
-                  <ShieldCheck className="w-5 h-5" />
-                </div>
-                <div>
-                  <h3 className="text-sm font-bold text-blue-950">
-                    Your Business is Active on Kurnool One
-                  </h3>
-                  <p className="text-xs text-blue-700 mt-0.5">
-                    Customers in Kurnool searching for your category can view your contact info, location on Google Maps, and current operating hours.
-                  </p>
-                </div>
+            {/* Live Customer Leads (Strictly Gated to Active Paid Plans) */}
+            <div className="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm space-y-4">
+              <div className="flex items-center justify-between">
+                <h3 className="text-base font-black text-slate-900">Live Customer Leads ({myLeads.length})</h3>
+                <span className={`text-[11px] font-black px-2.5 py-1 rounded-full ${isBizPaidActive ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-amber-50 text-amber-700 border border-amber-200'}`}>
+                  {isBizPaidActive ? 'ACTIVE PAID' : 'LOCKED (FREE PLAN)'}
+                </span>
               </div>
+
+              {!isBizPaidActive ? (
+                <div className="p-5 rounded-2xl bg-amber-50/70 border border-amber-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                  <div className="flex items-start gap-3">
+                    <Lock className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+                    <div className="text-xs text-amber-900">
+                      <p className="font-bold">Upgrade to Standard (₹399) or Featured (₹999) to unlock Live Customer Leads</p>
+                      <p className="text-amber-800 mt-0.5">See real-time Call & WhatsApp inquiries from Kurnool customers.</p>
+                    </div>
+                  </div>
+                  <button
+                    onClick={() => setActiveTab('plan')}
+                    className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs shrink-0 cursor-pointer"
+                  >
+                    View Plans →
+                  </button>
+                </div>
+              ) : myLeads.length === 0 ? (
+                <p className="text-xs text-slate-500 py-4 text-center">No customer leads recorded yet. Leads appear automatically when citizens tap Call or WhatsApp.</p>
+              ) : (
+                <div className="divide-y divide-slate-100">
+                  {[...myLeads]
+                    .sort((a: any, b: any) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0))
+                    .slice(0, 20)
+                    .map((lead) => {
+                      const leadName = lead.citizenName || lead.userName || 'Kurnool Citizen';
+                      const leadPhone = lead.citizenPhone || lead.userPhone || '';
+                      const cleanDigits = String(leadPhone).replace(/\D/g, '').slice(-10);
+                      return (
+                        <div key={lead.id} className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                          <div>
+                            <span className="font-bold text-slate-900">{leadName}</span>
+                            <span className="ml-2 px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 font-bold uppercase text-[10px]">
+                              {lead.actionType || 'inquiry'}
+                            </span>
+                            {lead.citizenArea && (
+                              <span className="ml-2 text-slate-400">• {lead.citizenArea}</span>
+                            )}
+                          </div>
+                          <div className="flex items-center gap-2">
+                            {leadPhone ? (
+                              <>
+                                <a
+                                  href={`tel:${leadPhone}`}
+                                  className="px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold text-[11px] whitespace-nowrap"
+                                >
+                                  Call {leadPhone}
+                                </a>
+                                {cleanDigits.length === 10 && (
+                                  <a
+                                    href={`https://wa.me/91${cleanDigits}?text=${encodeURIComponent(`Hi ${leadName}, thank you for contacting ${selectedBiz?.name_en || 'us'} on Kurnool One!`)}`}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] whitespace-nowrap"
+                                  >
+                                    WhatsApp
+                                  </a>
+                                )}
+                              </>
+                            ) : (
+                              <span className="text-slate-400 font-mono">—</span>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                </div>
+              )}
             </div>
           </div>
         )}
@@ -548,6 +834,88 @@ export default function BusinessDashboardPage() {
                     </label>
                   </div>
                 </div>
+              </div>
+
+              {/* Multi-Photo Store Gallery Uploader (Paid Plan Gate + 10-Photo Cap — App Parity) */}
+              <div className="pt-4 border-t border-slate-100 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider">
+                      Store Photo Gallery ({selectedBiz?.images?.length || 0}/10)
+                    </h4>
+                    <p className="text-[11px] text-slate-500">
+                      {isBizPaidActive
+                        ? 'Upload up to 10 photos of your shop, products, or menu.'
+                        : 'Upgrade to Standard (₹399) or Featured (₹999) to unlock up to 10 gallery photos.'}
+                    </p>
+                  </div>
+                  {isBizPaidActive ? (
+                    <label className="inline-flex items-center gap-1.5 py-2 px-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer transition whitespace-nowrap">
+                      {uploadingGallery ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Plus className="w-3.5 h-3.5" />}
+                      <span>{uploadingGallery ? 'Uploading...' : '+ Add Photo'}</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        disabled={uploadingGallery}
+                        className="hidden"
+                        onChange={async (e) => {
+                          const file = e.target.files?.[0];
+                          if (!file || !selectedBiz) return;
+                          if ((selectedBiz.images || []).length >= 10) {
+                            alert('Maximum 10 store gallery photos allowed.');
+                            return;
+                          }
+                          setUploadingGallery(true);
+                          try {
+                            const url = await uploadBusinessCover(file);
+                            const nextImages = Array.from(new Set([...(selectedBiz.images || []), url]));
+                            await updateBusinessProfile(selectedBiz.id, { images: nextImages });
+                            setSelectedBiz({ ...selectedBiz, images: nextImages });
+                          } catch (err: any) {
+                            alert(err?.message || 'Failed to upload gallery photo');
+                          } finally {
+                            setUploadingGallery(false);
+                            e.target.value = '';
+                          }
+                        }}
+                      />
+                    </label>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('plan')}
+                      className="inline-flex items-center gap-1.5 py-2 px-3.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold cursor-pointer transition whitespace-nowrap"
+                    >
+                      <Lock className="w-3.5 h-3.5" />
+                      <span>Unlock Gallery</span>
+                    </button>
+                  )}
+                </div>
+
+                {selectedBiz?.images && selectedBiz.images.length > 0 ? (
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    {selectedBiz.images.map((imgUrl, idx) => (
+                      <div key={idx} className="relative group aspect-[4/3] rounded-xl overflow-hidden border border-slate-200 bg-slate-100">
+                        <img src={imgUrl} alt={`Gallery ${idx + 1}`} className="w-full h-full object-cover" />
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            if (!selectedBiz) return;
+                            const nextImages = (selectedBiz.images || []).filter((_, i) => i !== idx);
+                            await updateBusinessProfile(selectedBiz.id, { images: nextImages });
+                            setSelectedBiz({ ...selectedBiz, images: nextImages });
+                          }}
+                          className="absolute top-1.5 right-1.5 p-1 rounded-lg bg-rose-600 text-white opacity-90 hover:opacity-100 cursor-pointer"
+                          title="Remove photo"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-xs text-slate-400">No gallery photos added yet.</p>
+                )}
               </div>
             </div>
 
@@ -784,82 +1152,282 @@ export default function BusinessDashboardPage() {
           </div>
         )}
 
-        {/* Tab 3: Deals & Offers */}
+        {/* Tab 3: Offers & Deals (Paid-Plan Gated + Calendar Date Picker + Quick Chips) */}
         {activeTab === 'offers' && (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
             <div className="lg:col-span-6 bg-white rounded-3xl border border-slate-200 p-6 shadow-sm space-y-4">
-              <h2 className="text-lg font-black text-slate-900">Publish Exclusive Coupon / Deal</h2>
+              <h2 className="text-lg font-black text-slate-900">Post an Offer</h2>
               <p className="text-xs text-slate-500">
-                Your offers will be featured on the Kurnool One Deals & Offers page to attract footfall.
+                Your offers appear live on the Kurnool One City Offers page across both mobile app & website.
               </p>
 
-              {offerSuccess && (
-                <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-bold text-emerald-800 flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                  Offer published live on Kurnool One Deals!
+              {!isBizPaidActive ? (
+                <div className="p-5 rounded-2xl bg-amber-50 border border-amber-200 space-y-3">
+                  <div className="flex items-center gap-2 text-amber-900 font-bold text-sm">
+                    <Lock className="w-4 h-4 text-amber-600" />
+                    <span>Paid Plan Required</span>
+                  </div>
+                  <p className="text-xs text-amber-800">
+                    Free Basic listings cannot publish City Offers. Upgrade to Standard (₹399 / 6mo) or Featured (₹999 / 1yr) to post offers.
+                  </p>
+                  <button
+                    onClick={() => setActiveTab('plan')}
+                    className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs cursor-pointer"
+                  >
+                    Upgrade Plan →
+                  </button>
+                </div>
+              ) : (
+                <>
+                  {offerSuccess && (
+                    <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-bold text-emerald-800 flex items-center gap-2">
+                      <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                      Offer published live on Kurnool One!
+                    </div>
+                  )}
+
+                  <form onSubmit={handleCreateOffer} className="space-y-4">
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                        Offer Headline *
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        maxLength={100}
+                        value={offerTitle}
+                        onChange={(e) => setOfferTitle(e.target.value)}
+                        placeholder="e.g. 20% OFF on all Family Dining Orders"
+                        className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-blue-600 focus:outline-none"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                        Discount Tag *
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        maxLength={40}
+                        value={discountTag}
+                        onChange={(e) => setDiscountTag(e.target.value)}
+                        placeholder="FLAT 20% OFF"
+                        className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-blue-600 focus:outline-none"
+                      />
+                      {/* Quick Discount Suggestion Chips immediately under Discount Tag */}
+                      <div className="flex flex-wrap gap-1.5 mt-2">
+                        {OFFER_DISCOUNT_CHIPS.map((chip) => (
+                          <button
+                            key={chip}
+                            type="button"
+                            onClick={() => setDiscountTag(chip)}
+                            className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition cursor-pointer ${
+                              discountTag === chip
+                                ? 'bg-blue-600 text-white border-blue-600'
+                                : 'bg-blue-50 text-blue-700 border-blue-200 hover:bg-blue-100'
+                            }`}
+                          >
+                            {chip}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                        Offer Price (Optional)
+                      </label>
+                      <input
+                        type="text"
+                        maxLength={30}
+                        value={offerPrice}
+                        onChange={(e) => setOfferPrice(e.target.value)}
+                        placeholder="e.g. ₹499 (leave blank if not applicable)"
+                        className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-blue-600 focus:outline-none"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                        Offer Expiry Date (Calendar) *
+                      </label>
+                      <div className="flex gap-2 mb-2">
+                        {[7, 15, 30].map((d) => (
+                          <button
+                            key={d}
+                            type="button"
+                            onClick={() => setValidUntilDateStr(getIsoDateDaysFromNow(d))}
+                            className="flex-1 py-1.5 rounded-lg bg-slate-100 hover:bg-blue-50 text-slate-700 hover:text-blue-700 border border-slate-200 text-xs font-bold cursor-pointer"
+                          >
+                            {d} Days
+                          </button>
+                        ))}
+                      </div>
+                      <input
+                        type="date"
+                        required
+                        min={new Date().toISOString().split('T')[0]}
+                        value={validUntilDateStr}
+                        onChange={(e) => setValidUntilDateStr(e.target.value)}
+                        className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-blue-600 focus:outline-none"
+                      />
+                      {validUntilDateStr && (
+                        <p className="text-[11px] font-bold text-blue-600 mt-1">{formatDateLabel(validUntilDateStr)}</p>
+                      )}
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                        Offer Banner Photo (Optional)
+                      </label>
+                      <label className="flex items-center justify-center gap-2 w-full py-2.5 px-4 rounded-xl border-2 border-dashed border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-50 cursor-pointer">
+                        <Upload className="w-4 h-4 text-blue-600" />
+                        <span>{offerBannerFile ? offerBannerFile.name : 'Upload Offer Image'}</span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          onChange={(e) => setOfferBannerFile(e.target.files?.[0] || null)}
+                          className="hidden"
+                        />
+                      </label>
+                    </div>
+
+                    <button
+                      type="submit"
+                      disabled={savingOffer}
+                      className="w-full py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-md transition-all disabled:opacity-50 cursor-pointer"
+                    >
+                      {savingOffer ? 'Publishing...' : 'Publish Offer Live'}
+                    </button>
+                  </form>
+                </>
+              )}
+            </div>
+
+            {/* Active Offers List */}
+            <div className="lg:col-span-6 bg-white rounded-3xl border border-slate-200 p-6 shadow-sm space-y-4">
+              <h3 className="text-base font-black text-slate-900">Your Active Offers ({myOffers.length})</h3>
+              {myOffers.length === 0 ? (
+                <p className="text-xs text-slate-500 py-8 text-center">No active offers published yet.</p>
+              ) : (
+                <div className="space-y-3">
+                  {myOffers.map((o) => (
+                    <div key={o.id} className="p-4 rounded-2xl border border-slate-200 flex items-start justify-between gap-3">
+                      <div className="space-y-1">
+                        <div className="flex items-center gap-2">
+                          <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-black">{o.discountText}</span>
+                          {o.offerPrice && <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-black">{o.offerPrice}</span>}
+                        </div>
+                        <p className="font-bold text-sm text-slate-900">{o.title_en}</p>
+                        <p className="text-[11px] text-slate-500">{o.validUntil}</p>
+                      </div>
+                      <button
+                        onClick={() => handleDeleteOffer(o.id)}
+                        className="p-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 cursor-pointer"
+                        title="Delete Offer"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  ))}
                 </div>
               )}
+            </div>
+          </div>
+        )}
 
-              <form onSubmit={handleCreateOffer} className="space-y-4">
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                    Offer Headline *
-                  </label>
+        {/* Tab 4: Kurnool Bazaar Products (15 Standard / 50 Featured) */}
+        {activeTab === 'products' && (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <div className="lg:col-span-5 bg-white rounded-3xl border border-slate-200 p-6 shadow-sm space-y-4">
+              <div className="flex items-center justify-between">
+                <h2 className="text-lg font-black text-slate-900">Sell on Kurnool Bazaar</h2>
+                <span className="text-xs font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full">
+                  {myProducts.length} / {bazaarProductLimit}
+                </span>
+              </div>
+
+              {!isBizPaidActive ? (
+                <div className="p-5 rounded-2xl bg-amber-50 border border-amber-200 space-y-3">
+                  <p className="text-xs font-bold text-amber-900">Upgrade to Standard (15 items) or Featured (50 items) to sell products on Kurnool Bazaar.</p>
+                  <button
+                    onClick={() => setActiveTab('plan')}
+                    className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs cursor-pointer"
+                  >
+                    View Plans →
+                  </button>
+                </div>
+              ) : (
+                <form onSubmit={handleCreateBazaarProduct} className="space-y-3">
                   <input
                     type="text"
                     required
-                    value={offerTitle}
-                    onChange={(e) => setOfferTitle(e.target.value)}
-                    placeholder="e.g. 20% OFF on all Family Dining Orders"
-                    className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-blue-600 focus:outline-none"
+                    maxLength={80}
+                    value={prodTitle}
+                    onChange={(e) => setProdTitle(e.target.value)}
+                    placeholder="Product Name *"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm outline-none focus:border-emerald-600"
                   />
-                </div>
-
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                      Badge Text
-                    </label>
+                  <div className="grid grid-cols-2 gap-2">
                     <input
                       type="text"
-                      value={discountTag}
-                      onChange={(e) => setDiscountTag(e.target.value)}
-                      placeholder="FLAT 20% OFF"
-                      className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-blue-600 focus:outline-none"
+                      required
+                      maxLength={20}
+                      value={prodPrice}
+                      onChange={(e) => setProdPrice(e.target.value)}
+                      placeholder="Price (₹) *"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm outline-none focus:border-emerald-600"
                     />
+                    <input type="text" required maxLength={50} value={prodCategory} onChange={(e) => setProdCategory(e.target.value)} placeholder="Category (e.g. Sarees, Mobiles, Cakes) *" className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm outline-none focus:border-emerald-600" />
                   </div>
-
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                      Validity
-                    </label>
-                    <input
-                      type="text"
-                      value={validUntil}
-                      onChange={(e) => setValidUntil(e.target.value)}
-                      placeholder="Valid for 15 days"
-                      className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-blue-600 focus:outline-none"
-                    />
-                  </div>
-                </div>
-
-                <button
-                  type="submit"
-                  disabled={savingOffer}
-                  className="w-full py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-md transition-all active:scale-[0.99] disabled:opacity-50"
-                >
-                  {savingOffer ? 'Publishing...' : 'Publish Offer Live'}
-                </button>
-              </form>
+                  <label className="flex items-center justify-center gap-2 w-full py-2.5 px-4 rounded-xl border-2 border-dashed border-emerald-200 text-xs font-bold text-emerald-700 cursor-pointer hover:bg-emerald-50">
+                    <Upload className="w-4 h-4" />
+                    <span>{prodFile ? prodFile.name : 'Upload Product Photo'}</span>
+                    <input type="file" accept="image/*" onChange={(e) => setProdFile(e.target.files?.[0] || null)} className="hidden" />
+                  </label>
+                  <textarea
+                    rows={2}
+                    maxLength={300}
+                    value={prodDesc}
+                    onChange={(e) => setProdDesc(e.target.value)}
+                    placeholder="Short product details..."
+                    className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm outline-none focus:border-emerald-600"
+                  />
+                  <button
+                    type="submit"
+                    disabled={savingProd}
+                    className="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm cursor-pointer disabled:opacity-50"
+                  >
+                    {savingProd ? 'Posting...' : '+ Post Product to Bazaar'}
+                  </button>
+                </form>
+              )}
             </div>
 
-            <div className="lg:col-span-6 bg-slate-50 rounded-3xl border border-slate-200 p-6 space-y-4">
-              <h3 className="text-sm font-bold text-slate-900">How Deals Work on Kurnool One</h3>
-              <ul className="text-xs text-slate-600 space-y-2 list-disc list-inside leading-relaxed">
-                <li>Your promotions show up immediately on the Kurnool One mobile app & website.</li>
-                <li>Verified business listings receive a highlighted top badge on deals.</li>
-                <li>Customers can tap directly to call your store or show the coupon at billing.</li>
-              </ul>
+            <div className="lg:col-span-7 bg-white rounded-3xl border border-slate-200 p-6 shadow-sm space-y-4">
+              <h3 className="text-base font-black text-slate-900">Your Bazaar Products ({myProducts.length})</h3>
+              {myProducts.length === 0 ? (
+                <p className="text-xs text-slate-500 py-8 text-center">No products posted yet.</p>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {myProducts.map((p) => (
+                    <div key={p.id} className="p-3.5 rounded-2xl border border-slate-200 flex items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="font-bold text-sm text-slate-900 truncate">{p.title_en}</p>
+                        <p className="text-xs font-black text-emerald-700">{p.price}</p>
+                        <p className="text-[11px] text-slate-400">{p.category}</p>
+                      </div>
+                      <button
+                        onClick={() => handleDeleteBazaarProduct(p.id)}
+                        className="p-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 shrink-0 cursor-pointer"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
         )}
@@ -871,25 +1439,80 @@ export default function BusinessDashboardPage() {
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               {[
-                { name: 'Free Basic', price: '₹0', desc: 'Basic store listing on Kurnool One directory' },
-                { name: 'Standard Verified', price: '₹399 / 6mo', desc: 'Blue Verified Merchant badge & direct WhatsApp leads', active: true },
-                { name: 'Premium Featured', price: '₹999 / yr', desc: 'Top #1 Homepage spotlight & unlimited Hot Deals publishing' },
-              ].map((tier, idx) => (
+                {
+                  id: 'biz_free' as const,
+                  name: 'Free Basic',
+                  price: '₹0',
+                  desc: 'Basic store listing on Kurnool One directory (Call-only)',
+                  active: !isBizPaidActive,
+                },
+                {
+                  id: 'biz_standard' as const,
+                  name: 'Standard',
+                  price: '₹399 / 6mo',
+                  desc: 'Blue Tick badge, WhatsApp, Live Leads, Offers & 15 Bazaar items',
+                  active: isBizPaidActive && !isBizFeatured,
+                },
+                {
+                  id: 'biz_premium' as const,
+                  name: 'Featured',
+                  price: '₹999 / yr',
+                  desc: 'Top #1 Homepage spotlight, Unlimited Offers & 50 Bazaar items',
+                  active: isBizFeatured,
+                },
+              ].map((tier) => (
                 <div
-                  key={idx}
-                  className={`p-5 rounded-2xl border transition-all ${tier.active ? 'border-blue-600 bg-blue-50/40 ring-2 ring-blue-600/20' : 'border-slate-200 bg-white'
+                  key={tier.id}
+                  className={`p-5 rounded-2xl border flex flex-col justify-between gap-4 transition-all ${tier.active ? 'border-blue-600 bg-blue-50/40 ring-2 ring-blue-600/20' : 'border-slate-200 bg-white'
                     }`}
                 >
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="text-xs font-black text-slate-900 uppercase tracking-wider">{tier.name}</span>
-                    {tier.active && (
-                      <span className="text-[10px] bg-blue-600 text-white font-bold px-2 py-0.5 rounded-full">
-                        ACTIVE
-                      </span>
-                    )}
+                  <div>
+                    <div className="flex items-center justify-between mb-2">
+                      <span className="text-xs font-black text-slate-900 uppercase tracking-wider">{tier.name}</span>
+                      {tier.active && (
+                        <span className="text-[10px] bg-blue-600 text-white font-bold px-2 py-0.5 rounded-full">
+                          ACTIVE
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-xl font-black text-slate-900 mb-1">{tier.price}</div>
+                    <p className="text-xs text-slate-500 leading-relaxed">{tier.desc}</p>
                   </div>
-                  <div className="text-xl font-black text-slate-900 mb-1">{tier.price}</div>
-                  <p className="text-xs text-slate-500 leading-relaxed">{tier.desc}</p>
+
+                  {tier.id !== 'biz_free' && user && selectedBiz && (
+                    <button
+                      type="button"
+                      disabled={upgradingPlan !== null}
+                      onClick={() => {
+                        setUpgradingPlan(tier.id);
+                        launchWebRazorpayUpgrade({
+                          user,
+                          planId: tier.id,
+                          entityType: 'business',
+                          entityId: selectedBiz.id,
+                          entityName: selectedBiz.name_en,
+                          phone: selectedBiz.phone,
+                          email: user.email || '',
+                          onSuccess: () => {
+                            setUpgradingPlan(null);
+                            alert(`Upgrade to ${tier.name} successful!`);
+                            window.location.reload();
+                          },
+                          onError: (msg) => {
+                            setUpgradingPlan(null);
+                            alert(msg);
+                          },
+                        });
+                      }}
+                      className="w-full py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs transition cursor-pointer disabled:opacity-50"
+                    >
+                      {upgradingPlan === tier.id
+                        ? 'Opening Razorpay...'
+                        : tier.active
+                        ? `Renew ${tier.name} (${tier.price})`
+                        : `Upgrade to ${tier.name}`}
+                    </button>
+                  )}
                 </div>
               ))}
             </div>
@@ -897,9 +1520,22 @@ export default function BusinessDashboardPage() {
             <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center gap-3">
               <ShieldCheck className="w-5 h-5 text-emerald-600 shrink-0" />
               <div className="text-xs text-emerald-900">
-                <span className="font-bold">Verified Business Badge: </span>
+                <span className="font-bold">Business Priority Badge: </span>
                 Your store receives an official blue tick badge, verifying your location and identity to customers.
               </div>
+            </div>
+            <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+              <div className="text-xs text-rose-900">
+                <span className="font-bold">Danger Zone: </span>
+                Permanently delete this business listing from Kurnool One.
+              </div>
+              <button
+                onClick={handleDeleteBusinessListing}
+                className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs shrink-0 cursor-pointer flex items-center gap-1.5"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>Delete Business</span>
+              </button>
             </div>
           </div>
         )}

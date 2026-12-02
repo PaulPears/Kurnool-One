@@ -10,6 +10,7 @@ import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { auth } from '../config/firebase';
 import { useLanguage } from '../context/LanguageContext';
+import { ReportModal } from '../components/ReportModal';
 import {
   fetchBloodDonors,
   registerBloodDonor,
@@ -41,6 +42,7 @@ export default function BloodDonorsScreen({ navigation }: any) {
   const [donorAvailability, setDonorAvailability] = useState<'available' | 'donated_recently' | 'unavailable'>('available');
   const [savingDonor, setSavingDonor] = useState(false);
   const [noticeCollapsed, setNoticeCollapsed] = useState(false);
+  const [reportTarget, setReportTarget] = useState<{ id: string; title: string } | null>(null);
 
   const getEffectiveUser = async () => {
     if (auth.currentUser) return auth.currentUser;
@@ -143,7 +145,7 @@ export default function BloodDonorsScreen({ navigation }: any) {
 
   const handleShare = async (donor: BloodDonorItem) => {
     try {
-      const appUrl = 'https://play.google.com/store/apps/details?id=com.kurnoolone.app';
+      const appUrl = 'https://play.google.com/store/apps/details?id=com.kurnoolone';
       await Share.share({
         message: `🩸 *Emergency Blood Donor in Kurnool*\nName: ${donor.displayName}\nBlood Group: ${donor.bloodGroup}\nArea: ${donor.area}\nContact: ${donor.phone}\nStatus: ${donor.availability === 'available' ? 'Available' : 'Donated Recently'}\n\nFind more verified blood donors on Kurnool One App:\n👉 ${appUrl}`,
       });
@@ -303,7 +305,7 @@ export default function BloodDonorsScreen({ navigation }: any) {
           </Text>
           <Text style={styles.helplineSub}>
             {language === 'en'
-              ? 'Filter by blood group below and call verified donors in Kurnool directly.'
+              ? 'Filter by blood group below and call registered donors in Kurnool directly.'
               : 'బ్లడ్ గ్రూప్‌ను ఎంచుకోండి, కర్నూలు రక్తదాతలకు నేరుగా కాల్ చేయండి.'}
           </Text>
         </View>
@@ -457,6 +459,13 @@ export default function BloodDonorsScreen({ navigation }: any) {
                 <TouchableOpacity onPress={() => handleShare(item)} style={styles.shareDonorBtn}>
                   <Ionicons name="share-social-outline" size={14} color="#334155" />
                 </TouchableOpacity>
+
+                <TouchableOpacity
+                  onPress={() => setReportTarget({ id: item.id, title: `${item.displayName} (${item.bloodGroup})` })}
+                  style={styles.shareDonorBtn}
+                >
+                  <Ionicons name="flag-outline" size={14} color="#DC2626" />
+                </TouchableOpacity>
               </View>
             </View>
           )}
@@ -464,6 +473,13 @@ export default function BloodDonorsScreen({ navigation }: any) {
       )}
 
       {/* Volunteer Donor Modal */}
+      <ReportModal
+        visible={!!reportTarget}
+        onClose={() => setReportTarget(null)}
+        targetId={reportTarget?.id || ''}
+        targetTitle={reportTarget?.title || ''}
+        reportType="community_post"
+      />
       <Modal visible={donorModalVisible} animationType="slide" onRequestClose={() => setDonorModalVisible(false)}>
         <SafeAreaView style={styles.modalContainer}>
           <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" />

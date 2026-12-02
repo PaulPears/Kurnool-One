@@ -22,6 +22,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { useLanguage } from '../context/LanguageContext';
 import { fetchNews, submitNewsStory, uploadNewsImage, NewsItem } from '../services/directoryService';
 import { pickImageWithFreeStyleCrop } from '../utils/imageUploadHelper';
+import { showInterstitialAd } from '../services/adService';
+import { ReportModal } from '../components/ReportModal';
 
 export default function NewsScreen({ navigation }: any) {
   const { language } = useLanguage();
@@ -29,6 +31,7 @@ export default function NewsScreen({ navigation }: any) {
   const [loading, setLoading] = useState(true);
   const [selectedArticle, setSelectedArticle] = useState<NewsItem | null>(null);
   const [fullScreenNewsImage, setFullScreenNewsImage] = useState<string | null>(null);
+  const [reportTarget, setReportTarget] = useState<{ id: string; title: string } | null>(null);
 
   // Citizen Reporter Modal State
   const [submitModalVisible, setSubmitModalVisible] = useState(false);
@@ -61,6 +64,14 @@ export default function NewsScreen({ navigation }: any) {
       );
       return;
     }
+    const cleanReporterPhone = reporterPhone.replace(/\D/g, '').slice(-10);
+    if (cleanReporterPhone.length !== 10) {
+      Alert.alert(
+        language === 'en' ? 'Invalid Phone Number' : 'చెల్లని ఫోన్ నంబర్',
+        language === 'en' ? 'Please enter a valid 10-digit mobile number.' : 'దయచేసి సరైన 10 అంకెల మొబైల్ నంబర్‌ను నమోదు చేయండి.'
+      );
+      return;
+    }
 
     setSubmitting(true);
     try {
@@ -88,12 +99,14 @@ export default function NewsScreen({ navigation }: any) {
         status: 'pending_approval',
       });
 
-      Alert.alert(
-        language === 'en' ? 'Story Submitted 📰' : 'వార్త సమర్పించబడింది 📰',
-        language === 'en'
-          ? 'Thank you! Your story has been sent to our editorial desk for verification. It will be published once approved.'
-          : 'ధన్యవాదాలు! మీ వార్త సంపాదకీయ పరిశీలన కోసం పంపబడింది. ఆమోదం పొందిన తర్వాత లైవ్ చేయబడుతుంది.'
-      );
+      showInterstitialAd(() => {
+        Alert.alert(
+          language === 'en' ? 'Story Submitted 📰' : 'వార్త సమర్పించబడింది 📰',
+          language === 'en'
+            ? 'Thank you! Your story has been sent to our editorial desk for verification. It will be published once approved.'
+            : 'ధన్యవాదాలు! మీ వార్త సంపాదకీయ పరిశీలన కోసం పంపబడింది. ఆమోదం పొందిన తర్వాత లైవ్ చేయబడుతుంది.'
+        );
+      });
 
       setSubmitModalVisible(false);
       setHeadline('');
@@ -141,6 +154,7 @@ export default function NewsScreen({ navigation }: any) {
 
   useFocusEffect(
     useCallback(() => {
+      // Close News modals on hardware back, otherwise allow native stack back navigation
       const backAction = () => {
         if (fullScreenNewsImage) {
           setFullScreenNewsImage(null);
@@ -154,13 +168,7 @@ export default function NewsScreen({ navigation }: any) {
           setSubmitModalVisible(false);
           return true;
         }
-        if (navigation.canGoBack()) {
-          navigation.goBack();
-          return true;
-        } else {
-          navigation.navigate('Main', { screen: 'Home' });
-          return true;
-        }
+        return false; // Let React Navigation native stack handle back cleanly!
       };
 
       const backHandler = BackHandler.addEventListener('hardwareBackPress', backAction);
@@ -191,7 +199,7 @@ export default function NewsScreen({ navigation }: any) {
       const title = language === 'en' ? article.title_en : (article.title_te || article.title_en);
       const content = language === 'en' ? article.content_en : (article.content_te || article.content_en);
       const snippet = content ? (content.length > 180 ? `${content.substring(0, 180)}...` : content) : '';
-      const appUrl = 'https://play.google.com/store/apps/details?id=com.kurnoolone.app';
+      const appUrl = 'https://play.google.com/store/apps/details?id=com.kurnoolone';
       await Share.share({
         message: `📰 *${title}*\n\n${snippet}\n\n👉 Download Kurnool One App for local updates:\n${appUrl}`,
       });
@@ -234,13 +242,22 @@ export default function NewsScreen({ navigation }: any) {
               </Text>
             ) : <View />}
 
-            <TouchableOpacity
-              onPress={() => handleShare(item)}
-              style={styles.shareBtn}
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-            >
-              <Ionicons name="share-social-outline" size={16} color="#6B7280" />
-            </TouchableOpacity>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <TouchableOpacity
+                onPress={() => setReportTarget({ id: item.id, title })}
+                style={styles.shareBtn}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              >
+                <Ionicons name="flag-outline" size={15} color="#DC2626" />
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => handleShare(item)}
+                style={styles.shareBtn}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              >
+                <Ionicons name="share-social-outline" size={16} color="#6B7280" />
+              </TouchableOpacity>
+            </View>
           </View>
         </View>
       </TouchableOpacity>
@@ -571,6 +588,14 @@ export default function NewsScreen({ navigation }: any) {
           )}
         </SafeAreaView>
       </Modal>
+
+      <ReportModal
+        visible={!!reportTarget}
+        onClose={() => setReportTarget(null)}
+        targetId={reportTarget?.id || ''}
+        targetTitle={reportTarget?.title || ''}
+        reportType="news"
+      />
     </SafeAreaView>
   );
 }

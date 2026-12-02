@@ -241,14 +241,11 @@ export default function MobileFirebaseLogin({ navigation, route }: any) {
 
       if (isCode10) {
         Alert.alert(
-          'Google Sign-In Configuration Required (Code 10)',
-          'DEVELOPER_ERROR (Code 10):\n\nThe APK SHA-1 certificate fingerprint is not registered in Firebase Console.\n\nRelease Keystore SHA-1:\n4F:E0:5C:7D:0C:32:91:26:D4:F1:18:C4:1A:5B:61:F3:BC:DC:ED:95\n\nAdd this SHA-1 to Firebase Console -> Project Settings -> Your Android Apps (com.kurnoolone) to complete Google Sign-In.',
-          [
-            { text: 'Use Reviewer/Test Login', onPress: () => setShowReviewerModal(true) },
-            { text: 'OK' },
-          ]
+          'Sign-In Temporarily Unavailable',
+          'Google Sign-In could not be completed on this build. Please try again shortly or contact Kurnool One support at kurnoolone1@gmail.com.',
+          [{ text: 'OK' }]
         );
-        setAuthError('Code 10 (DEVELOPER_ERROR): SHA-1 fingerprint needs to be registered in Firebase Console.');
+        setAuthError('Google Sign-In is temporarily unavailable. Please try again.');
       } else {
         Alert.alert('Google Sign-In Failed', `${error?.message || 'Authentication failed'} (${error?.code || 'ERR'})`);
         setAuthError(error?.message || 'Google Sign-In was cancelled or failed.');
@@ -312,7 +309,7 @@ export default function MobileFirebaseLogin({ navigation, route }: any) {
           </View>
 
           <Text style={styles.appDescription}>
-            The official community platform for Kurnool Citizens, Local Businesses & Skilled Professionals.
+            Your trusted community platform for Kurnool Citizens, Local Businesses & Skilled Professionals.
           </Text>
 
           {/* Value Pills */}
@@ -729,5 +726,23 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontSize: 14,
     fontWeight: '700',
+  },
+  reviewerButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    borderRadius: 14,
+    backgroundColor: '#F1F5F9',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    marginTop: 10,
+    gap: 8,
+  },
+  reviewerButtonText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#475569',
   },
 });

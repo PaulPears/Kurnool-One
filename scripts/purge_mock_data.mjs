@@ -30,7 +30,12 @@ const TARGET_COLLECTIONS = [
 async function purgeAll() {
   console.log('Authenticating as admin...');
   try {
-    await signInWithEmailAndPassword(auth, 'pearsrobert174@gmail.com', 'Kurnool@2026');
+    const email = process.env.ADMIN_EMAIL;
+    const password = process.env.ADMIN_PASSWORD;
+    if (!email || !password) {
+      throw new Error('Set ADMIN_EMAIL and ADMIN_PASSWORD environment variables before running.');
+    }
+    await signInWithEmailAndPassword(auth, email, password);
     console.log('Authenticated successfully!');
   } catch (err) {
     console.warn('Auth note:', err.message);

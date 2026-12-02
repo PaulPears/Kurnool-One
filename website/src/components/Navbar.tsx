@@ -28,7 +28,6 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useLanguage } from '@/context/LanguageContext';
-import NotificationBell from '@/components/NotificationBell';
 
 export default function Navbar() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -43,7 +42,7 @@ export default function Navbar() {
           <div className="flex items-center gap-2">
             <span className="inline-block w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
             <span className="text-slate-700 font-semibold tracking-wide">
-              Kurnool One (కర్నూలు వన్)
+              Kurnool One
             </span>
           </div>
 
@@ -79,16 +78,6 @@ export default function Navbar() {
                   </Link>
                 )}
 
-                {isAdmin && (
-                  <Link
-                    href="/admin"
-                    className="hover:text-purple-700 transition text-purple-800 flex items-center gap-1 font-bold"
-                  >
-                    <ShieldCheck className="w-3.5 h-3.5 text-purple-600" />
-                    <span>Admin</span>
-                  </Link>
-                )}
-
                 <span className="text-slate-300">|</span>
 
                 <button
@@ -115,111 +104,114 @@ export default function Navbar() {
       {/* Main Navigation Bar */}
       <div className="max-w-7xl mx-auto px-4 sm:px-8 h-20 flex items-center justify-between">
         {/* Brand Logo */}
-        <Link href="/" className="flex items-center gap-3.5 group">
-          <div className="w-12 h-12 rounded-2xl overflow-hidden shadow-md group-hover:scale-105 transition bg-white border border-slate-200/80 flex items-center justify-center p-0.5">
+        <Link href="/" className="flex items-center gap-3 group shrink-0">
+          <div className="w-11 h-11 rounded-2xl overflow-hidden shadow-md group-hover:scale-105 transition bg-white border border-slate-200/80 flex items-center justify-center p-0.5 shrink-0">
             <Image
               src="/logo.png"
               alt="Kurnool One Logo"
-              width={48}
-              height={48}
+              width={44}
+              height={44}
               className="w-full h-full object-contain"
               priority
             />
           </div>
-          <div>
+          <div className="whitespace-nowrap">
             <div className="flex items-center gap-2">
-              <span className="font-black text-2xl text-slate-900 tracking-tight">
+              <span className="font-black text-xl sm:text-2xl text-slate-900 tracking-tight whitespace-nowrap">
                 Kurnool One
               </span>
             </div>
-            <div className="flex items-center gap-1 text-slate-500 text-xs font-semibold">
-              <MapPin className="w-3 h-3 text-blue-600" />
-              <span>కర్నూలు, ఆంధ్రప్రదేశ్</span>
+            <div className="flex items-center gap-1 text-slate-500 text-xs font-semibold whitespace-nowrap">
+              <MapPin className="w-3 h-3 text-blue-600 shrink-0" />
+              <span>{t('Kurnool, Andhra Pradesh', 'కర్నూలు, ఆంధ్రప్రదేశ్')}</span>
             </div>
           </div>
         </Link>
 
-        {/* Desktop Nav Links */}
-        <nav className="hidden xl:flex items-center gap-1 bg-slate-100/80 p-1.5 rounded-full border border-slate-200">
+        {/* Desktop Nav Links — Single-Line Standard */}
+        <nav className="hidden lg:flex items-center gap-0.5 bg-slate-100/80 p-1.5 rounded-full border border-slate-200">
+          <Link
+            href="/"
+            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-bold text-slate-700 hover:text-blue-700 hover:bg-white transition shadow-none hover:shadow-sm whitespace-nowrap shrink-0"
+          >
+            <Home className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+            <span>{t('Home', 'హోమ్')}</span>
+          </Link>
+
           <Link
             href="/directory"
-            className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold text-slate-700 hover:text-blue-700 hover:bg-white transition shadow-none hover:shadow-sm"
+            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-bold text-slate-700 hover:text-blue-700 hover:bg-white transition shadow-none hover:shadow-sm whitespace-nowrap shrink-0"
           >
-            <Building2 className="w-3.5 h-3.5 text-blue-600" />
+            <Building2 className="w-3.5 h-3.5 text-blue-600 shrink-0" />
             <span>{t('Businesses', 'వ్యాపారాలు')}</span>
           </Link>
 
           <Link
             href="/rent"
-            className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold text-slate-700 hover:text-teal-700 hover:bg-white transition shadow-none hover:shadow-sm"
+            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-bold text-slate-700 hover:text-teal-700 hover:bg-white transition shadow-none hover:shadow-sm whitespace-nowrap shrink-0"
           >
-            <Home className="w-3.5 h-3.5 text-teal-600" />
-            <span>{t('Rent Houses', 'అద్దె ఇళ్ళు')}</span>
+            <Home className="w-3.5 h-3.5 text-teal-600 shrink-0" />
+            <span>{t('Rent', 'అద్దె ఇళ్ళు')}</span>
           </Link>
 
           <Link
             href="/blood-donors"
-            className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold text-slate-700 hover:text-rose-700 hover:bg-white transition shadow-none hover:shadow-sm"
+            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-bold text-slate-700 hover:text-rose-700 hover:bg-white transition shadow-none hover:shadow-sm whitespace-nowrap shrink-0"
           >
-            <HeartPulse className="w-3.5 h-3.5 text-rose-600" />
+            <HeartPulse className="w-3.5 h-3.5 text-rose-600 shrink-0" />
             <span>{t('Blood Donors', 'రక్తదాతలు')}</span>
           </Link>
 
           <Link
             href="/news"
-            className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold text-slate-700 hover:text-indigo-700 hover:bg-white transition shadow-none hover:shadow-sm"
+            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-bold text-slate-700 hover:text-indigo-700 hover:bg-white transition shadow-none hover:shadow-sm whitespace-nowrap shrink-0"
           >
-            <Newspaper className="w-3.5 h-3.5 text-indigo-600" />
+            <Newspaper className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
             <span>{t('City News', 'నగర వార్తలు')}</span>
           </Link>
 
           <Link
             href="/offers"
-            className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold text-slate-700 hover:text-amber-700 hover:bg-white transition shadow-none hover:shadow-sm"
+            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-bold text-slate-700 hover:text-amber-700 hover:bg-white transition shadow-none hover:shadow-sm whitespace-nowrap shrink-0"
           >
-            <Tag className="w-3.5 h-3.5 text-amber-600" />
-            <span>{t('Deals & Classifieds', 'డీల్స్ & అమ్మకాలు')}</span>
+            <Tag className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+            <span>{t('Offers & Bazaar', 'ఆఫర్లు & బజార్')}</span>
           </Link>
 
           <Link
             href="/explore"
-            className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold text-slate-700 hover:text-slate-900 hover:bg-white transition shadow-none hover:shadow-sm"
+            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-bold text-slate-700 hover:text-slate-900 hover:bg-white transition shadow-none hover:shadow-sm whitespace-nowrap shrink-0"
           >
-            <Compass className="w-3.5 h-3.5 text-slate-600" />
-            <span>{t('Explore City', 'దర్శనీయ స్థలాలు')}</span>
+            <Compass className="w-3.5 h-3.5 text-slate-600 shrink-0" />
+            <span>{t('Explore', 'దర్శనీయ స్థలాలు')}</span>
           </Link>
         </nav>
 
-        {/* Action Buttons & Language Switcher */}
-        <div className="hidden sm:flex items-center gap-2">
-          {/* Civic Notification Bell */}
-          <NotificationBell />
+        {/* Right Controls */}
+        <div className="flex items-center gap-2 shrink-0">
+          <div className="hidden sm:flex items-center gap-2">
+            {/* 1-Tap Bilingual Toggle */}
+            <button
+              onClick={toggleLanguage}
+              className="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-900 text-xs font-black border border-slate-200 transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
+              title="Toggle Language / భాషను మార్చండి"
+            >
+              <Languages className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+              <span>{language === 'en' ? 'తెలుగు' : 'ENG'}</span>
+            </button>
 
-          {/* 1-Tap Bilingual Toggle */}
-          <button
-            onClick={toggleLanguage}
-            className="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-900 text-xs font-black border border-slate-200 transition flex items-center gap-1.5 cursor-pointer"
-            title="Toggle Language / భాషను మార్చండి"
-          >
-            <Languages className="w-3.5 h-3.5 text-blue-600" />
-            <span>{language === 'en' ? 'తెలుగు' : 'ENG'}</span>
-          </button>
+            <Link
+              href="/register-business"
+              className="flex items-center gap-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-black px-3.5 py-2 rounded-xl shadow-md shadow-blue-600/20 transition active:scale-[0.98] whitespace-nowrap shrink-0"
+            >
+              <PlusCircle className="w-3.5 h-3.5 text-blue-200 shrink-0" />
+              <span>{t('+ Add Business', '+ వ్యాపారాన్ని చేర్చండి')}</span>
+            </Link>
+          </div>
 
-          <Link
-            href="/register-business"
-            className="flex items-center gap-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-black px-3.5 py-2 rounded-xl shadow-md shadow-blue-600/20 transition active:scale-[0.98]"
-          >
-            <PlusCircle className="w-3.5 h-3.5 text-blue-200" />
-            <span>{t('+ Add Business', '+ వ్యాపారాన్ని చేర్చండి')}</span>
-          </Link>
-        </div>
-
-        {/* Mobile Notification & menu button */}
-        <div className="flex items-center gap-2 lg:hidden">
-          <NotificationBell />
           <button
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            className="p-2 rounded-xl text-slate-700 hover:bg-slate-100 transition active:scale-95"
+            className="p-2 rounded-xl text-slate-700 hover:bg-slate-100 transition active:scale-95 lg:hidden"
             aria-label="Toggle Menu"
           >
             {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
@@ -265,7 +257,7 @@ export default function Navbar() {
               </div>
 
               {/* Quick Role Links in Mobile Drawer */}
-              {(hasBusiness || hasProfessional || isAdmin) && (
+              {(hasBusiness || hasProfessional) && (
                 <div className="pt-2 border-t border-blue-200/60 flex flex-wrap gap-1.5">
                   {hasBusiness && (
                     <Link
@@ -285,16 +277,6 @@ export default function Navbar() {
                     >
                       <Briefcase className="w-3 h-3" />
                       <span>My Specialist Profile</span>
-                    </Link>
-                  )}
-                  {isAdmin && (
-                    <Link
-                      href="/admin"
-                      onClick={() => setMobileMenuOpen(false)}
-                      className="px-2.5 py-1 rounded-lg bg-purple-700 text-white text-[11px] font-bold flex items-center gap-1"
-                    >
-                      <ShieldCheck className="w-3 h-3" />
-                      <span>Admin Console</span>
                     </Link>
                   )}
                 </div>
@@ -334,7 +316,7 @@ export default function Navbar() {
             className="flex items-center gap-3 py-2.5 text-slate-800 font-semibold text-sm border-b border-slate-100"
           >
             <Building2 className="w-4 h-4 text-blue-600" />
-            <span>{t('Commercial Businesses', 'నగర వ్యాపారాలు')}</span>
+            <span>{t('Businesses', 'వ్యాపారాలు')}</span>
           </Link>
 
           <Link
@@ -343,7 +325,7 @@ export default function Navbar() {
             className="flex items-center gap-3 py-2.5 text-slate-800 font-semibold text-sm border-b border-slate-100"
           >
             <Home className="w-4 h-4 text-teal-600" />
-            <span>{t('House Rentals & To-Let', 'అద్దె ఇళ్ళు & టు-లెట్')}</span>
+            <span>{t('Rent Houses', 'అద్దె ఇళ్ళు')}</span>
           </Link>
 
           <Link
@@ -352,7 +334,7 @@ export default function Navbar() {
             className="flex items-center gap-3 py-2.5 text-slate-800 font-semibold text-sm border-b border-slate-100"
           >
             <HeartPulse className="w-4 h-4 text-rose-600" />
-            <span>{t('Emergency Blood Donors', 'అత్యవసర రక్తదాతలు')}</span>
+            <span>{t('Blood Donors', 'రక్తదాతలు')}</span>
           </Link>
 
           <Link
@@ -361,7 +343,7 @@ export default function Navbar() {
             className="flex items-center gap-3 py-2.5 text-slate-800 font-semibold text-sm border-b border-slate-100"
           >
             <Newspaper className="w-4 h-4 text-indigo-600" />
-            <span>{t('Kurnool City News', 'కర్నూలు సిటీ న్యూస్')}</span>
+            <span>{t('City News', 'నగర వార్తలు')}</span>
           </Link>
 
           <Link
@@ -370,7 +352,7 @@ export default function Navbar() {
             className="flex items-center gap-3 py-2.5 text-slate-800 font-semibold text-sm border-b border-slate-100"
           >
             <Tag className="w-4 h-4 text-amber-600" />
-            <span>{t('Deals & Classifieds (Buy & Sell)', 'డీల్స్ & అమ్మకాలు')}</span>
+            <span>{t('Offers & Kurnool Bazaar', 'ఆఫర్లు & కర్నూలు బజార్')}</span>
           </Link>
 
           <Link
@@ -379,7 +361,7 @@ export default function Navbar() {
             className="flex items-center gap-3 py-2.5 text-slate-800 font-semibold text-sm border-b border-slate-100"
           >
             <Compass className="w-4 h-4 text-slate-600" />
-            <span>{t('Explore City Heritage', 'దర్శనీయ స్థలాలు')}</span>
+            <span>{t('Explore Kurnool', 'కర్నూలు దర్శనీయ స్థలాలు')}</span>
           </Link>
 
           <div className="pt-2 grid grid-cols-2 gap-2">

@@ -8,6 +8,9 @@ import {
   ActivityIndicator,
   StyleSheet,
   Alert,
+  ScrollView,
+  KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { submitContentReport } from '../services/directoryService';
@@ -78,74 +81,79 @@ export const ReportModal: React.FC<ReportModalProps> = ({
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <View style={styles.overlay}>
-        <View style={styles.sheet}>
-          <View style={styles.header}>
-            <View style={styles.headerTitleRow}>
-              <View style={styles.flagIconWrap}>
-                <Ionicons name="flag" size={18} color="#EF4444" />
+      <KeyboardAvoidingView
+        style={styles.overlay}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      >
+        <View style={[styles.sheet, { maxHeight: '88%' }]}>
+          <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+            <View style={styles.header}>
+              <View style={styles.headerTitleRow}>
+                <View style={styles.flagIconWrap}>
+                  <Ionicons name="flag" size={18} color="#EF4444" />
+                </View>
+                <Text style={styles.title}>Report Content</Text>
               </View>
-              <Text style={styles.title}>Report Content</Text>
+              <TouchableOpacity onPress={onClose} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+                <Ionicons name="close" size={22} color="#64748B" />
+              </TouchableOpacity>
             </View>
-            <TouchableOpacity onPress={onClose} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
-              <Ionicons name="close" size={22} color="#64748B" />
-            </TouchableOpacity>
-          </View>
 
-          <Text style={styles.targetName} numberOfLines={1}>
-            {targetTitle}
-          </Text>
+            <Text style={styles.targetName} numberOfLines={1}>
+              {targetTitle}
+            </Text>
 
-          <Text style={styles.sectionLabel}>Select Reason:</Text>
-          <View style={styles.reasonsList}>
-            {REPORT_REASONS.map((reason) => {
-              const active = selectedReason === reason;
-              return (
-                <TouchableOpacity
-                  key={reason}
-                  onPress={() => setSelectedReason(reason)}
-                  style={[styles.reasonChip, active && styles.reasonChipActive]}
-                >
-                  <View style={[styles.radioCircle, active && styles.radioCircleActive]}>
-                    {active && <View style={styles.radioInner} />}
-                  </View>
-                  <Text style={[styles.reasonText, active && styles.reasonTextActive]}>
-                    {reason}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </View>
+            <Text style={styles.sectionLabel}>Select Reason:</Text>
+            <View style={styles.reasonsList}>
+              {REPORT_REASONS.map((reason) => {
+                const active = selectedReason === reason;
+                return (
+                  <TouchableOpacity
+                    key={reason}
+                    onPress={() => setSelectedReason(reason)}
+                    style={[styles.reasonChip, active && styles.reasonChipActive]}
+                  >
+                    <View style={[styles.radioCircle, active && styles.radioCircleActive]}>
+                      {active && <View style={styles.radioInner} />}
+                    </View>
+                    <Text style={[styles.reasonText, active && styles.reasonTextActive]}>
+                      {reason}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
 
-          <Text style={styles.sectionLabel}>Additional details (optional):</Text>
-          <TextInput
-            style={styles.input}
-            placeholder="Describe what is wrong or misleading..."
-            placeholderTextColor="#94A3B8"
-            multiline
-            numberOfLines={3}
-            value={details}
-            onChangeText={setDetails}
-          />
+            <Text style={styles.sectionLabel}>Additional details (optional):</Text>
+            <TextInput
+              style={styles.input}
+              placeholder="Describe what is wrong or misleading..."
+              placeholderTextColor="#94A3B8"
+              multiline
+              numberOfLines={3}
+              value={details}
+              onChangeText={setDetails}
+            />
 
-          <View style={styles.actionRow}>
-            <TouchableOpacity style={styles.cancelBtn} onPress={onClose}>
-              <Text style={styles.cancelBtnText}>Cancel</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[styles.submitBtn, submitting && styles.submitBtnDisabled]}
-              onPress={handleSubmit}
-              disabled={submitting}
-            >
-              {submitting ? (
-                <ActivityIndicator color="#FFFFFF" size="small" />
-              ) : (
-                <Text style={styles.submitBtnText}>Submit Report</Text>
-              )}
-            </TouchableOpacity>
-          </View>
+            <View style={styles.actionRow}>
+              <TouchableOpacity style={styles.cancelBtn} onPress={onClose}>
+                <Text style={styles.cancelBtnText}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.submitBtn, submitting && styles.submitBtnDisabled]}
+                onPress={handleSubmit}
+                disabled={submitting}
+              >
+                {submitting ? (
+                  <ActivityIndicator color="#FFFFFF" size="small" />
+                ) : (
+                  <Text style={styles.submitBtnText}>Submit Report</Text>
+                )}
+              </TouchableOpacity>
+            </View>
+          </ScrollView>
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 };

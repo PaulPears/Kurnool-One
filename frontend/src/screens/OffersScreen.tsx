@@ -12,7 +12,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { auth } from '../config/firebase';
 import { useLanguage } from '../context/LanguageContext';
 import { pickImageWithFreeStyleCrop } from '../utils/imageUploadHelper';
-import { playRewardedAdForPhotoUnlock, showInterstitialAd } from '../services/adService';
+import { playRewardedAdForPhotoUnlock, preloadRewardedPhotoAd, showInterstitialAd } from '../services/adService';
 import { SafeBannerAd } from '../components/SafeBannerAd';
 import { SafeNativeAd } from '../components/SafeNativeAd';
 import { ReportModal } from '../components/ReportModal';
@@ -47,10 +47,11 @@ export const MARKET_FILTER_CATEGORIES = [
   { id: 'all', label_en: 'All Items', label_te: 'అన్నీ' },
   { id: 'Two-Wheelers', label_en: '🏍️ Two-Wheelers', label_te: '🏍️ బైక్స్ & స్కూటర్లు' },
   { id: 'Mobiles & Tablets', label_en: '📱 Mobiles', label_te: '📱 మొబైల్స్' },
+  { id: 'Electronics', label_en: '💻 Electronics', label_te: '💻 ఎలక్ట్రానిక్స్' },
   { id: 'Home Appliances', label_en: '📺 Appliances', label_te: '📺 గృహోపకరణాలు' },
   { id: 'Properties & Plots', label_en: '🏠 Properties', label_te: '🏠 ఇళ్ళు & ప్లాట్లు' },
   { id: 'Furniture', label_en: '🛋️ Furniture', label_te: '🛋️ ఫర్నిచర్' },
-  { id: 'Fashion & Personal', label_en: '👕 Others', label_te: '👕 ఇతరాలు' },
+  { id: 'Others', label_en: '🛠️ Tools & Others', label_te: '🛠️ టూల్స్ & ఇతరాలు' },
 ];
 
 export interface MarketItem {
@@ -92,6 +93,7 @@ export default function OffersScreen({ route, navigation }: any) {
 
   // Filter States
   const [dealSearchQuery, setDealSearchQuery] = useState('');
+  const [marketSearchQuery, setMarketSearchQuery] = useState('');
   const [selectedMarketCategory, setSelectedMarketCategory] = useState('all');
   const [sellerTypeFilter, setSellerTypeFilter] = useState<'all' | 'business' | 'professional' | 'user'>('all');
 
@@ -128,17 +130,32 @@ export default function OffersScreen({ route, navigation }: any) {
     });
 
   const displayedMarketItems = marketItems.filter(m => {
-    const matchesCategory = selectedMarketCategory === 'all' || m.category === selectedMarketCategory || (selectedMarketCategory === 'Furniture' && m.category?.toLowerCase().includes('furniture'));
+    const itemCat = (m.category || '').toLowerCase();
+    const selCat = selectedMarketCategory.toLowerCase();
+    const knownMainCats = ['two-wheelers', 'mobiles & tablets', 'electronics', 'home appliances', 'properties & plots', 'furniture'];
+    const matchesCategory =
+      selectedMarketCategory === 'all' ||
+      itemCat === selCat ||
+      (selectedMarketCategory === 'Furniture' && itemCat.includes('furniture')) ||
+      (selectedMarketCategory === 'Electronics' && (itemCat.includes('electronic') || itemCat.includes('gadget'))) ||
+      (selectedMarketCategory === 'Others' && !knownMainCats.some(k => itemCat === k || itemCat.includes(k.split(' ')[0])));
     const matchesSeller = sellerTypeFilter === 'all' ||
       (sellerTypeFilter === 'business' && (m.sourceType === 'business' || !!m.businessName)) ||
       (sellerTypeFilter === 'professional' && (m.sourceType === 'professional' || !!m.professionalName)) ||
       (sellerTypeFilter === 'user' && (!m.sourceType || m.sourceType === 'user') && !m.businessName && !m.professionalName);
-    return matchesCategory && matchesSeller;
+    const mq = marketSearchQuery.trim().toLowerCase();
+    const matchesSearch = !mq ||
+      (m.title_en || '').toLowerCase().includes(mq) ||
+      (m.description || '').toLowerCase().includes(mq) ||
+      (m.area || '').toLowerCase().includes(mq) ||
+      (m.category || '').toLowerCase().includes(mq);
+    return matchesCategory && matchesSeller && matchesSearch;
   });
 
   // Marketplace Post State
   const [postModalVisible, setPostModalVisible] = useState(false);
-  const [selectedDeal, setSelectedDeal] = useState<OfferItem | null>(null);
+  const [selectedDealId, setSelectedDealId] = useState<string | null>(null);
+  const selectedDeal = selectedDealId ? (offers.find(d => d.id === selectedDealId) || null) : null;
   const [selectedMarketItem, setSelectedMarketItem] = useState<MarketItem | null>(null);
   const [disclaimerExpanded, setDisclaimerExpanded] = useState(false);
   const viewedItemsSession = useRef<Set<string>>(new Set());
@@ -154,7 +171,7 @@ export default function OffersScreen({ route, navigation }: any) {
     setViewerVisible(false);
     setViewerImages([]);
     setViewerIndex(0);
-    setSelectedDeal(null);
+    setSelectedDealId(null);
   };
 
   const closeMarketModal = () => {
@@ -184,15 +201,13 @@ export default function OffersScreen({ route, navigation }: any) {
     setViewerVisible(false);
     setViewerImages([]);
     setViewerIndex(0);
+    setDealPhotoIdx(0);
     if (deal.id) {
       trackItemView('promotions', deal.id);
       const updatedCount = (deal.viewCount || 0) + 1;
       setOffers(prev => prev.map(d => d.id === deal.id ? { ...d, viewCount: updatedCount } : d));
-      setSelectedDeal({ ...deal, viewCount: updatedCount });
-    } else {
-      setSelectedDeal(deal);
+      setSelectedDealId(deal.id);
     }
-    setDealPhotoIdx(0);
   };
   const [dealPhotoIdx, setDealPhotoIdx] = useState(0);
   const [marketPhotoIdx, setMarketPhotoIdx] = useState(0);
@@ -244,7 +259,6 @@ export default function OffersScreen({ route, navigation }: any) {
       return;
     }
     if (selectedDealRef.current) {
-      setSelectedDeal(null);
       closeDealModal();
       return;
     }
@@ -282,12 +296,10 @@ export default function OffersScreen({ route, navigation }: any) {
           return true;
         }
         if (selectedDealRef.current) {
-          setSelectedDeal(null);
           closeDealModal();
           return true;
         }
         if (selectedMarketItemRef.current) {
-          setSelectedMarketItem(null);
           closeMarketModal();
           return true;
         }
@@ -299,12 +311,7 @@ export default function OffersScreen({ route, navigation }: any) {
           setActiveTab('offers');
           return true;
         }
-        if (navigation?.canGoBack && navigation.canGoBack()) {
-          navigation.goBack();
-          return true;
-        }
-        navigation.navigate('Main', { screen: 'Home' });
-        return true;
+        return false; // Handled centrally by AppNavigator BackHandler
       };
 
       const backHandler = BackHandler.addEventListener('hardwareBackPress', backAction);
@@ -315,7 +322,7 @@ export default function OffersScreen({ route, navigation }: any) {
   const handleShareMarketItem = async (item: MarketItem) => {
     try {
       const title = language === 'en' ? item.title_en : (item.title_te || item.title_en);
-      const appUrl = 'https://play.google.com/store/apps/details?id=com.kurnoolone.app';
+      const appUrl = 'https://play.google.com/store/apps/details?id=com.kurnoolone';
       await Share.share({
         message: `🛍️ *${title}*\n💰 Price: ${item.price}\n📍 Location: ${item.area}\n🏷️ Category: ${item.category}\n\nChat with seller & explore more listings on Kurnool One App:\n👉 Download App: ${appUrl}`,
       });
@@ -325,7 +332,7 @@ export default function OffersScreen({ route, navigation }: any) {
   const handleShareOffer = async (offer: OfferItem) => {
     try {
       const title = language === 'en' ? offer.title_en : (offer.title_te || offer.title_en);
-      const appUrl = 'https://play.google.com/store/apps/details?id=com.kurnoolone.app';
+      const appUrl = 'https://play.google.com/store/apps/details?id=com.kurnoolone';
       await Share.share({
         message: `🔥 *${title}*\n🏷️ ${offer.discountText} at ${offer.businessName}\n📅 ${offer.validUntil}\n\n👉 Grab this deal on Kurnool One App:\n${appUrl}`,
       });
@@ -342,11 +349,11 @@ export default function OffersScreen({ route, navigation }: any) {
     loadData();
   }, [activeTab]);
 
-  const loadData = async () => {
+  const loadData = async (forceRefresh = false) => {
     setLoading(true);
     try {
       if (activeTab === 'offers') {
-        const data = await fetchOffers();
+        const data = await fetchOffers(forceRefresh);
         const todayStr = new Date().toISOString().split('T')[0];
         const activeOffers = data.filter(offer => {
           if (!offer.validUntil) return true;
@@ -374,7 +381,7 @@ export default function OffersScreen({ route, navigation }: any) {
   const handleWhatsApp = (phone?: string, title?: string) => {
     if (phone) {
       const cleanPhone = phone.replace(/[^0-9]/g, '');
-      const waNumber = cleanPhone.startsWith('91') ? cleanPhone : `91${cleanPhone}`;
+      const waNumber = cleanPhone.startsWith('91') && cleanPhone.length > 10 ? cleanPhone : `91${cleanPhone.slice(-10)}`;
       const msg = title
         ? `Hello, I saw your "${title}" listing on Kurnool One App. Is it available?`
         : `Hello, I found your offer on Kurnool One App.`;
@@ -429,7 +436,7 @@ export default function OffersScreen({ route, navigation }: any) {
     const pickImage = async () => {
       try {
         const res = await pickImageWithFreeStyleCrop({
-          title: language === 'en' ? 'Classified Photo' : 'వస్తువు ఫోటో',
+          title: language === 'en' ? 'Item Photo' : 'వస్తువు ఫోటో',
           message: language === 'en' ? 'Select photo source with free-style crop:' : 'ఫోటోను ఎంచుకుని మీకు కావలసినట్లు క్రాప్ చేయండి:',
         });
         if (res?.uri) {
@@ -462,21 +469,12 @@ export default function OffersScreen({ route, navigation }: any) {
   };
 
   const handleSubmitPost = async () => {
-    if (!postTitle.trim() || !postPrice.trim() || !postPhone.trim() || !postDesc.trim()) {
+    if (!postTitle.trim() || !postPrice.trim() || !postPhone.trim()) {
       Alert.alert(
         language === 'en' ? 'Required Fields' : 'తప్పనిసరి వివరాలు',
         language === 'en'
-          ? 'Please enter Title, Price, Phone number, and Item Description.'
-          : 'దయచేసి శీర్షిక, ధర, ఫోన్ నంబర్ మరియు వస్తువు పూర్తి వివరాలను నమోదు చేయండి.'
-      );
-      return;
-    }
-    if (postDesc.trim().length < 15) {
-      Alert.alert(
-        language === 'en' ? 'Description Too Short' : 'వివరాలు అసంపూర్ణం',
-        language === 'en'
-          ? 'Please write at least 15 characters describing the item condition, usage, and details.'
-          : 'దయచేసి వస్తువు పరిస్థితి మరియు వివరాలను కనీసం 15 అక్షరాలలో వివరించండి.'
+          ? 'Please enter Title, Price, and Phone number.'
+          : 'దయచేసి శీర్షిక, ధర మరియు ఫోన్ నంబర్‌ను నమోదు చేయండి.'
       );
       return;
     }
@@ -600,13 +598,13 @@ export default function OffersScreen({ route, navigation }: any) {
         </TouchableOpacity>
       </View>
 
-      {/* Hot Deals Search Bar (No Category Restrictions) */}
+      {/* Compact Hot Deals Search Bar */}
       {activeTab === 'offers' && (
-        <View style={{ backgroundColor: '#FFFFFF', borderBottomWidth: 1, borderBottomColor: '#F1F5F9', paddingHorizontal: 14, paddingVertical: 10 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: '#F8FAFC', borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8, borderWidth: 1, borderColor: '#E2E8F0' }}>
-            <Ionicons name="search" size={18} color="#64748B" />
+        <View style={{ backgroundColor: '#FFFFFF', borderBottomWidth: 1, borderBottomColor: '#F1F5F9', paddingHorizontal: 12, paddingVertical: 6 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: '#F8FAFC', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 5, borderWidth: 1, borderColor: '#E2E8F0' }}>
+            <Ionicons name="search" size={16} color="#64748B" />
             <TextInput
-              style={{ flex: 1, marginLeft: 8, fontSize: 13, color: '#0F172A' }}
+              style={{ flex: 1, marginLeft: 7, fontSize: 12, color: '#0F172A', paddingVertical: 2 }}
               placeholder={language === 'en' ? 'Search any shop, service, or discount...' : 'ఏదైనా దుకాణం, సేవ లేదా డిస్కౌంట్ శోధించండి...'}
               placeholderTextColor="#94A3B8"
               value={dealSearchQuery}
@@ -614,7 +612,7 @@ export default function OffersScreen({ route, navigation }: any) {
             />
             {dealSearchQuery.length > 0 && (
               <TouchableOpacity onPress={() => setDealSearchQuery('')}>
-                <Ionicons name="close-circle" size={18} color="#94A3B8" />
+                <Ionicons name="close-circle" size={16} color="#94A3B8" />
               </TouchableOpacity>
             )}
           </View>
@@ -623,10 +621,28 @@ export default function OffersScreen({ route, navigation }: any) {
 
       {activeTab === 'marketplace' && (
         <View style={{ backgroundColor: '#FFFFFF', borderBottomWidth: 1, borderBottomColor: '#F1F5F9' }}>
-          {/* 3-Way Seller Filter Segment Control */}
-          <View style={{ flexDirection: 'row', gap: 6, paddingHorizontal: 12, paddingTop: 10, paddingBottom: 6 }}>
+          {/* Compact Kurnool Bazaar Search Bar */}
+          <View style={{ paddingHorizontal: 12, paddingTop: 6 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: '#F8FAFC', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 5, borderWidth: 1, borderColor: '#E2E8F0' }}>
+              <Ionicons name="search" size={16} color="#64748B" />
+              <TextInput
+                style={{ flex: 1, marginLeft: 7, fontSize: 12, color: '#0F172A', paddingVertical: 2 }}
+                placeholder={language === 'en' ? 'Search mobiles, bikes, furniture, area...' : 'మొబైల్స్, బైక్‌లు, ఫర్నిచర్ శోధించండి...'}
+                placeholderTextColor="#94A3B8"
+                value={marketSearchQuery}
+                onChangeText={setMarketSearchQuery}
+              />
+              {marketSearchQuery.length > 0 && (
+                <TouchableOpacity onPress={() => setMarketSearchQuery('')}>
+                  <Ionicons name="close-circle" size={16} color="#94A3B8" />
+                </TouchableOpacity>
+              )}
+            </View>
+          </View>
+          {/* Compact 4-Way Seller Filter */}
+          <View style={{ flexDirection: 'row', gap: 5, paddingHorizontal: 12, paddingTop: 6, paddingBottom: 4 }}>
             {[
-              { id: 'all', label: language === 'en' ? 'All Items' : 'అన్నీ' },
+              { id: 'all', label: language === 'en' ? 'All' : 'అన్నీ' },
               { id: 'business', label: language === 'en' ? '🏢 Stores' : '🏢 దుకాణాలు' },
               { id: 'professional', label: language === 'en' ? '🔧 Pros' : '🔧 నిపుణులు' },
               { id: 'user', label: language === 'en' ? '👤 Citizens' : '👤 పౌరులు' },
@@ -638,8 +654,8 @@ export default function OffersScreen({ route, navigation }: any) {
                   onPress={() => setSellerTypeFilter(f.id as any)}
                   style={{
                     flex: 1,
-                    paddingVertical: 7,
-                    borderRadius: 10,
+                    paddingVertical: 5,
+                    borderRadius: 8,
                     backgroundColor: isSel ? '#059669' : '#F8FAFC',
                     borderWidth: 1,
                     borderColor: isSel ? '#059669' : '#E2E8F0',
@@ -647,7 +663,7 @@ export default function OffersScreen({ route, navigation }: any) {
                     justifyContent: 'center',
                   }}
                 >
-                  <Text style={{ fontSize: 11, fontWeight: isSel ? '900' : '700', color: isSel ? '#FFFFFF' : '#475569' }}>
+                  <Text style={{ fontSize: 10.5, fontWeight: isSel ? '900' : '700', color: isSel ? '#FFFFFF' : '#475569' }}>
                     {f.label}
                   </Text>
                 </TouchableOpacity>
@@ -687,45 +703,8 @@ export default function OffersScreen({ route, navigation }: any) {
           numColumns={1}
           contentContainerStyle={{ padding: 14, paddingBottom: 40 }}
           showsVerticalScrollIndicator={false}
-          ListHeaderComponent={
-            <View style={styles.dealsHeaderBanner}>
-              <View style={{ flex: 1, marginRight: 8 }}>
-                <Text style={styles.dealsHeaderTitle}>
-                  {language === 'en' ? 'Hot Deals & Offers' : 'హాట్ డీల్స్ & ఆఫర్లు'}
-                </Text>
-                <Text style={styles.dealsHeaderSub}>
-                  {language === 'en'
-                    ? 'Exclusive discounts and special offers from local businesses and professionals in Kurnool.'
-                    : 'కర్నూలు వ్యాపారాలు మరియు నిపుణుల నుండి ప్రత్యేక తగ్గింపులు మరియు ఆఫర్లు.'}
-                </Text>
-              </View>
-              <TouchableOpacity
-                onPress={() => {
-                  Alert.alert(
-                    language === 'en' ? 'Post an Offer' : 'ఆఫర్‌ను పోస్ట్ చేయండి',
-                    language === 'en'
-                      ? 'Are you publishing an offer for a local business or as a skilled professional?'
-                      : 'మీరు స్థానిక వ్యాపారం లేదా నిపుణుడిగా ఆఫర్‌ను పోస్ట్ చేస్తున్నారా?',
-                    [
-                      { text: language === 'en' ? 'Cancel' : 'రద్దు', style: 'cancel' },
-                      {
-                        text: language === 'en' ? '🏬 Business / Shop' : '🏬 వ్యాపారం / షాప్',
-                        onPress: () => navigation.navigate('ManageBusiness'),
-                      },
-                      {
-                        text: language === 'en' ? '💼 Skilled Professional' : '💼 నిపుణుడు / సర్వీస్',
-                        onPress: () => navigation.navigate('ManageProfessional'),
-                      },
-                    ]
-                  );
-                }}
-                style={styles.postDealBtn}
-              >
-                <Ionicons name="flame" size={14} color="#FFFFFF" />
-                <Text style={styles.postDealBtnText}>{language === 'en' ? '+ Post Offer' : '+ ఆఫర్ పోస్ట్'}</Text>
-              </TouchableOpacity>
-            </View>
-          }
+          refreshControl={<RefreshControl refreshing={loading} onRefresh={() => loadData(true)} colors={['#DC2626']} />}
+          ListHeaderComponent={null}
           ListEmptyComponent={
             <View style={styles.emptyContainer}>
               <View style={styles.emptyIconCircle}>
@@ -792,10 +771,17 @@ export default function OffersScreen({ route, navigation }: any) {
                     </TouchableOpacity>
                   </View>
 
-                  {/* Title */}
-                  <Text style={styles.compactDealTitle} numberOfLines={2}>
-                    {language === 'en' ? item.title_en : (item.title_te || item.title_en)}
-                  </Text>
+                  {/* Title + Optional Offer Price */}
+                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
+                    <Text style={[styles.compactDealTitle, { flex: 1 }]} numberOfLines={2}>
+                      {language === 'en' ? item.title_en : (item.title_te || item.title_en)}
+                    </Text>
+                    {item.offerPrice ? (
+                      <View style={{ backgroundColor: '#ECFDF5', paddingHorizontal: 7, paddingVertical: 3, borderRadius: 6, borderWidth: 1, borderColor: '#A7F3D0' }}>
+                        <Text style={{ fontSize: 12, fontWeight: '900', color: '#059669' }}>{item.offerPrice}</Text>
+                      </View>
+                    ) : null}
+                  </View>
 
                   {/* Expiry & Claim Button */}
                   <View style={styles.compactDealFooter}>
@@ -812,7 +798,6 @@ export default function OffersScreen({ route, navigation }: any) {
                         <Text style={{ fontSize: 10, color: '#64748B', fontWeight: '700' }}>{formatViewCount(item.viewCount)}</Text>
                       </View>
                       <View style={styles.compactClaimBtn}>
-                        <Text style={styles.compactClaimBtnText}>Claim</Text>
                         <Text style={styles.compactClaimBtnText}>
                           {language === 'en' ? 'View Offer' : 'ఆఫర్ చూడండి'}
                         </Text>
@@ -835,27 +820,7 @@ export default function OffersScreen({ route, navigation }: any) {
           contentContainerStyle={{ padding: 12, paddingBottom: 40 }}
           showsVerticalScrollIndicator={false}
           refreshControl={<RefreshControl refreshing={loading} onRefresh={loadData} colors={['#059669']} />}
-          ListHeaderComponent={
-            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 12, backgroundColor: '#ECFDF5', borderRadius: 14, marginBottom: 12, borderWidth: 1, borderColor: '#A7F3D0' }}>
-              <View style={{ flex: 1, marginRight: 8 }}>
-                <Text style={{ fontSize: 13, fontWeight: '800', color: '#065F46' }}>
-                  {language === 'en' ? 'Kurnool Bazaar' : 'కర్నూలు బజార్'}
-                </Text>
-                <Text style={{ fontSize: 10, color: '#047857', marginTop: 1 }}>
-                  {language === 'en' ? 'Buy & sell pre-owned items directly' : 'సెకండ్ హ్యాండ్ వస్తువులు కొనండి & అమ్మండి'}
-                </Text>
-              </View>
-              <TouchableOpacity
-                onPress={handleOpenPostModal}
-                style={{ backgroundColor: '#059669', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10, flexDirection: 'row', alignItems: 'center', gap: 4 }}
-              >
-                <Ionicons name="add-circle" size={15} color="#FFFFFF" />
-                <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 12 }}>
-                  {language === 'en' ? '+ Sell' : '+ అమ్మండి'}
-                </Text>
-              </TouchableOpacity>
-            </View>
-          }
+          ListHeaderComponent={null}
           ListEmptyComponent={
             <View style={styles.emptyContainer}>
               <View style={[styles.emptyIconCircle, { backgroundColor: '#ECFDF5' }]}>
@@ -952,6 +917,53 @@ export default function OffersScreen({ route, navigation }: any) {
         />
       ) : null}
 
+      {/* Floating Action Button (+ Post Offer / + Sell) — maximizes visible feed space */}
+      <TouchableOpacity
+        activeOpacity={0.9}
+        onPress={() => {
+          if (activeTab === 'offers') {
+            Alert.alert(
+              language === 'en' ? 'Post an Offer' : 'ఆఫర్‌ను పోస్ట్ చేయండి',
+              language === 'en'
+                ? 'Are you publishing an offer for a local business or as a professional?'
+                : 'మీరు స్థానిక వ్యాపారం లేదా నిపుణుడిగా ఆఫర్‌ను పోస్ట్ చేస్తున్నారా?',
+              [
+                { text: language === 'en' ? 'Cancel' : 'రద్దు', style: 'cancel' },
+                { text: language === 'en' ? '🏬 Business / Shop' : '🏬 వ్యాపారం / షాప్', onPress: () => navigation.navigate('ManageBusiness') },
+                { text: language === 'en' ? '💼 Professional' : '💼 నిపుణుడు / సర్వీస్', onPress: () => navigation.navigate('ManageProfessional') },
+              ]
+            );
+          } else {
+            handleOpenPostModal();
+          }
+        }}
+        style={{
+          position: 'absolute',
+          right: 16,
+          bottom: 108,
+          backgroundColor: activeTab === 'offers' ? '#DC2626' : '#059669',
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 6,
+          paddingHorizontal: 16,
+          paddingVertical: 11,
+          borderRadius: 24,
+          shadowColor: '#000',
+          shadowOffset: { width: 0, height: 4 },
+          shadowOpacity: 0.22,
+          shadowRadius: 8,
+          elevation: 6,
+          zIndex: 20,
+        }}
+      >
+        <Ionicons name={activeTab === 'offers' ? 'flame' : 'add-circle'} size={17} color="#FFFFFF" />
+        <Text style={{ color: '#FFFFFF', fontWeight: '900', fontSize: 13 }}>
+          {activeTab === 'offers'
+            ? (language === 'en' ? '+ Post Offer' : '+ ఆఫర్')
+            : (language === 'en' ? '+ Sell' : '+ అమ్మండి')}
+        </Text>
+      </TouchableOpacity>
+
       {/* Sticky Bottom Community Disclaimer Banner */}
       <View style={styles.stickyDisclaimerWrap}>
         <TouchableOpacity
@@ -972,7 +984,7 @@ export default function OffersScreen({ route, navigation }: any) {
                     : 'వ్యాపార ఆఫర్లు · దుకాణ నిబంధనలు వర్తిస్తాయి'))
                 : (language === 'en'
                   ? (disclaimerExpanded
-                    ? 'Kurnool Bazaar Safety: Community C2C classifieds. Inspect items in person before paying. Never send advance UPI payments to unknown parties.'
+                    ? 'Kurnool Bazaar Safety: Direct local buy & sell. Inspect items in person before paying. Never send advance UPI payments to unknown parties.'
                     : 'Kurnool Bazaar · Inspect before payment · No advance UPI')
                   : (disclaimerExpanded
                     ? 'కర్నూలు బజార్ భద్రత: వస్తువును నేరుగా పరిశీలించిన తర్వాతే చెల్లించండి. తెలియని వ్యక్తులకు ముందస్తు యూపీఐ చెల్లింపులు చేయవద్దు.'
@@ -1063,12 +1075,20 @@ export default function OffersScreen({ route, navigation }: any) {
                   {language === 'en' ? 'Hot Deal Details' : 'ఆఫర్ పూర్తి వివరాలు'}
                 </Text>
               </View>
-              <TouchableOpacity
-                onPress={closeDealModal}
-                style={styles.detailsModalCloseBtn}
-              >
-                <Ionicons name="close" size={24} color="#1E293B" />
-              </TouchableOpacity>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <TouchableOpacity
+                  onPress={() => handleShareOffer(selectedDeal)}
+                  style={styles.detailsModalCloseBtn}
+                >
+                  <Ionicons name="share-social-outline" size={20} color="#2563EB" />
+                </TouchableOpacity>
+                <TouchableOpacity
+                  onPress={closeDealModal}
+                  style={styles.detailsModalCloseBtn}
+                >
+                  <Ionicons name="close" size={24} color="#1E293B" />
+                </TouchableOpacity>
+              </View>
             </View>
 
             <ScrollView
@@ -1129,24 +1149,64 @@ export default function OffersScreen({ route, navigation }: any) {
               })()}
 
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 12, marginBottom: 8 }}>
-                <View style={[styles.gridDiscountBadge, { flexShrink: 1 }]}>
-                  <Text style={styles.gridDiscountBadgeText} numberOfLines={1}>{selectedDeal.discountText}</Text>
-                </View>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#F8FAFC', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6, borderWidth: 1, borderColor: '#E2E8F0' }}>
+                {selectedDeal.discountText ? (
+                  <View style={{ backgroundColor: '#DC2626', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8, flexShrink: 1 }}>
+                    <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '900', letterSpacing: 0.3 }} numberOfLines={1}>
+                      {selectedDeal.discountText}
+                    </Text>
+                  </View>
+                ) : null}
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#F8FAFC', paddingHorizontal: 8, paddingVertical: 5, borderRadius: 8, borderWidth: 1, borderColor: '#E2E8F0' }}>
                   <Ionicons name="time-outline" size={12} color="#64748B" />
                   <Text style={{ fontSize: 11, color: '#475569', fontWeight: '600' }}>
-                    {language === 'en' ? `Valid until: ${selectedDeal.validUntil || 'Limited Period'}` : `చెల్లుబాటు: ${selectedDeal.validUntil || 'పరిమిత సమయం'}`}
+                    {(() => {
+                      const raw = (selectedDeal.validUntil || '').trim();
+                      if (!raw) return language === 'en' ? 'Limited Period' : 'పరిమిత సమయం';
+                      if (language === 'en') {
+                        return raw.toLowerCase().startsWith('valid') ? raw : `Valid till ${raw}`;
+                      }
+                      return `చెల్లుబాటు: ${raw}`;
+                    })()}
                   </Text>
                 </View>
               </View>
 
-              <Text style={{ fontSize: 20, fontWeight: '900', color: '#0F172A', marginTop: 4 }}>
-                {language === 'en' ? selectedDeal.title_en : (selectedDeal.title_te || selectedDeal.title_en)}
-              </Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 4 }}>
+                <Text style={{ fontSize: 20, fontWeight: '900', color: '#0F172A', flex: 1 }}>
+                  {language === 'en' ? selectedDeal.title_en : (selectedDeal.title_te || selectedDeal.title_en)}
+                </Text>
+                {selectedDeal.offerPrice ? (
+                  <View style={{ backgroundColor: '#064E3B', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8 }}>
+                    <Text style={{ color: '#34D399', fontWeight: '900', fontSize: 16 }}>{selectedDeal.offerPrice}</Text>
+                  </View>
+                ) : null}
+              </View>
 
-              <Text style={{ fontSize: 14, fontWeight: '700', color: '#2563EB', marginTop: 4 }}>
-                <Ionicons name="storefront-outline" size={14} color="#2563EB" /> {selectedDeal.businessName}
-              </Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 8, gap: 8 }}>
+                <Text style={{ fontSize: 14, fontWeight: '700', color: '#2563EB', flex: 1 }} numberOfLines={1}>
+                  <Ionicons name="storefront-outline" size={14} color="#2563EB" /> {selectedDeal.businessName}
+                </Text>
+                {selectedDeal.businessId ? (
+                  <TouchableOpacity
+                    onPress={() => {
+                      const targetId = selectedDeal.businessId!;
+                      const isProOffer = (selectedDeal.description_en || '').toLowerCase().includes('service offer by');
+                      closeDealModal();
+                      if (isProOffer) {
+                        navigation.navigate('ProfessionalDetail', { proId: targetId });
+                      } else {
+                        navigation.navigate('BusinessDetail', { businessId: targetId });
+                      }
+                    }}
+                    style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#EFF6FF', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8, borderWidth: 1, borderColor: '#BFDBFE' }}
+                  >
+                    <Text style={{ fontSize: 11, fontWeight: '800', color: '#1D4ED8' }}>
+                      {language === 'en' ? 'View Profile' : 'ప్రొఫైల్ చూడండి'}
+                    </Text>
+                    <Ionicons name="arrow-forward" size={12} color="#1D4ED8" />
+                  </TouchableOpacity>
+                ) : null}
+              </View>
 
               <View style={{ marginTop: 16 }}>
                 <Text style={styles.detailsSectionTitle}>{language === 'en' ? 'Offer Description' : 'ఆఫర్ వివరణ'}</Text>
@@ -1167,18 +1227,9 @@ export default function OffersScreen({ route, navigation }: any) {
                 </Text>
               </TouchableOpacity>
 
-              {/* Native Advanced Ad Container */}
-              <View style={styles.nativeAdBox}>
-                <View style={styles.nativeAdPill}>
-                  <Text style={styles.nativeAdPillText}>SPONSORED</Text>
-                </View>
-                <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center', marginTop: 8 }}>
-                  <Ionicons name="sparkles" size={24} color="#D97706" />
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.nativeAdTitle}>Promote Your Kurnool Business Here</Text>
-                    <Text style={styles.nativeAdDesc}>Reach 25,000+ Kurnool citizens daily with Native Ads.</Text>
-                  </View>
-                </View>
+              {/* Real AdMob Native Advanced Ad */}
+              <View style={{ marginTop: 14 }}>
+                <SafeNativeAd />
               </View>
             </ScrollView>
 
@@ -1218,15 +1269,23 @@ export default function OffersScreen({ route, navigation }: any) {
                   {language === 'en' ? selectedMarketItem.title_en : (selectedMarketItem.title_te || selectedMarketItem.title_en)}
                 </Text>
                 <Text style={styles.detailsModalSub}>
-                  {language === 'en' ? 'Classified Item Full Details' : 'వస్తువు పూర్తి వివరాలు'}
+                  {language === 'en' ? 'Item Details' : 'వస్తువు పూర్తి వివరాలు'}
                 </Text>
               </View>
-              <TouchableOpacity
-                onPress={closeMarketModal}
-                style={styles.detailsModalCloseBtn}
-              >
-                <Ionicons name="close" size={24} color="#1E293B" />
-              </TouchableOpacity>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <TouchableOpacity
+                  onPress={() => handleShareMarketItem(selectedMarketItem)}
+                  style={styles.detailsModalCloseBtn}
+                >
+                  <Ionicons name="share-social-outline" size={20} color="#059669" />
+                </TouchableOpacity>
+                <TouchableOpacity
+                  onPress={closeMarketModal}
+                  style={styles.detailsModalCloseBtn}
+                >
+                  <Ionicons name="close" size={24} color="#1E293B" />
+                </TouchableOpacity>
+              </View>
             </View>
 
             <ScrollView
@@ -1424,10 +1483,10 @@ export default function OffersScreen({ route, navigation }: any) {
           <View style={styles.postModalHeader}>
             <View>
               <Text style={styles.postModalTitle}>
-                {language === 'en' ? 'Post Classified Item' : 'వస్తువును అమ్మండి'}
+                {language === 'en' ? 'Sell an Item' : 'వస్తువును అమ్మండి'}
               </Text>
               <Text style={styles.postModalSub}>
-                {language === 'en' ? 'Direct buy & sell in Kurnool' : 'కర్నూలు మార్కెట్‌ప్లేస్‌లో పోస్ట్ చేయండి'}
+                {language === 'en' ? 'Post item for sale in Kurnool Bazaar' : 'కర్నూలు బజార్‌లో వస్తువును పోస్ట్ చేయండి'}
               </Text>
             </View>
             <TouchableOpacity
@@ -1450,7 +1509,7 @@ export default function OffersScreen({ route, navigation }: any) {
             </Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 14 }}>
               <View style={styles.categoryChipRow}>
-                {['Two-Wheelers', 'Mobiles & Tablets', 'Home Appliances', 'Furniture', 'Properties & Plots', 'Others'].map(cat => {
+                {['Two-Wheelers', 'Mobiles & Tablets', 'Electronics', 'Home Appliances', 'Furniture', 'Properties & Plots', 'Others'].map(cat => {
                   const isSelected = postCategory === cat;
                   return (
                     <TouchableOpacity

@@ -20,7 +20,9 @@ import { auth } from '../config/firebase';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getAppUser } from '../services/authHelper';
 import { ReportModal } from '../components/ReportModal';
+import { getTodayWorkingHours, getWeeklyScheduleRows } from '../utils/workingHoursHelper';
 import CustomerLeadModal, { LEAD_USER_KEY } from '../components/CustomerLeadModal';
+import SwipeableImageGallery from '../components/SwipeableImageGallery';
 
 export default function ProfessionalDetailScreen({ route, navigation }: any) {
   const { pro: initialPro, proId } = (route.params || {}) as { pro?: ProfessionalItem; proId?: string };
@@ -40,6 +42,8 @@ export default function ProfessionalDetailScreen({ route, navigation }: any) {
 
   // Customer Lead Modal state
   const [leadModalVisible, setLeadModalVisible] = useState(false);
+  const [galleryModalVisible, setGalleryModalVisible] = useState(false);
+  const [galleryInitialIdx, setGalleryInitialIdx] = useState(0);
   const [leadActionType, setLeadActionType] = useState<'call' | 'whatsapp'>('call');
 
   useEffect(() => {
@@ -209,7 +213,6 @@ export default function ProfessionalDetailScreen({ route, navigation }: any) {
 
   const executeLeadAction = (action: 'call' | 'whatsapp', customerName?: string, customerPhone?: string) => {
     if (!pro) return;
-    if (pro.id) trackProfessionalInteraction(pro.id, action);
     logProLead(action, customerName, customerPhone);
 
     if (action === 'call' && pro.phone) {
@@ -238,7 +241,7 @@ export default function ProfessionalDetailScreen({ route, navigation }: any) {
   const handleShare = async () => {
     if (!pro) return;
     try {
-      const appUrl = 'https://play.google.com/store/apps/details?id=com.kurnoolone.app';
+      const appUrl = 'https://play.google.com/store/apps/details?id=com.kurnoolone';
       await Share.share({
         message: `Need a ${pro.category} in Kurnool? Check out ${pro.fullName} on Kurnool One!\nPhone: ${pro.phone}\nAreas: ${pro.serviceAreas?.join(', ') || 'Kurnool'}\n\n👉 Download Kurnool One App:\n${appUrl}`,
       });
@@ -313,7 +316,7 @@ export default function ProfessionalDetailScreen({ route, navigation }: any) {
 
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 12 }}>
             <Text style={styles.name}>{pro.fullName}</Text>
-            {pro.verifiedProfessional && (
+            {pro.verifiedProfessional && !((pro as any).planExpiresAt && new Date((pro as any).planExpiresAt).getTime() < Date.now()) && (
               <Ionicons name="checkmark-circle" size={20} color="#16A34A" />
             )}
           </View>
@@ -358,10 +361,23 @@ export default function ProfessionalDetailScreen({ route, navigation }: any) {
               <Text style={styles.actionBtnText}>Call Now</Text>
             </TouchableOpacity>
 
-            <TouchableOpacity onPress={handleWhatsApp} style={styles.actionBtnWa}>
-              <Ionicons name="logo-whatsapp" size={18} color="#FFFFFF" />
-              <Text style={styles.actionBtnText}>WhatsApp</Text>
-            </TouchableOpacity>
+            {(() => {
+              const isExp = (pro as any).planExpiresAt ? new Date((pro as any).planExpiresAt).getTime() < Date.now() : false;
+              const isPaidPro = !isExp && (
+                (pro as any).paymentStatus === 'paid' ||
+                pro.tier === 'standard' ||
+                pro.tier === 'featured' ||
+                pro.tier === 'premium' ||
+                (!!pro.planId && pro.planId !== 'free' && pro.planId !== 'pro_free')
+              );
+              if (!isPaidPro) return null;
+              return (
+                <TouchableOpacity onPress={handleWhatsApp} style={styles.actionBtnWa}>
+                  <Ionicons name="logo-whatsapp" size={18} color="#FFFFFF" />
+                  <Text style={styles.actionBtnText}>WhatsApp</Text>
+                </TouchableOpacity>
+              );
+            })()}
           </View>
         </View>
 
@@ -451,6 +467,90 @@ export default function ProfessionalDetailScreen({ route, navigation }: any) {
           </View>
         )}
 
+        {/* Work & Portfolio Photos Gallery (Tap to open fullscreen swipe) */}
+        {(() => {
+          const allProPhotos = Array.from(
+            new Set(
+              [
+                ...(pro.portfolioPhotos || []),
+                ...((pro as any).images || []),
+                ...((pro as any).gallery || []),
+              ].filter((u): u is string => typeof u === 'string' && u.trim().length > 0)
+            )
+          );
+          if (allProPhotos.length === 0) return null;
+          return (
+            <View style={styles.card}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
+                <Text style={styles.cardTitle}>
+                  {language === 'en' ? 'Work & Portfolio Photos' : 'పని ఫోటోలు'}
+                </Text>
+                <Text style={{ fontSize: 11, fontWeight: '700', color: '#0D9488' }}>
+                  {allProPhotos.length} {allProPhotos.length === 1 ? 'Photo' : 'Photos'}
+                </Text>
+              </View>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
+                {allProPhotos.map((uri, idx) => (
+                  <TouchableOpacity
+                    key={idx}
+                    activeOpacity={0.9}
+                    onPress={() => {
+                      setGalleryInitialIdx(idx);
+                      setGalleryModalVisible(true);
+                    }}
+                  >
+                    <Image
+                      source={{ uri }}
+                      style={{ width: 130, height: 100, borderRadius: 12, backgroundColor: '#F1F5F9' }}
+                      resizeMode="cover"
+                    />
+                  </TouchableOpacity>
+                ))}
+              </ScrollView>
+              <SwipeableImageGallery
+                visible={galleryModalVisible}
+                photos={allProPhotos}
+                initialIndex={galleryInitialIdx}
+                title={pro.fullName}
+                onClose={() => setGalleryModalVisible(false)}
+              />
+            </View>
+          );
+        })()}
+
+        {/* Working Hours / Availability Schedule */}
+        {(() => {
+          const weeklyRows = getWeeklyScheduleRows((pro as any).operatingHours);
+          const todaySummary = getTodayWorkingHours((pro as any).operatingHours, (pro as any).timing);
+          if (weeklyRows.length === 0 && !todaySummary) return null;
+          return (
+            <View style={styles.card}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
+                <Text style={styles.cardTitle}>Working Hours</Text>
+                {todaySummary ? (
+                  <Text style={{ fontSize: 12, fontWeight: '800', color: todaySummary === 'Closed Today' ? '#DC2626' : '#059669' }}>
+                    {todaySummary}
+                  </Text>
+                ) : null}
+              </View>
+              {weeklyRows.length > 0 && (
+                <View style={{ backgroundColor: '#F8FAFC', borderRadius: 10, padding: 10, borderWidth: 1, borderColor: '#E2E8F0', gap: 5 }}>
+                  {weeklyRows.map((row) => (
+                    <View key={row.key} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <Text style={{ fontSize: 12, fontWeight: row.isToday ? '800' : '600', color: row.isToday ? '#0F766E' : '#475569' }}>
+                        {row.label}{row.isToday ? ' (Today)' : ''}
+                      </Text>
+                      <Text style={{ fontSize: 12, fontWeight: row.isToday ? '800' : '600', color: row.isClosed ? '#DC2626' : '#0F172A' }}>
+                        {row.hoursText}
+                      </Text>
+                    </View>
+                  ))}
+                </View>
+              )}
+            </View>
+          );
+        })()}
+
         {/* Customer Reviews Section */}
         <View style={styles.card}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
@@ -513,7 +613,7 @@ export default function ProfessionalDetailScreen({ route, navigation }: any) {
           <View style={{ flex: 1, marginLeft: 10 }}>
             <Text style={styles.trustTitle}>Kurnool One Direct Connect</Text>
             <Text style={styles.trustSub}>
-              Connect directly with verified local self-employed professionals without third-party commission.
+              Connect directly with local self-employed professionals without third-party commission.
             </Text>
           </View>
         </View>

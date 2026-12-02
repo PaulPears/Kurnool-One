@@ -1,6 +1,7 @@
 import { Alert } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import * as ImageManipulator from 'expo-image-manipulator';
+import { suppressNextAppOpenAd } from '../services/adService';
 
 export interface PickImageOptions {
   source?: 'camera' | 'gallery' | 'prompt';
@@ -28,8 +29,8 @@ export async function pickImageWithFreeStyleCrop(
     source = 'prompt',
     title = 'Select Photo',
     message = 'Choose photo source to crop and upload:',
-    maxWidth = 1280,
-    quality = 0.75,
+    maxWidth = 960,
+    quality = 0.72,
   } = options;
 
   if (source === 'prompt') {
@@ -72,6 +73,7 @@ async function launchPicker(
   quality: number
 ): Promise<PickedImageResult | null> {
   try {
+    suppressNextAppOpenAd(45_000);
     let pickerResult: ImagePicker.ImagePickerResult;
 
     if (mode === 'camera') {
@@ -82,7 +84,7 @@ async function launchPicker(
       }
       pickerResult = await ImagePicker.launchCameraAsync({
         mediaTypes: ['images'],
-        allowsEditing: true, // Native Android cropper (free-style dragging)
+        allowsEditing: false, // Full original image — auto-resized cleanly without forced crop
         quality: 0.9,
       });
     } else {
@@ -93,7 +95,7 @@ async function launchPicker(
       }
       pickerResult = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ['images'],
-        allowsEditing: true, // Native Android cropper (free-style dragging)
+        allowsEditing: false, // Full original image — auto-resized cleanly without forced crop
         quality: 0.9,
       });
     }

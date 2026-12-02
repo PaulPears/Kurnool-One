@@ -30,6 +30,8 @@ import {
   KURNOOL_AREAS,
 } from '@/services/directoryService';
 import { useAuth } from '@/context/AuthContext';
+import { db } from '@/config/firebase';
+import { collection, query, where, getDocs } from 'firebase/firestore';
 
 declare global {
   interface Window {
@@ -58,6 +60,36 @@ export default function RegisterProfessionalPage() {
   // Plan Selection
   const [selectedPlanId, setSelectedPlanId] = useState<string>('pro_standard');
 
+  // Partner Referral Code
+  const [partnerCode, setPartnerCode] = useState('');
+  const [partnerVerifiedName, setPartnerVerifiedName] = useState<string | null>(null);
+  const [checkingPartner, setCheckingPartner] = useState(false);
+
+  useEffect(() => {
+    const code = partnerCode.trim().toUpperCase();
+    if (code.length >= 4) {
+      setCheckingPartner(true);
+      const q = query(collection(db, 'partners'), where('partnerCode', '==', code));
+      getDocs(q)
+        .then((snap) => {
+          if (!snap.empty) {
+            const p = snap.docs[0].data();
+            setPartnerVerifiedName(`${p.fullName || 'Registered Partner'} (${p.area || 'Kurnool'})`);
+          } else {
+            setPartnerVerifiedName(null);
+          }
+        })
+        .catch(() => {
+          setPartnerVerifiedName(null);
+        })
+        .finally(() => {
+          setCheckingPartner(false);
+        });
+    } else {
+      setPartnerVerifiedName(null);
+    }
+  }, [partnerCode]);
+
   // Basic Info
   const [fullName, setFullName] = useState('');
 
@@ -69,12 +101,12 @@ export default function RegisterProfessionalPage() {
   const [selectedCategory, setSelectedCategory] = useState(PROFESSIONAL_CATEGORIES[0].id);
   const [customCategory, setCustomCategory] = useState('');
   const [categorySearch, setCategorySearch] = useState('');
-  const [experienceYears, setExperienceYears] = useState('5');
-  const [serviceAreas, setServiceAreas] = useState('All Kurnool City');
+  const [experienceYears, setExperienceYears] = useState('');
+  const [serviceAreas, setServiceAreas] = useState('');
   const [selectedArea, setSelectedArea] = useState(KURNOOL_AREAS[0]);
   const [phone, setPhone] = useState('');
   const [whatsapp, setWhatsapp] = useState('');
-  const [visitingCharges, setVisitingCharges] = useState('₹150');
+  const [visitingCharges, setVisitingCharges] = useState('');
   const [hourlyRate, setHourlyRate] = useState('');
   const [instagramUrl, setInstagramUrl] = useState('');
   const [youtubeUrl, setYoutubeUrl] = useState('');
@@ -111,10 +143,7 @@ export default function RegisterProfessionalPage() {
 
   const handleCategoryChange = (catId: string) => {
     setSelectedCategory(catId);
-    const cat = PROFESSIONAL_CATEGORIES.find((c) => c.id === catId);
-    if (cat?.placeholderRate) {
-      setVisitingCharges(cat.placeholderRate);
-    }
+    // Keep visitingCharges empty & optional (shown as placeholder only)
   };
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -193,12 +222,14 @@ export default function RegisterProfessionalPage() {
         description: description.trim() || `Professional ${currentCategoryObj.name_en} serving Kurnool.`,
         avatarUrl: uploadedAvatarUrl || avatarUrlInput.trim() || undefined,
         portfolioPhotos: [],
-        verifiedProfessional: true,
-        status: 'active',
+        verifiedProfessional: false,
+        status: selectedPlanId === 'pro_free' ? 'active' : 'pending',
+        paymentStatus: selectedPlanId === 'pro_free' ? 'free' : 'unpaid',
         planId: selectedPlanId === 'pro_premium' ? 'yearly' : selectedPlanId === 'pro_standard' ? 'half_yearly' : 'free',
-        tier: selectedPlanId === 'pro_premium' ? 'featured' : selectedPlanId === 'pro_standard' ? 'standard' : 'free',
+        tier: 'free',
         userId: user?.uid,
         email: user?.email || undefined,
+        partnerCode: partnerCode.trim().toUpperCase() || undefined,
       });
 
       if (user?.uid) {
@@ -207,22 +238,33 @@ export default function RegisterProfessionalPage() {
         });
       }
 
-      // Initiate Razorpay Checkout
-      const scriptLoaded = await loadRazorpayScript();
-
-      if (!scriptLoaded) {
+      // Free plan completes immediately without Razorpay
+      if (selectedPlanId === 'pro_free') {
         setPaymentDetails({
           planName: activePlan.name,
-          amount: activePlan.price,
+          amount: 0,
         });
         setSuccess(true);
         setLoading(false);
         return;
       }
 
+      // Initiate Razorpay Checkout for paid plans
+      const scriptLoaded = await loadRazorpayScript();
+
+      if (!scriptLoaded) {
+        setErrorMsg('Payment gateway could not be loaded. Your profile is saved as pending payment — please retry from your dashboard.');
+        setLoading(false);
+        return;
+      }
+
+      const idToken = user ? await user.getIdToken() : '';
       const orderRes = await fetch('/api/payments/create-order', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...(idToken ? { Authorization: `Bearer ${idToken}` } : {}),
+        },
         body: JSON.stringify({
           planId: selectedPlanId,
           professionalId: docId,
@@ -234,11 +276,7 @@ export default function RegisterProfessionalPage() {
       const orderData = await orderRes.json();
 
       if (!orderData.success) {
-        setPaymentDetails({
-          planName: activePlan.name,
-          amount: activePlan.price,
-        });
-        setSuccess(true);
+        setErrorMsg(orderData.error || 'Could not initialize payment order. Your profile is saved as pending payment.');
         setLoading(false);
         return;
       }
@@ -259,7 +297,7 @@ export default function RegisterProfessionalPage() {
         },
         handler: async function (response: any) {
           try {
-            await fetch('/api/payments/verify', {
+            const verifyRes = await fetch('/api/payments/verify', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({
@@ -270,8 +308,17 @@ export default function RegisterProfessionalPage() {
                 planId: selectedPlanId,
               }),
             });
+            const verifyData = await verifyRes.json().catch(() => ({}));
+            if (!verifyRes.ok || !verifyData.success) {
+              setErrorMsg(verifyData.error || 'Payment verification failed. If money was deducted, please contact kurnoolone1@gmail.com.');
+              setLoading(false);
+              return;
+            }
           } catch (vErr) {
             console.warn('Payment verification notice:', vErr);
+            setErrorMsg('Could not verify payment with server. Please contact kurnoolone1@gmail.com.');
+            setLoading(false);
+            return;
           }
           setPaymentDetails({
             paymentId: response.razorpay_payment_id,
@@ -283,6 +330,7 @@ export default function RegisterProfessionalPage() {
         },
         modal: {
           ondismiss: function () {
+            setErrorMsg('Payment was cancelled. Your profile is saved as pending payment — you can complete checkout anytime from your dashboard.');
             setLoading(false);
           },
         },
@@ -844,6 +892,35 @@ export default function RegisterProfessionalPage() {
               </div>
             </div>
           )}
+        </div>
+
+        {/* ─── PARTNER REFERRAL CODE (OPTIONAL) ─── */}
+        <div className="pt-6 border-t border-slate-100 space-y-3">
+          <div className="flex items-center gap-2">
+            <Sparkles className="w-4 h-4 text-purple-600" />
+            <h3 className="text-sm font-black text-slate-900">Partner Referral Code (Optional)</h3>
+          </div>
+          <p className="text-xs text-slate-500">
+            Introduced by a Kurnool One Citizen Partner? Enter their referral code below.
+          </p>
+          <div className="max-w-xs space-y-1.5">
+            <input
+              type="text"
+              value={partnerCode}
+              onChange={(e) => setPartnerCode(e.target.value.toUpperCase())}
+              placeholder="e.g. KNL-7842"
+              className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl font-mono text-sm uppercase text-slate-900 outline-none focus:border-purple-600"
+            />
+            {checkingPartner && <p className="text-[11px] text-slate-400">Verifying partner code...</p>}
+            {partnerVerifiedName && (
+              <p className="text-xs text-emerald-600 font-bold">
+                ✓ Referred by: {partnerVerifiedName}
+              </p>
+            )}
+          </div>
+          <p className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3.5 py-2.5 leading-relaxed">
+            <strong>Important Notice:</strong> All Kurnool One listing payments must be made ONLY inside the official Kurnool One App or Website via Razorpay. Kurnool One is NOT responsible if any Partner or individual collects cash or direct UPI transfers in our name.
+          </p>
         </div>
 
         {/* ─── 7. SUBMIT & CHECKOUT ─── */}

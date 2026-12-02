@@ -13,7 +13,8 @@ import { auth } from '../config/firebase';
 import { getAppUser } from '../services/authHelper';
 import { useLanguage } from '../context/LanguageContext';
 import { pickImageWithFreeStyleCrop } from '../utils/imageUploadHelper';
-import { playRewardedAdForPhotoUnlock } from '../services/adService';
+import { playRewardedAdForPhotoUnlock, preloadRewardedPhotoAd } from '../services/adService';
+import { ReportModal } from '../components/ReportModal';
 import {
   fetchHouseRentals,
   createHouseRental,
@@ -34,6 +35,7 @@ export default function HouseRentScreen({ navigation }: any) {
   // Selected Rental Detail Modal with Swipeable Gallery
   const [selectedRental, setSelectedRental] = useState<HouseRentalItem | null>(null);
   const [activeSwipeIdx, setActiveSwipeIdx] = useState(0);
+  const [reportTarget, setReportTarget] = useState<{ id: string; title: string } | null>(null);
 
   // Full-screen Image Viewer
   const [viewerVisible, setViewerVisible] = useState(false);
@@ -140,7 +142,7 @@ export default function HouseRentScreen({ navigation }: any) {
 
   const handleShare = async (item: HouseRentalItem) => {
     try {
-      const appUrl = 'https://play.google.com/store/apps/details?id=com.kurnoolone.app';
+      const appUrl = 'https://play.google.com/store/apps/details?id=com.kurnoolone';
       await Share.share({
         message: `🏠 *TO-LET in Kurnool: ${item.title_en}*\n💰 Rent: ₹${item.monthlyRent.toLocaleString('en-IN')}/month\n📍 Location: ${item.area}\n🏷️ ${item.bhk} • ${item.tenantPreference}\n📞 Contact Owner: ${item.ownerPhone}\n\nExplore more rental houses on Kurnool One App:\n👉 ${appUrl}`,
       });
@@ -197,6 +199,7 @@ export default function HouseRentScreen({ navigation }: any) {
   };
 
   const handleOpenPostModal = async () => {
+    preloadRewardedPhotoAd();
     const user = await getAppUser();
     if (!user) {
       Alert.alert(
@@ -502,10 +505,25 @@ export default function HouseRentScreen({ navigation }: any) {
                 <Text style={styles.detailModalTitle} numberOfLines={1}>
                   {selectedRental.bhk} • {selectedRental.area}
                 </Text>
-                <TouchableOpacity onPress={() => handleShare(selectedRental)} style={styles.detailShareBtn}>
-                  <Ionicons name="share-social-outline" size={20} color="#0F172A" />
-                </TouchableOpacity>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  <TouchableOpacity
+                    onPress={() => setReportTarget({ id: selectedRental.id, title: selectedRental.title_en })}
+                    style={styles.detailShareBtn}
+                  >
+                    <Ionicons name="flag-outline" size={18} color="#DC2626" />
+                  </TouchableOpacity>
+                  <TouchableOpacity onPress={() => handleShare(selectedRental)} style={styles.detailShareBtn}>
+                    <Ionicons name="share-social-outline" size={20} color="#0F172A" />
+                  </TouchableOpacity>
+                </View>
               </View>
+              <ReportModal
+                visible={!!reportTarget}
+                onClose={() => setReportTarget(null)}
+                targetId={reportTarget?.id || ''}
+                targetTitle={reportTarget?.title || ''}
+                reportType="community_post"
+              />
 
               <ScrollView contentContainerStyle={{ paddingBottom: 100 }} showsVerticalScrollIndicator={false}>
                 {/* Swipeable Photo Gallery (Swipe Left / Right) */}
@@ -679,24 +697,33 @@ export default function HouseRentScreen({ navigation }: any) {
                 </View>
               </ScrollView>
 
-              {/* Sticky Bottom Action Buttons */}
-              <View style={styles.detailBottomBar}>
-                <TouchableOpacity
-                  onPress={() => handleCall(selectedRental.ownerPhone)}
-                  style={styles.detailCallBtn}
-                >
-                  <Ionicons name="call" size={18} color="#FFFFFF" />
-                  <Text style={styles.detailCallBtnText}>Call Owner</Text>
-                </TouchableOpacity>
+              {/* Sticky Bottom Action Buttons (Hidden when Rented Out so owner stops receiving calls) */}
+              {selectedRental.status === 'rented' ? (
+                <View style={[styles.detailBottomBar, { justifyContent: 'center', backgroundColor: '#FEF2F2' }]}>
+                  <Ionicons name="lock-closed" size={16} color="#DC2626" />
+                  <Text style={{ fontSize: 13, fontWeight: '800', color: '#DC2626' }}>
+                    {language === 'en' ? 'This property is currently Rented Out' : 'ఈ ఇల్లు ఇప్పటికే అద్దెకు ఇవ్వబడింది'}
+                  </Text>
+                </View>
+              ) : (
+                <View style={styles.detailBottomBar}>
+                  <TouchableOpacity
+                    onPress={() => handleCall(selectedRental.ownerPhone)}
+                    style={styles.detailCallBtn}
+                  >
+                    <Ionicons name="call" size={18} color="#FFFFFF" />
+                    <Text style={styles.detailCallBtnText}>Call Owner</Text>
+                  </TouchableOpacity>
 
-                <TouchableOpacity
-                  onPress={() => handleWhatsApp(selectedRental.ownerWhatsapp || selectedRental.ownerPhone, selectedRental.title_en)}
-                  style={styles.detailWaBtn}
-                >
-                  <Ionicons name="logo-whatsapp" size={18} color="#FFFFFF" />
-                  <Text style={styles.detailWaBtnText}>WhatsApp</Text>
-                </TouchableOpacity>
-              </View>
+                  <TouchableOpacity
+                    onPress={() => handleWhatsApp(selectedRental.ownerWhatsapp || selectedRental.ownerPhone, selectedRental.title_en)}
+                    style={styles.detailWaBtn}
+                  >
+                    <Ionicons name="logo-whatsapp" size={18} color="#FFFFFF" />
+                    <Text style={styles.detailWaBtnText}>WhatsApp</Text>
+                  </TouchableOpacity>
+                </View>
+              )}
             </>
           )}
         </SafeAreaView>

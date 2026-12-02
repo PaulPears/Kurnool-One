@@ -67,10 +67,10 @@ function createMockUser(cred: { uid: string; email: string; displayName: string;
       lastSignInTime: new Date().toISOString(),
     },
     refreshToken: 'mock-refresh-token',
-    delete: async () => {},
+    delete: async () => { },
     getIdToken: async () => 'mock-id-token',
     getIdTokenResult: async () => ({} as any),
-    reload: async () => {},
+    reload: async () => { },
     toJSON: () => ({}),
   } as unknown as User;
 }
@@ -109,11 +109,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       setHasBloodDonor(!!foundDonor);
 
-      // Check Admin
-      const adminEmails = ['pearsrobert174@gmail.com', 'admin@kurnoolone.com', 'kurnoolone@gmail.com'];
+      // Check Admin (strict allowlist — no localStorage bypass)
+      const adminEmails = [
+        'pearsrobert174@gmail.com',
+        'kurnoolone1@gmail.com',
+        'ananthashayana592@gmail.com',
+        'chiyan150304@gmail.com',
+        'admin@kurnoolone.com',
+      ];
       const isUserAdmin = Boolean(
-        (userEmail && adminEmails.includes(userEmail.toLowerCase())) ||
-        (typeof window !== 'undefined' && localStorage.getItem('kurnool_admin_session') === 'active')
+        userEmail && adminEmails.includes(userEmail.toLowerCase())
       );
       setIsAdmin(isUserAdmin);
     } catch (err) {
@@ -278,7 +283,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     try {
       localStorage.setItem('kurnool_mock_user', JSON.stringify(target));
-    } catch {}
+    } catch { }
 
     setUser(mockUser);
     setProfile({
@@ -334,7 +339,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const mockUser = createMockUser(mockCred);
       try {
         localStorage.setItem('kurnool_mock_user', JSON.stringify(mockCred));
-      } catch {}
+      } catch { }
       setUser(mockUser);
       setProfile({
         uid: mockCred.uid,
@@ -353,10 +358,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       localStorage.removeItem('kurnool_mock_user');
       localStorage.removeItem('kurnool_admin_session');
-    } catch {}
+    } catch { }
     try {
       await signOut(auth);
-    } catch {}
+    } catch { }
     setUser(null);
     setProfile(null);
     setHasBusiness(false);

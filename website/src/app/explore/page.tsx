@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import { fetchPlaces, fetchWorshipPlaces } from '@/services/directoryService';
 
-export const revalidate = 60;
+export const revalidate = 300;
 
 export const metadata: Metadata = {
   title: 'Explore Kurnool City | Historic Places, Temples & Tourist Attractions',
@@ -23,11 +23,11 @@ export const metadata: Metadata = {
 };
 
 interface PageProps {
-  searchParams: Promise<{ tab?: string }>;
+  searchParams: Promise<{ tab?: string; type?: string }>;
 }
 
 export default async function ExplorePage({ searchParams }: PageProps) {
-  const { tab = 'tourist' } = await searchParams;
+  const { tab = 'tourist', type = 'all' } = await searchParams;
   const isWorship = tab === 'worship';
 
   const [touristPlaces, worshipPlaces] = await Promise.all([
@@ -35,7 +35,12 @@ export default async function ExplorePage({ searchParams }: PageProps) {
     fetchWorshipPlaces(),
   ]);
 
-  const places = isWorship ? worshipPlaces : touristPlaces;
+  const filteredWorship =
+    type && type !== 'all'
+      ? worshipPlaces.filter((p) => (p.type || '').toLowerCase() === type.toLowerCase())
+      : worshipPlaces;
+
+  const places = isWorship ? filteredWorship : touristPlaces;
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-8 py-10 space-y-10">
@@ -86,7 +91,38 @@ export default async function ExplorePage({ searchParams }: PageProps) {
         </Link>
       </div>
 
+      {/* Places of Worship Sub-Filters (Matches App: All / Temples / Masjids / Churches) */}
+      {isWorship && (
+        <div className="flex items-center gap-2 overflow-x-auto pb-1">
+          {[
+            { id: 'all', label: 'All Places' },
+            { id: 'temple', label: '🛕 Temples' },
+            { id: 'masjid', label: '🕌 Masjids' },
+            { id: 'church', label: '⛪ Churches' },
+          ].map((sub) => (
+            <Link
+              key={sub.id}
+              href={`/explore?tab=worship&type=${sub.id}`}
+              className={`px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition ${
+                type === sub.id
+                  ? 'bg-amber-600 text-white shadow-sm'
+                  : 'bg-white border border-slate-200 text-slate-700 hover:bg-amber-50'
+              }`}
+            >
+              {sub.label}
+            </Link>
+          ))}
+        </div>
+      )}
+
       {/* ─── Places Grid ─── */}
+      {places.length === 0 ? (
+        <div className="bg-white rounded-3xl border border-slate-200 p-12 text-center space-y-2">
+          <Compass className="w-10 h-10 text-emerald-600 mx-auto" />
+          <h3 className="text-lg font-black text-slate-900">No Places Found</h3>
+          <p className="text-xs text-slate-500">Try another filter or explore all Kurnool landmarks.</p>
+        </div>
+      ) : (
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
         {places.map((place) => (
           <div
@@ -158,9 +194,11 @@ export default async function ExplorePage({ searchParams }: PageProps) {
             <div className="p-4 bg-slate-50 border-t border-slate-100">
               <a
                 href={
-                  place.latitude && place.longitude
+                  (place as any).googleMapsUrl ||
+                  (place as any).mapUrl ||
+                  (place.latitude && place.longitude
                     ? `https://www.google.com/maps/dir/?api=1&destination=${place.latitude},${place.longitude}`
-                    : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place.name_en + ', Kurnool')}`
+                    : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place.name_en + ', Kurnool')}`)
                 }
                 target="_blank"
                 rel="noopener noreferrer"
@@ -173,6 +211,7 @@ export default async function ExplorePage({ searchParams }: PageProps) {
           </div>
         ))}
       </div>
+      )}
     </div>
   );
 }

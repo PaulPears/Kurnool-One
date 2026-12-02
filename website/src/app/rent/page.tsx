@@ -28,12 +28,14 @@ import {
   HouseRentalItem,
 } from '@/services/directoryService';
 import { useLanguage } from '@/context/LanguageContext';
+import { useAuth } from '@/context/AuthContext';
 import AppInstallModal from '@/components/AppInstallModal';
 
 const BHK_FILTERS = ['All', '1 RK', '1 BHK', '2 BHK', '3 BHK', 'Commercial'];
 
 export default function HouseRentPage() {
   const { language, t } = useLanguage();
+  const { user } = useAuth();
   const [selectedBhk, setSelectedBhk] = useState('All');
   const [rentals, setRentals] = useState<HouseRentalItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -84,6 +86,10 @@ export default function HouseRentPage() {
 
   const handlePostRental = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!user) {
+      window.location.href = '/login?returnUrl=/rent';
+      return;
+    }
     if (!title.trim() || !monthlyRent.trim() || !area.trim() || !phone.trim()) {
       alert(t('Please fill in Title, Rent, Area, and Phone number.', 'దయచేసి శీర్షిక, అద్దె, ప్రాంతం మరియు ఫోన్ నంబర్‌ను నమోదు చేయండి.'));
       return;
@@ -99,7 +105,8 @@ export default function HouseRentPage() {
       }
 
       await createHouseRental({
-        ownerName: 'Property Owner',
+        ownerUid: user.uid,
+        ownerName: user.displayName || 'Property Owner',
         ownerPhone: phone.trim(),
         ownerWhatsapp: whatsapp.trim() || phone.trim(),
         title_en: title.trim(),
@@ -168,7 +175,7 @@ export default function HouseRentPage() {
 
           <p className="text-emerald-100 text-sm sm:text-base leading-relaxed">
             {t(
-              'Browse verified 1 RK, 1 BHK, 2 BHK, 3 BHK flats, independent houses, and commercial spaces directly from local landlords without brokerage.',
+              'Browse 1 RK, 1 BHK, 2 BHK, 3 BHK flats, independent houses, and commercial spaces directly from local landlords without brokerage.',
               'బ్రోకరేజ్ లేకుండా నేరుగా ఇంటి యజమానుల నుండి 1 RK, 1 BHK, 2 BHK, 3 BHK ఫ్లాట్లు మరియు దుకాణాలను కనుగొనండి.'
             )}
           </p>
@@ -176,8 +183,11 @@ export default function HouseRentPage() {
           <div className="pt-2 flex flex-wrap items-center gap-3">
             <button
               onClick={() => {
-                setAppModalAction('Post To-Let Property in Kurnool');
-                setAppModalOpen(true);
+                if (!user) {
+                  window.location.href = '/login?returnUrl=/rent';
+                  return;
+                }
+                setPostModalOpen(true);
               }}
               className="inline-flex items-center gap-2 px-6 py-3 rounded-2xl bg-white text-teal-800 hover:bg-emerald-50 font-bold text-sm shadow-lg transition cursor-pointer"
             >
@@ -334,30 +344,32 @@ export default function HouseRentPage() {
                 </div>
               </div>
 
-              {/* Call & WhatsApp Actions */}
-              <div className="p-4 bg-slate-50 border-t border-slate-100 grid grid-cols-2 gap-2">
-                <button
-                  onClick={() => {
-                    setAppModalAction(`Call Landlord (${rental.title_en})`);
-                    setAppModalOpen(true);
-                  }}
-                  className="flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-bold text-xs transition shadow-sm cursor-pointer"
-                >
-                  <Phone className="w-3.5 h-3.5" />
-                  <span>{t('Call Landlord', 'కాల్ చేయండి')}</span>
-                </button>
+              {/* Call & WhatsApp Actions (Hidden when Rented Out) */}
+              {rental.status === 'rented' ? (
+                <div className="p-4 bg-rose-50 border-t border-rose-100 text-center text-xs font-extrabold text-rose-700">
+                  {t('Currently Rented Out', 'ఇప్పటికే అద్దెకు ఇవ్వబడింది')}
+                </div>
+              ) : (
+                <div className="p-4 bg-slate-50 border-t border-slate-100 grid grid-cols-2 gap-2">
+                  <a
+                    href={`tel:${rental.ownerPhone}`}
+                    className="flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-bold text-xs transition shadow-sm whitespace-nowrap"
+                  >
+                    <Phone className="w-3.5 h-3.5 shrink-0" />
+                    <span>{t('Call Owner', 'కాల్ చేయండి')}</span>
+                  </a>
 
-                <button
-                  onClick={() => {
-                    setAppModalAction(`WhatsApp Landlord (${rental.title_en})`);
-                    setAppModalOpen(true);
-                  }}
-                  className="flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition shadow-sm cursor-pointer"
-                >
-                  <MessageCircle className="w-3.5 h-3.5" />
-                  <span>WhatsApp</span>
-                </button>
-              </div>
+                  <a
+                    href={`https://wa.me/91${String(rental.ownerWhatsapp || rental.ownerPhone || '').replace(/\D/g, '').slice(-10)}?text=${encodeURIComponent(`Hi, I saw your house for rent (${rental.title_en}) on Kurnool One.`)}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition shadow-sm whitespace-nowrap"
+                  >
+                    <MessageCircle className="w-3.5 h-3.5 shrink-0" />
+                    <span>WhatsApp</span>
+                  </a>
+                </div>
+              )}
             </div>
           ))}
         </div>
@@ -489,9 +501,9 @@ export default function HouseRentPage() {
                       onChange={(e) => setTenantPreference(e.target.value as any)}
                       className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-xs focus:outline-hidden focus:border-teal-500 bg-white"
                     >
-                      <option value="Family Only">Family Only (కుటుంబాలకు మాత్రమే)</option>
-                      <option value="Bachelors">Bachelors (బ్యాచిలర్స్)</option>
-                      <option value="Any / All">Any / All (ఎవరికైనా)</option>
+                      <option value="Family Only">{t('Family Only', 'కుటుంబాలకు మాత్రమే')}</option>
+                      <option value="Bachelors">{t('Bachelors', 'బ్యాచిలర్స్')}</option>
+                      <option value="Any / All">{t('Any / All', 'ఎవరికైనా')}</option>
                     </select>
                   </div>
                 </div>

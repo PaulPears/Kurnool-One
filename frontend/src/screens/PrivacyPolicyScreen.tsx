@@ -114,8 +114,20 @@ export default function PrivacyPolicyScreen({ navigation }: any) {
           </View>
           <Text style={[styles.bodyText, { color: '#14532D' }]}>
             {language === 'en'
-              ? 'In strict compliance with Google Play Developer Policies, Kurnool One DOES NOT request or declare dangerous SMS permissions (READ_SMS or RECEIVE_SMS). The app uses Google Play Services native SMS Retriever API for one-time code verification. We cannot read your private messages or inbox.'
+              ? 'In strict compliance with Google Play Developer Policies, Kurnool One DOES NOT request or declare dangerous SMS permissions (READ_SMS or RECEIVE_SMS). Account sign-in uses Google Sign-In and Firebase Authentication. We cannot read your private messages or inbox.'
               : 'కర్నూలు వన్ యాప్ ఎలాంటి వ్యక్తిగత SMS అనుమతులను కోరదు. ఇది గూగుల్ ప్లే స్టోర్ నియమాలకు పూర్తిగా కట్టుబడి ఉంది.'}
+          </Text>
+        </View>
+
+        {/* Section 2B: Advertising & Third-Party SDKs */}
+        <View style={styles.section}>
+          <Text style={styles.sectionHeading}>
+            {language === 'en' ? '2B. Advertising (Google AdMob) & Analytics' : '2B. ప్రకటనలు (Google AdMob)'}
+          </Text>
+          <Text style={styles.bodyText}>
+            {language === 'en'
+              ? 'Kurnool One displays ads served by Google AdMob to keep the citizen directory free. Google AdMob may collect device identifiers (such as Android Advertising ID), approximate location, and ad interaction data in accordance with Google’s Privacy Policy. You can reset or limit ad personalization anytime in your Android device Settings → Google → Ads.'
+              : 'పౌరులకు డైరెక్టరీ ఉచితంగా అందించడానికి కర్నూలు వన్ Google AdMob ప్రకటనలను చూపుతుంది. మీరు మీ ఫోన్ సెట్టింగ్స్‌లో ప్రకటనల వ్యక్తిగతీకరణను నియంత్రించవచ్చు.'}
           </Text>
         </View>
 
@@ -156,8 +168,8 @@ export default function PrivacyPolicyScreen({ navigation }: any) {
             <Text style={styles.bulletDot}>•</Text>
             <Text style={styles.bulletText}>
               {language === 'en'
-                ? 'Web Portal: Request deletion anytime at kurnoolone.com/delete-account.'
-                : 'వెబ్‌సైట్ ద్వారా: kurnoolone.com/delete-account ద్వారా తొలగింపు అభ్యర్థించవచ్చు.'}
+                ? 'Web Portal: Request deletion anytime at kurnool-one.web.app/delete-account.'
+                : 'వెబ్‌సైట్ ద్వారా: kurnool-one.web.app/delete-account ద్వారా తొలగింపు అభ్యర్థించవచ్చు.'}
             </Text>
           </View>
         </View>
@@ -175,7 +187,7 @@ export default function PrivacyPolicyScreen({ navigation }: any) {
           <Text style={[styles.bodyText, { marginTop: 6, fontWeight: '700', color: '#1E293B' }]}>
             Kurnool One Grievance Redressal Cell
           </Text>
-          <Text style={styles.bodyText}>Email: support@kurnoolone.com</Text>
+          <Text style={styles.bodyText}>Email: kurnoolone1@gmail.com</Text>
           <Text style={styles.bodyText}>Location: Kurnool, Andhra Pradesh 518001</Text>
         </View>
       </ScrollView>

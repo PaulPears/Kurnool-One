@@ -9,7 +9,7 @@ export const metadata = {
 
 export default function PrivacyPolicyPage() {
   return (
-    <div className="min-h-screen bg-slate-50 py-12 px-4 sm:px-6">
+    <div className="min-h-screen bg-slate-100 py-12 px-4 sm:px-6">
       <div className="max-w-4xl mx-auto space-y-6">
         <Link
           href="/"
@@ -107,14 +107,27 @@ export default function PrivacyPolicyPage() {
             </ul>
           </section>
 
-          {/* Section 5: Grievance Officer */}
+          {/* Section 5: Advertising & Payment Processors */}
+          <section className="space-y-3">
+            <h2 className="text-lg font-bold text-slate-900">5. Third-Party Services (Google AdMob &amp; Razorpay)</h2>
+            <ul className="list-disc pl-5 space-y-1.5 text-xs text-slate-600 leading-relaxed">
+              <li>
+                <strong>Advertising (Google AdMob):</strong> The Kurnool One Android app displays ads served by Google AdMob, which may collect device advertising identifiers (Advertising ID) and approximate location to serve relevant ads in accordance with Google’s Privacy Policy.
+              </li>
+              <li>
+                <strong>Payment Processing (Razorpay):</strong> Paid listing subscriptions are processed securely by Razorpay Software Pvt. Ltd. Kurnool One does <strong>not</strong> store your credit/debit card numbers, CVV, or UPI PINs on our servers.
+              </li>
+            </ul>
+          </section>
+
+          {/* Section 6: Grievance Officer */}
           <section className="space-y-3 border-t border-slate-100 pt-6">
-            <h2 className="text-base font-bold text-slate-900">5. Grievance Officer (IT Rules 2021)</h2>
+            <h2 className="text-base font-bold text-slate-900">6. Grievance Officer (IT Rules 2021)</h2>
             <div className="text-xs text-slate-600 space-y-1 bg-slate-50 p-4 rounded-xl border border-slate-200">
               <p><strong>Designation:</strong> Resident Grievance Officer</p>
               <p><strong>Entity:</strong> Kurnool One Platform</p>
               <p><strong>Location:</strong> Kurnool, Andhra Pradesh 518002, India</p>
-              <p><strong>Email:</strong> <a href="mailto:grievance@kurnoolone.com" className="text-blue-600 hover:underline">grievance@kurnoolone.com</a></p>
+              <p><strong>Email:</strong> <a href="mailto:kurnoolone1@gmail.com" className="text-blue-600 hover:underline">kurnoolone1@gmail.com</a></p>
               <p><strong>Response Turnaround:</strong> Acknowledged within 24 hours, resolved within 15 days.</p>
             </div>
           </section>

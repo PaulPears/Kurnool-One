@@ -48,13 +48,7 @@ export default function ProfileScreen({ route, navigation }: any) {
   useFocusEffect(
     React.useCallback(() => {
       loadProfile(user !== null);
-      const backAction = () => {
-        navigation.navigate('Home');
-        return true;
-      };
-      const backHandler = BackHandler.addEventListener('hardwareBackPress', backAction);
-      return () => backHandler.remove();
-    }, [paramUserId, user, navigation])
+    }, [paramUserId, user])
   );
 
   const loadProfile = async (silent = false) => {
@@ -120,7 +114,7 @@ export default function ProfileScreen({ route, navigation }: any) {
   const handleShareProfile = async () => {
     try {
       await Share.share({
-        message: `Discover Kurnool One — Everything in One App! Explore local shops, skilled pros, deals & tourism in Kurnool city: https://kurnool-one.web.app`,
+        message: `Discover Kurnool One — Everything in One App! Explore local shops, skilled pros, deals & tourism in Kurnool city: https://play.google.com/store/apps/details?id=com.kurnoolone`,
       });
     } catch (error) {
       console.error('Share Error:', error);
@@ -321,8 +315,8 @@ export default function ProfileScreen({ route, navigation }: any) {
               </View>
               <Text style={styles.menuSubtitle}>
                 {language === 'en'
-                  ? 'Onboard local shops & pros. Earn up to ₹500 instant UPI payout per listing!'
-                  : 'స్థానిక దుకాణాలు & నిపుణులను చేర్పించి UPI ద్వారా కమిషన్ పొందండి!'}
+                  ? 'Onboard local shops & pros. Earn ₹50–₹250 per paid listing + renewal rewards via monthly UPI payout!'
+                  : 'స్థానిక దుకాణాలు & నిపుణులను చేర్పించి ప్రతి పెయిడ్ లిస్టింగ్‌పై ₹50–₹250 కమిషన్ పొందండి!'}
               </Text>
             </View>
             <Ionicons name="chevron-forward" size={18} color="#D97706" />
@@ -338,7 +332,7 @@ export default function ProfileScreen({ route, navigation }: any) {
           {/* WhatsApp Support Line 1 */}
           <TouchableOpacity
             style={styles.menuCard}
-            onPress={() => Linking.openURL('https://wa.me/917780533086?text=Hello%20Kurnool%20One%20Support').catch(() => {})}
+            onPress={() => Linking.openURL('https://wa.me/917780533086?text=Hello%20Kurnool%20One%20Support').catch(() => { })}
           >
             <View style={[styles.menuIconContainer, { backgroundColor: '#DCFCE7' }]}>
               <Ionicons name="logo-whatsapp" size={22} color="#16A34A" />
@@ -357,7 +351,7 @@ export default function ProfileScreen({ route, navigation }: any) {
           {/* WhatsApp Support Line 2 */}
           <TouchableOpacity
             style={styles.menuCard}
-            onPress={() => Linking.openURL('https://wa.me/919063367768?text=Hello%20Kurnool%20One%20Support').catch(() => {})}
+            onPress={() => Linking.openURL('https://wa.me/919063367768?text=Hello%20Kurnool%20One%20Support').catch(() => { })}
           >
             <View style={[styles.menuIconContainer, { backgroundColor: '#DCFCE7' }]}>
               <Ionicons name="logo-whatsapp" size={22} color="#16A34A" />
@@ -390,7 +384,7 @@ export default function ProfileScreen({ route, navigation }: any) {
           {/* Instagram */}
           <TouchableOpacity
             style={styles.menuCard}
-            onPress={() => Linking.openURL('https://instagram.com/kurnoolone').catch(() => {})}
+            onPress={() => Linking.openURL('https://instagram.com/kurnoolone').catch(() => { })}
           >
             <View style={[styles.menuIconContainer, { backgroundColor: '#FDF2F8' }]}>
               <Ionicons name="logo-instagram" size={22} color="#E11D48" />
@@ -405,7 +399,7 @@ export default function ProfileScreen({ route, navigation }: any) {
           {/* Facebook */}
           <TouchableOpacity
             style={styles.menuCard}
-            onPress={() => Linking.openURL('https://facebook.com/kurnoolone').catch(() => {})}
+            onPress={() => Linking.openURL('https://facebook.com/kurnoolone').catch(() => { })}
           >
             <View style={[styles.menuIconContainer, { backgroundColor: '#EFF6FF' }]}>
               <Ionicons name="logo-facebook" size={22} color="#1D4ED8" />
@@ -420,7 +414,7 @@ export default function ProfileScreen({ route, navigation }: any) {
           {/* Official YouTube Channel */}
           <TouchableOpacity
             style={styles.menuCard}
-            onPress={() => Linking.openURL('https://youtube.com/@kurnoolone').catch(() => {})}
+            onPress={() => Linking.openURL('https://youtube.com/@kurnoolone').catch(() => { })}
           >
             <View style={[styles.menuIconContainer, { backgroundColor: '#FEF2F2' }]}>
               <Ionicons name="logo-youtube" size={22} color="#DC2626" />
@@ -454,13 +448,13 @@ export default function ProfileScreen({ route, navigation }: any) {
           <View style={styles.trustHeader}>
             <Ionicons name="shield-checkmark" size={18} color="#2563EB" />
             <Text style={styles.trustTitle}>
-              {language === 'en' ? 'Official Kurnool City Platform' : 'అధికారిక కర్నూలు సిటీ వేదిక'}
+              {language === 'en' ? 'Kurnool City Local Platform' : 'కర్నూలు సిటీ లోకల్ వేదిక'}
             </Text>
           </View>
           <Text style={styles.trustDesc}>
             {language === 'en'
-              ? 'Connecting verified businesses, skilled professionals, and local citizens under one transparent directory.'
-              : 'ధృవీకరించబడిన వ్యాపారాలు, నిపుణులు మరియు పౌరులను ఒకే వేదికపై అనుసంధానించే విశ్వసనీయ వేదిక.'}
+              ? 'Connecting businesses, skilled professionals, and local citizens under one transparent directory.'
+              : 'వ్యాపారాలు, నిపుణులు మరియు పౌరులను ఒకే వేదికపై అనుసంధానించే విశ్వసనీయ వేదిక.'}
           </Text>
         </View>
       </ScrollView>

@@ -54,6 +54,9 @@ export const getAdUnitId = (slot: AdSlotType): string => {
     if (slot.startsWith('REWARDED')) {
       return TestIds.REWARDED;
     }
+    if (slot.startsWith('NATIVE')) {
+      return TestIds.NATIVE;
+    }
   }
   return ADMOB_CONFIG.UNITS[slot] || ADMOB_CONFIG.UNITS.BANNER;
 };

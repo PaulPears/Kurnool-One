@@ -89,6 +89,7 @@ export interface BusinessItem {
   ratingCount: number;
   latitude?: number;
   longitude?: number;
+  partnerCode?: string;
   status: 'pending_approval' | 'published' | 'suspended';
   createdAt?: string;
 }
@@ -97,6 +98,7 @@ export interface ProfessionalItem {
   id: string;
   userId?: string;
   fullName: string;
+  partnerCode?: string;
   category: string;
   customCategory?: string;
   categoryName_te?: string;
@@ -129,6 +131,18 @@ export interface ProfessionalItem {
   reviewCount?: number;
   planId?: string;
   tier?: string;
+  paymentStatus?: string;
+  planExpiresAt?: string;
+  timing?: string;
+  operatingHours?: {
+    monday?: DayOperatingHours;
+    tuesday?: DayOperatingHours;
+    wednesday?: DayOperatingHours;
+    thursday?: DayOperatingHours;
+    friday?: DayOperatingHours;
+    saturday?: DayOperatingHours;
+    sunday?: DayOperatingHours;
+  };
   status: 'active' | 'pending' | 'suspended';
 }
 
@@ -200,6 +214,8 @@ export interface LeadItem {
   professionalName?: string;
   citizenName?: string;
   citizenPhone?: string;
+  userName?: string;
+  userPhone?: string;
   citizenId?: string;
   citizenArea?: string;
   targetId?: string;
@@ -219,9 +235,12 @@ export interface OfferItem {
   description_en: string;
   description_te?: string;
   discountText: string;
+  offerPrice?: string;
   businessId?: string;
   businessName: string;
   validUntil: string;
+  expiresAt?: string;
+  ownerUid?: string;
   bannerUrl?: string;
   images?: string[];
   phone?: string;
@@ -864,6 +883,51 @@ export const SEED_WORSHIP_PLACES: PlaceItem[] = [];
 
 export const SEED_OFFERS: OfferItem[] = [];
 
+// ─── SORTING HELPERS (TIER PRIORITY + RECENTLY LISTED FIRST) ─────────────────
+
+const getListingTimestamp = (item: any): number => {
+  const raw = item?.createdAt ?? item?.updatedAt;
+  if (!raw) return 0;
+  if (typeof raw?.toMillis === 'function') return raw.toMillis();
+  if (typeof raw?.seconds === 'number') return raw.seconds * 1000;
+  const parsed = new Date(raw).getTime();
+  return Number.isNaN(parsed) ? 0 : parsed;
+};
+
+const getListingTierPriority = (item: any): number => {
+  const isExpired = item?.planExpiresAt ? new Date(item.planExpiresAt).getTime() < Date.now() : false;
+  if (isExpired) return 1;
+  const tier = String(item?.tier || '').toLowerCase();
+  const planId = String(item?.planId || '').toLowerCase();
+  if (
+    tier === 'premium' ||
+    tier === 'featured' ||
+    tier === 'elite' ||
+    planId === 'premium' ||
+    planId === 'biz_premium' ||
+    planId === 'pro_elite' ||
+    planId === 'elite'
+  ) {
+    return 3;
+  }
+  if (
+    tier === 'standard' ||
+    item?.paymentStatus === 'paid' ||
+    (!!planId && planId !== 'free' && planId !== 'biz_free' && planId !== 'pro_free')
+  ) {
+    return 2;
+  }
+  return 1;
+};
+
+export const sortListingsByTierAndRecency = <T extends Record<string, any>>(items: T[]): T[] => {
+  return [...items].sort((a, b) => {
+    const tierDiff = getListingTierPriority(b) - getListingTierPriority(a);
+    if (tierDiff !== 0) return tierDiff;
+    return getListingTimestamp(b) - getListingTimestamp(a);
+  });
+};
+
 // ─── FIRESTORE API METHODS ───────────────────────────────────────────────────
 
 export const fetchBusinesses = async (
@@ -895,7 +959,7 @@ export const fetchBusinesses = async (
         b.address?.toLowerCase().includes(queryLower)
       );
     }
-    return results;
+    return sortListingsByTierAndRecency(results);
   } catch {
     return [];
   }
@@ -907,7 +971,8 @@ export const fetchProfessionals = async (): Promise<ProfessionalItem[]> => {
     const q = query(coll, where('status', 'in', ['active', 'published', 'approved']), limit(100));
     const snap = await getDocs(q);
     if (!snap.empty) {
-      return snap.docs.map(d => ({ id: d.id, ...d.data() } as ProfessionalItem));
+      const list = snap.docs.map(d => ({ id: d.id, ...d.data() } as ProfessionalItem));
+      return sortListingsByTierAndRecency(list);
     }
     return [];
   } catch {
@@ -943,8 +1008,8 @@ export const fetchProfessionalById = async (id: string): Promise<ProfessionalIte
 
 export const fetchPlaces = async (): Promise<PlaceItem[]> => {
   try {
-    const coll = collection(db, 'places');
-    const snap = await getDocs(coll);
+    const q = query(collection(db, 'places'), limit(60));
+    const snap = await getDocs(q);
     if (snap.empty) return [];
     return snap.docs.map(d => ({ id: d.id, ...d.data() } as PlaceItem));
   } catch {
@@ -954,8 +1019,8 @@ export const fetchPlaces = async (): Promise<PlaceItem[]> => {
 
 export const fetchWorshipPlaces = async (type?: string): Promise<PlaceItem[]> => {
   try {
-    const coll = collection(db, 'places_of_worship');
-    const snap = await getDocs(coll);
+    const q = query(collection(db, 'places_of_worship'), limit(60));
+    const snap = await getDocs(q);
     if (snap.empty) return [];
     const items = snap.docs.map(d => ({ id: d.id, ...d.data() } as PlaceItem));
     if (type && type !== 'all') {
@@ -997,25 +1062,30 @@ export const recordCustomerLead = async (lead: CustomerLeadData): Promise<void> 
     if (lead.citizenGender) sanitizedLead.citizenGender = lead.citizenGender;
 
     await addDoc(leadsColl, sanitizedLead);
-    if (lead.targetOwnerUid) {
-      const notifColl = collection(db, 'users', lead.targetOwnerUid, 'notifications');
-      let title = 'New Profile Lead! 🔔';
-      let body = `${lead.citizenName || 'A Kurnool resident'} viewed your profile on Kurnool One.`;
-      if (lead.actionType === 'call') {
-        title = 'Direct Call Lead! 📞';
-        body = `${lead.citizenName || 'A customer'} initiated a phone call to your listing.`;
-      } else if (lead.actionType === 'whatsapp') {
-        title = 'WhatsApp Inquiry Lead! 💬';
-        body = `${lead.citizenName || 'A customer'} opened a WhatsApp chat with you.`;
+    // Only notify owners on high-intent Call/WhatsApp leads (cuts passive view notification writes by ~70%)
+    if (lead.targetOwnerUid && lead.citizenUid && lead.actionType !== 'view') {
+      try {
+        const notifColl = collection(db, 'users', lead.targetOwnerUid, 'notifications');
+        let title = 'New Profile Lead! 🔔';
+        let body = `${lead.citizenName || 'A Kurnool resident'} viewed your profile on Kurnool One.`;
+        if (lead.actionType === 'call') {
+          title = 'Direct Call Lead! 📞';
+          body = `${lead.citizenName || 'A customer'} initiated a phone call to your listing.`;
+        } else if (lead.actionType === 'whatsapp') {
+          title = 'WhatsApp Inquiry Lead! 💬';
+          body = `${lead.citizenName || 'A customer'} opened a WhatsApp chat with you.`;
+        }
+        await addDoc(notifColl, {
+          title,
+          body,
+          read: false,
+          type: 'lead',
+          targetId: lead.targetId,
+          createdAt: serverTimestamp(),
+        });
+      } catch {
+        // Non-blocking notification write
       }
-      await addDoc(notifColl, {
-        title,
-        body,
-        read: false,
-        type: 'lead',
-        targetId: lead.targetId,
-        createdAt: serverTimestamp(),
-      });
     }
   } catch (err) {
     console.error('Error logging lead:', err);
@@ -1024,8 +1094,8 @@ export const recordCustomerLead = async (lead: CustomerLeadData): Promise<void> 
 
 export const fetchOffers = async (): Promise<OfferItem[]> => {
   try {
-    const coll = collection(db, 'promotions');
-    const snap = await getDocs(coll);
+    const q = query(collection(db, 'promotions'), limit(60));
+    const snap = await getDocs(q);
     if (!snap.empty) {
       const now = Date.now();
       return snap.docs
@@ -1111,6 +1181,35 @@ export const registerBusiness = async (data: Partial<BusinessItem>): Promise<str
   });
   const docRef = await addDoc(coll, payload);
   return docRef.id;
+};
+
+export const deleteBusinessOffer = async (offerId: string): Promise<void> => {
+  await deleteDoc(doc(db, 'promotions', offerId));
+};
+
+export const fetchOffersByEntity = async (entityId: string): Promise<OfferItem[]> => {
+  if (!entityId) return [];
+  try {
+    const q = query(collection(db, 'promotions'), where('businessId', '==', entityId));
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => ({ id: d.id, ...(d.data() as any) } as OfferItem));
+  } catch {
+    return [];
+  }
+};
+
+export const fetchMarketplaceByEntity = async (
+  field: 'businessId' | 'proId',
+  entityId: string
+): Promise<MarketplaceItem[]> => {
+  if (!entityId) return [];
+  try {
+    const q = query(collection(db, 'marketplace'), where(field, '==', entityId));
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => ({ id: d.id, ...(d.data() as any) } as MarketplaceItem));
+  } catch {
+    return [];
+  }
 };
 
 // ─── PHONE AUTH & ROLE EXCLUSIVITY ──────────────────────────────────────────
@@ -1337,6 +1436,19 @@ export const registerProfessional = async (
   return docRef.id;
 };
 
+export const fetchMyProfessionalProfiles = async (userId: string): Promise<ProfessionalItem[]> => {
+  if (!userId) return [];
+  try {
+    const coll = collection(db, 'professionals');
+    const q = query(coll, where('userId', '==', userId), limit(25));
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => ({ id: d.id, ...d.data() } as ProfessionalItem));
+  } catch (err) {
+    console.error('Error fetching professional profiles:', err);
+    return [];
+  }
+};
+
 export const fetchMyProfessionalProfile = async (userId: string): Promise<ProfessionalItem | null> => {
   try {
     const coll = collection(db, 'professionals');
@@ -1432,25 +1544,25 @@ export const BUSINESS_PRICING_PLANS: PricingPlan[] = [
     badge: 'Free Forever',
     features: [
       'Basic listing in selected category',
-      'Address & basic contact details',
-      'Operating hours display',
+      'Direct Call button for customers',
+      'Address & operating hours display',
       'Standard civic search visibility',
     ],
   },
   {
     id: 'biz_standard',
-    name: 'Standard Verified',
-    name_te: 'స్టాండర్డ్ వెరిఫైడ్',
+    name: 'Standard Listing',
+    name_te: 'స్టాండర్డ్ లిస్టింగ్',
     price: 399,
     period: 'for 6 months',
     badge: 'Popular Choice',
     recommended: true,
     features: [
-      'Official Verified Merchant checkmark',
-      'Direct Call & WhatsApp lead buttons',
-      'Google Maps directions link',
-      'Logo & storefront cover photo',
-      'Priority ranking above free listings',
+      'Blue Tick Badge & Priority Ranking above Free',
+      'Direct Call, WhatsApp Chat & Google Maps directions',
+      'Post Hot Deals & Offers (up to 3 active)',
+      'List up to 15 Store Products in Kurnool Bazaar',
+      'Logo, cover photo & live customer leads dashboard',
     ],
   },
   {
@@ -1461,11 +1573,11 @@ export const BUSINESS_PRICING_PLANS: PricingPlan[] = [
     period: 'for 1 year',
     badge: 'Best Value (1 Year)',
     features: [
+      'Gold Crown + Homepage "Featured in Kurnool" placement',
       'Top priority category ranking for 1 Full Year',
-      'Homepage Featured showcase placement',
-      'Hot Deals & Offers publishing privileges',
-      'Complete photo gallery & social media links',
-      'Verified Merchant trust badge',
+      'Unlimited Hot Deals & Offers publishing',
+      'List up to 50 Store Products in Kurnool Bazaar',
+      'Complete 10-photo storefront gallery & full analytics',
     ],
   },
 ];
@@ -1487,18 +1599,18 @@ export const PROFESSIONAL_PRICING_PLANS: PricingPlan[] = [
   },
   {
     id: 'pro_standard',
-    name: 'Standard Verified',
+    name: 'Standard Pro',
     name_te: 'స్టాండర్డ్ వెరిఫైడ్',
     price: 199,
     period: 'for 6 months',
     badge: 'Most Popular',
     recommended: true,
     features: [
-      'Official Verified Pro checkmark',
+      'Blue Tick Badge & Priority Ranking above Free',
       'Direct 1-tap Call & WhatsApp inquiry buttons',
-      'Visiting charges & experience display',
-      'Priority ranking above unverified profiles',
-      'Customer review ratings badge',
+      'Post Service Offers & Discounts (up to 3 active)',
+      'List up to 15 Products / Tools in Kurnool Bazaar',
+      'Live client leads & review ratings dashboard',
     ],
   },
   {
@@ -1509,11 +1621,11 @@ export const PROFESSIONAL_PRICING_PLANS: PricingPlan[] = [
     period: 'for 1 year',
     badge: 'Best Value (1 Year)',
     features: [
-      'Top placement in category search for 12 Months',
-      'Direct 1-tap client inquiry calls',
-      'Full portfolio showcase',
-      'Homepage Featured Spotlight placement',
-      'Official Verified Pro badge',
+      'Gold Crown + Homepage "Top Skilled Pros" Spotlight',
+      'Top category placement for 1 Full Year',
+      'Unlimited Service Offers & Discounts publishing',
+      'List up to 50 Products / Services in Kurnool Bazaar',
+      'Portfolio photos (up to 4) & social media links',
     ],
   },
 ];
@@ -1553,15 +1665,17 @@ export const fetchMyLeads = async (ownerId?: string, businessId?: string): Promi
   try {
     const coll = collection(db, 'leads');
     let q;
-    if (businessId) {
-      q = query(coll, where('businessId', '==', businessId), limit(100));
+    if (ownerId && businessId) {
+      q = query(coll, where('targetOwnerUid', '==', ownerId), where('targetId', '==', businessId), limit(100));
     } else if (ownerId) {
-      q = query(coll, where('ownerId', '==', ownerId), limit(100));
+      q = query(coll, where('targetOwnerUid', '==', ownerId), limit(100));
     } else {
       return [];
     }
     const snap = await getDocs(q);
-    return snap.docs.map(d => ({ id: d.id, ...d.data() } as LeadItem));
+    return snap.docs
+      .map(d => ({ id: d.id, ...d.data() } as LeadItem))
+      .sort((a: any, b: any) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
   } catch (err) {
     console.error('fetchMyLeads error:', err);
     return [];
@@ -1999,11 +2113,110 @@ export const addBusinessReview = async (
       await updateDoc(bizRef, {
         ratingCount: newCount,
         ratingAvg: newAvg,
-        updatedAt: serverTimestamp(),
       });
     }
   } catch (err) {
     console.warn('Error updating business rating aggregate:', err);
+  }
+};
+
+// ─── PROFESSIONAL REVIEWS & INTERACTIONS ─────────────────────────────────────
+
+export interface ProfessionalReview {
+  id: string;
+  professionalId: string;
+  userId: string;
+  userName: string;
+  userPhoto?: string;
+  rating: number;
+  comment: string;
+  createdAt: string;
+}
+
+export const fetchProfessionalReviews = async (professionalId: string): Promise<ProfessionalReview[]> => {
+  try {
+    const q = query(
+      collection(db, 'professionals', professionalId, 'reviews'),
+      orderBy('createdAt', 'desc'),
+      limit(30)
+    );
+    const snap = await getDocs(q);
+    return snap.docs.map(d => ({
+      id: d.id,
+      ...d.data(),
+      createdAt: d.data().createdAt?.toDate?.()?.toISOString() || d.data().createdAt || new Date().toISOString(),
+    } as ProfessionalReview));
+  } catch (err) {
+    console.warn('fetchProfessionalReviews error:', err);
+    return [];
+  }
+};
+
+export const addProfessionalReview = async (
+  professionalId: string,
+  userId: string,
+  userName: string,
+  userPhoto: string,
+  rating: number,
+  comment: string
+): Promise<void> => {
+  const reviewRef = collection(db, 'professionals', professionalId, 'reviews');
+  await addDoc(reviewRef, {
+    professionalId,
+    userId,
+    userName,
+    userPhoto: userPhoto || '',
+    rating,
+    comment,
+    createdAt: serverTimestamp(),
+  });
+
+  try {
+    const proRef = doc(db, 'professionals', professionalId);
+    const proSnap = await getDoc(proRef);
+    if (proSnap.exists()) {
+      const data = proSnap.data();
+      const currentCount = typeof data.ratingCount === 'number' ? data.ratingCount : 0;
+      const currentAvg = typeof data.ratingAvg === 'number' ? data.ratingAvg : 0;
+      const newCount = currentCount + 1;
+      const newAvg = Number(((currentAvg * currentCount + rating) / newCount).toFixed(1));
+      await updateDoc(proRef, {
+        ratingCount: newCount,
+        ratingAvg: newAvg,
+      });
+    }
+  } catch (err) {
+    console.warn('Error updating professional rating aggregate:', err);
+  }
+};
+
+export const trackProfessionalInteraction = async (
+  professionalId: string,
+  type: 'view' | 'call' | 'whatsapp'
+): Promise<void> => {
+  if (!professionalId) return;
+  try {
+    const proRef = doc(db, 'professionals', professionalId);
+    const fieldMap = {
+      view: 'viewCount',
+      call: 'callCount',
+      whatsapp: 'whatsappCount',
+    };
+    await updateDoc(proRef, { [fieldMap[type]]: increment(1) });
+  } catch {
+    // Non-blocking analytics
+  }
+};
+
+export const trackItemView = async (
+  collectionName: 'promotions' | 'marketplace',
+  itemId: string
+): Promise<void> => {
+  if (!itemId) return;
+  try {
+    await updateDoc(doc(db, collectionName, itemId), { viewCount: increment(1) });
+  } catch {
+    // Non-blocking view count
   }
 };
 

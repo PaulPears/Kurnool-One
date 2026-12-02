@@ -110,7 +110,7 @@ export default function BusinessReviews({
           </h2>
           <p className="text-xs sm:text-sm text-slate-500 mt-1">
             {t(
-              'Verified citizen feedback from Kurnool community members.',
+              'Community reviews from Kurnool residents.',
               'కర్నూలు ప్రజల ద్వారా ధృవీకరించబడిన అనుభవాలు మరియు సమీక్షలు.'
             )}
           </p>

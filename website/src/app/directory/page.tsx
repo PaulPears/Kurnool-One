@@ -24,27 +24,28 @@ import {
   BusinessItem,
   ProfessionalItem,
 } from '@/services/directoryService';
+import { getTodayWorkingHours } from '@/utils/workingHoursHelper';
 
 const InstagramIcon = ({ className }: { className?: string }) => (
   <svg className={className || "w-3 h-3"} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-    <rect width="20" height="20" x="2" y="2" rx="5" ry="5"/>
-    <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/>
-    <line x1="17.5" x2="17.51" y1="6.5" y2="6.5"/>
+    <rect width="20" height="20" x="2" y="2" rx="5" ry="5" />
+    <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
+    <line x1="17.5" x2="17.51" y1="6.5" y2="6.5" />
   </svg>
 );
 
 const YoutubeIcon = ({ className }: { className?: string }) => (
   <svg className={className || "w-3 h-3"} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M2.5 17a24.12 24.12 0 0 1 0-10 2 2 0 0 1 1.4-1.4 49.56 49.56 0 0 1 16.2 0A2 2 0 0 1 21.5 7a24.12 24.12 0 0 1 0 10 2 2 0 0 1-1.4 1.4 49.55 49.55 0 0 1-16.2 0A2 2 0 0 1 2.5 17"/>
-    <polygon points="10 15 15 12 10 9 10 15"/>
+    <path d="M2.5 17a24.12 24.12 0 0 1 0-10 2 2 0 0 1 1.4-1.4 49.56 49.56 0 0 1 16.2 0A2 2 0 0 1 21.5 7a24.12 24.12 0 0 1 0 10 2 2 0 0 1-1.4 1.4 49.55 49.55 0 0 1-16.2 0A2 2 0 0 1 2.5 17" />
+    <polygon points="10 15 15 12 10 9 10 15" />
   </svg>
 );
 
 const LinkedinIcon = ({ className }: { className?: string }) => (
   <svg className={className || "w-3 h-3"} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-2-2 2 2 0 0 0-2 2v7h-4v-7a6 6 0 0 1 6-6z"/>
-    <rect x="2" y="9" width="4" height="12"/>
-    <circle cx="4" cy="4" r="2"/>
+    <path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-2-2 2 2 0 0 0-2 2v7h-4v-7a6 6 0 0 1 6-6z" />
+    <rect x="2" y="9" width="4" height="12" />
+    <circle cx="4" cy="4" r="2" />
   </svg>
 );
 
@@ -109,16 +110,16 @@ export default async function DirectoryPage({
             {tab === 'professionals'
               ? selectedProCat
                 ? selectedProCat.name_en
-                : 'Skilled Professionals & Creators'
+                : 'Professionals'
               : selectedBusinessCat
-              ? selectedBusinessCat.name_en
-              : 'Explore All Businesses'}
+                ? selectedBusinessCat.name_en
+                : 'Explore All Businesses'}
           </h1>
 
           <p className="text-slate-600 text-sm sm:text-base leading-relaxed font-normal">
             {tab === 'professionals'
               ? 'Doctors, influencers, IT professionals, painters, electricians, tutors, and advocates with transparent rates and direct WhatsApp connect.'
-              : 'Verified local shops, showrooms, hospitals, hotels, and companies across Kurnool with working hours, direct phone, and Google Maps location.'}
+              : 'Local shops, showrooms, hospitals, hotels, and companies across Kurnool with working hours, direct phone, and Google Maps location.'}
           </p>
 
           {/* Search Box */}
@@ -155,26 +156,24 @@ export default async function DirectoryPage({
       <div className="flex items-center gap-2 sm:gap-3 border-b border-slate-200 pb-4 overflow-x-auto no-scrollbar -mx-4 px-4 sm:mx-0 sm:px-0">
         <Link
           href={`/directory?tab=businesses${q ? `&q=${encodeURIComponent(q)}` : ''}`}
-          className={`flex items-center gap-2 px-4 sm:px-5 py-2.5 sm:py-3 rounded-2xl text-xs sm:text-sm font-bold transition shrink-0 ${
-            tab !== 'professionals'
+          className={`flex items-center gap-2 px-4 sm:px-5 py-2.5 sm:py-3 rounded-2xl text-xs sm:text-sm font-bold transition shrink-0 ${tab !== 'professionals'
               ? 'bg-blue-600 text-white shadow-md'
               : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
-          }`}
+            }`}
         >
           <Building2 className="w-4 h-4" />
-          <span>Commercial Businesses ({businesses.length})</span>
+          <span>Businesses ({businesses.length})</span>
         </Link>
 
         <Link
           href={`/directory?tab=professionals${q ? `&q=${encodeURIComponent(q)}` : ''}`}
-          className={`flex items-center gap-2 px-4 sm:px-5 py-2.5 sm:py-3 rounded-2xl text-xs sm:text-sm font-bold transition shrink-0 ${
-            tab === 'professionals'
+          className={`flex items-center gap-2 px-4 sm:px-5 py-2.5 sm:py-3 rounded-2xl text-xs sm:text-sm font-bold transition shrink-0 ${tab === 'professionals'
               ? 'bg-blue-600 text-white shadow-md'
               : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
-          }`}
+            }`}
         >
           <UserCheck className="w-4 h-4" />
-          <span>Personal Profiles & Creators ({professionals.length})</span>
+          <span>Professionals ({professionals.length})</span>
         </Link>
       </div>
 
@@ -182,48 +181,45 @@ export default async function DirectoryPage({
       <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-2 -mx-4 px-4 sm:mx-0 sm:px-0">
         <Link
           href={`/directory?tab=${tab}${q ? `&q=${encodeURIComponent(q)}` : ''}`}
-          className={`px-4 py-2 rounded-xl text-xs font-bold shrink-0 transition ${
-            category === 'all'
+          className={`px-4 py-2 rounded-xl text-xs font-bold shrink-0 transition ${category === 'all'
               ? 'bg-blue-600 text-white shadow-sm'
               : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
-          }`}
+            }`}
         >
           All Categories
         </Link>
 
         {tab === 'professionals'
           ? PROFESSIONAL_CATEGORIES.map((cat) => (
-              <Link
-                key={cat.id}
-                href={`/directory?tab=professionals&category=${cat.id}${q ? `&q=${encodeURIComponent(q)}` : ''}`}
-                className={`px-4 py-2 rounded-xl text-xs font-bold shrink-0 transition ${
-                  category === cat.id
-                    ? 'bg-teal-700 text-white shadow-sm'
-                    : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
+            <Link
+              key={cat.id}
+              href={`/directory?tab=professionals&category=${cat.id}${q ? `&q=${encodeURIComponent(q)}` : ''}`}
+              className={`px-4 py-2 rounded-xl text-xs font-bold shrink-0 transition ${category === cat.id
+                  ? 'bg-teal-700 text-white shadow-sm'
+                  : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
                 }`}
-              >
-                {cat.name_en}
-              </Link>
-            ))
+            >
+              {cat.name_en}
+            </Link>
+          ))
           : MASTER_CATEGORIES.map((cat) => (
-              <Link
-                key={cat.id}
-                href={`/directory?tab=businesses&category=${cat.id}${q ? `&q=${encodeURIComponent(q)}` : ''}`}
-                className={`px-4 py-2 rounded-xl text-xs font-bold shrink-0 transition ${
-                  category === cat.id
-                    ? 'bg-blue-600 text-white shadow-sm'
-                    : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
+            <Link
+              key={cat.id}
+              href={`/directory?tab=businesses&category=${cat.id}${q ? `&q=${encodeURIComponent(q)}` : ''}`}
+              className={`px-4 py-2 rounded-xl text-xs font-bold shrink-0 transition ${category === cat.id
+                  ? 'bg-blue-600 text-white shadow-sm'
+                  : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
                 }`}
-              >
-                {cat.name_en}
-              </Link>
-            ))}
+            >
+              {cat.name_en}
+            </Link>
+          ))}
       </div>
 
       {/* Results Header */}
       <div className="flex items-center justify-between border-b border-slate-200 pb-4">
         <div className="text-xs sm:text-sm font-semibold text-slate-500">
-          Showing <span className="text-slate-900 font-bold">{tab === 'professionals' ? filteredPros.length : businesses.length}</span> verified listings
+          Showing <span className="text-slate-900 font-bold">{tab === 'professionals' ? filteredPros.length : businesses.length}</span> listings
           {q && <span> for &ldquo;{q}&rdquo;</span>}
         </div>
         <Link
@@ -254,10 +250,20 @@ export default async function DirectoryPage({
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {filteredPros.map((pro) => (
+            {filteredPros.map((pro) => {
+              const isProExpCard = pro.planExpiresAt ? new Date(pro.planExpiresAt).getTime() < Date.now() : false;
+              const isEliteCard = !isProExpCard && (pro.tier === 'featured' || pro.tier === 'premium' || pro.planId === 'pro_elite' || pro.planId === 'pro_premium' || pro.planId === 'yearly');
+              const isStdProCard = !isProExpCard && !isEliteCard && (pro.tier === 'standard' || pro.planId === 'pro_standard' || pro.paymentStatus === 'paid' || pro.verifiedProfessional);
+              return (
               <div
                 key={pro.id}
-                className="rounded-3xl bg-white border border-slate-200 p-6 shadow-xs hover:border-teal-400 hover:shadow-md transition duration-300 flex flex-col justify-between"
+                className={`rounded-3xl p-6 shadow-xs hover:shadow-md transition duration-300 flex flex-col justify-between ${
+                  isEliteCard
+                    ? 'bg-[#FFFDF5] border-2 border-amber-400'
+                    : isStdProCard
+                    ? 'bg-white border-2 border-blue-400'
+                    : 'bg-white border border-slate-200 hover:border-teal-400'
+                }`}
               >
                 <div className="space-y-4">
                   {/* Top Avatar & Name */}
@@ -277,11 +283,25 @@ export default async function DirectoryPage({
                         <h2 className="text-base sm:text-lg font-bold text-slate-900 group-hover/pro:text-teal-700 truncate transition">
                           {pro.fullName}
                         </h2>
-                        {pro.verifiedProfessional && (
-                          <span title="Verified Professional">
-                            <ShieldCheck className="w-4 h-4 text-teal-600 shrink-0" />
-                          </span>
-                        )}
+                        {(() => {
+                          const isProExp = pro.planExpiresAt ? new Date(pro.planExpiresAt).getTime() < Date.now() : false;
+                          if (isProExp) return null;
+                          if (pro.tier === 'featured' || pro.tier === 'premium' || pro.planId === 'pro_elite' || pro.planId === 'pro_premium' || pro.planId === 'yearly') {
+                            return (
+                              <span className="inline-flex items-center gap-0.5 bg-amber-100 text-amber-800 text-[10px] font-black px-2 py-0.5 rounded-full border border-amber-300 shrink-0">
+                                👑 ELITE
+                              </span>
+                            );
+                          }
+                          if (pro.tier === 'standard' || pro.planId === 'pro_standard' || pro.paymentStatus === 'paid' || pro.verifiedProfessional) {
+                            return (
+                              <span title="Standard Pro" className="text-blue-600 shrink-0 font-black text-sm">
+                                ☑️
+                              </span>
+                            );
+                          }
+                          return null;
+                        })()}
                       </div>
                       <div className="inline-block bg-teal-50 text-teal-800 font-bold text-[11px] px-2.5 py-0.5 rounded-full mt-1 border border-teal-100">
                         {pro.category}
@@ -298,8 +318,14 @@ export default async function DirectoryPage({
                   <div className="flex items-center gap-3 text-xs">
                     <div className="flex items-center gap-1 text-amber-500 font-bold">
                       <Star className="w-3.5 h-3.5 fill-amber-500 text-amber-500" />
-                      <span className="text-slate-900">{Number(pro.ratingAvg || 5.0).toFixed(1)}</span>
-                      <span className="text-slate-500 font-medium">({pro.reviewCount || pro.ratingCount || 1} reviews)</span>
+                      <span className="text-slate-900">
+                        {(pro.reviewCount || pro.ratingCount || 0) > 0
+                          ? Number(pro.ratingAvg || 5.0).toFixed(1)
+                          : 'New'}
+                      </span>
+                      <span className="text-slate-500 font-medium">
+                        ({pro.reviewCount || pro.ratingCount || 0} reviews)
+                      </span>
                     </div>
                     <span className="text-slate-300">•</span>
                     <span className="text-slate-700 font-semibold">{pro.experienceYears} Yrs Exp</span>
@@ -333,7 +359,7 @@ export default async function DirectoryPage({
                     <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-100">
                       {pro.instagramUrl && (
                         <a
-                          href={pro.instagramUrl}
+                          href={pro.instagramUrl.startsWith('http') ? pro.instagramUrl : `https://${pro.instagramUrl}`}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="inline-flex items-center gap-1 text-[11px] font-bold text-pink-700 bg-pink-50 border border-pink-200 hover:bg-pink-100 px-2.5 py-1 rounded-lg transition"
@@ -344,7 +370,7 @@ export default async function DirectoryPage({
                       )}
                       {pro.youtubeUrl && (
                         <a
-                          href={pro.youtubeUrl}
+                          href={pro.youtubeUrl.startsWith('http') ? pro.youtubeUrl : `https://${pro.youtubeUrl}`}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="inline-flex items-center gap-1 text-[11px] font-bold text-red-700 bg-red-50 border border-red-200 hover:bg-red-100 px-2.5 py-1 rounded-lg transition"
@@ -355,7 +381,7 @@ export default async function DirectoryPage({
                       )}
                       {pro.linkedinUrl && (
                         <a
-                          href={pro.linkedinUrl}
+                          href={pro.linkedinUrl.startsWith('http') ? pro.linkedinUrl : `https://${pro.linkedinUrl}`}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-700 bg-blue-50 border border-blue-200 hover:bg-blue-100 px-2.5 py-1 rounded-lg transition"
@@ -366,7 +392,7 @@ export default async function DirectoryPage({
                       )}
                       {pro.websiteUrl && (
                         <a
-                          href={pro.websiteUrl}
+                          href={pro.websiteUrl.startsWith('http') ? pro.websiteUrl : `https://${pro.websiteUrl}`}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="inline-flex items-center gap-1 text-[11px] font-bold text-slate-700 bg-slate-100 border border-slate-200 hover:bg-slate-200 px-2.5 py-1 rounded-lg transition"
@@ -379,38 +405,58 @@ export default async function DirectoryPage({
                   )}
                 </div>
 
-                {/* Direct Action Buttons */}
-                <div className="pt-4 border-t border-slate-100 space-y-2 mt-4">
-                  <div className="grid grid-cols-2 gap-2">
-                    <a
-                      href={`tel:${pro.phone}`}
-                      className="flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-xs transition"
-                    >
-                      <Phone className="w-3.5 h-3.5" />
-                      <span>Call</span>
-                    </a>
+                {/* Direct Action Buttons (Free = Call-Only, matching Mobile App) */}
+                {(() => {
+                  const isProExp = pro.planExpiresAt ? new Date(pro.planExpiresAt).getTime() < Date.now() : false;
+                  const isProPaidActive = !isProExp && (
+                    pro.paymentStatus === 'paid' ||
+                    pro.tier === 'featured' ||
+                    pro.tier === 'premium' ||
+                    pro.tier === 'standard' ||
+                    pro.planId === 'pro_elite' ||
+                    pro.planId === 'pro_premium' ||
+                    pro.planId === 'pro_standard' ||
+                    pro.planId === 'yearly'
+                  );
+                  const rawDigits = (pro.whatsapp || pro.phone || '').replace(/[^0-9]/g, '');
+                  const waNum = rawDigits.startsWith('91') && rawDigits.length > 10 ? rawDigits : `91${rawDigits.slice(-10)}`;
+                  return (
+                    <div className="pt-4 border-t border-slate-100 space-y-2 mt-4">
+                      <div className={`grid ${isProPaidActive ? 'grid-cols-2' : 'grid-cols-1'} gap-2`}>
+                        <a
+                          href={`tel:${pro.phone}`}
+                          className="flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-xs transition"
+                        >
+                          <Phone className="w-3.5 h-3.5" />
+                          <span>Call</span>
+                        </a>
 
-                    <a
-                      href={`https://wa.me/91${(pro.whatsapp || pro.phone).replace(/[^0-9]/g, '')}?text=${encodeURIComponent(`Hello ${pro.fullName}, I found your profile on Kurnool One and need your service.`)}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-xs transition"
-                    >
-                      <MessageCircle className="w-3.5 h-3.5" />
-                      <span>WhatsApp</span>
-                    </a>
-                  </div>
+                        {isProPaidActive && (
+                          <a
+                            href={`https://wa.me/${waNum}?text=${encodeURIComponent(`Hello ${pro.fullName}, I found your profile on Kurnool One and need your service.`)}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-xs transition"
+                          >
+                            <MessageCircle className="w-3.5 h-3.5" />
+                            <span>WhatsApp</span>
+                          </a>
+                        )}
+                      </div>
 
-                  <Link
-                    href={`/professional/${pro.id}`}
-                    className="flex items-center justify-center gap-1.5 py-2 rounded-xl bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 font-bold text-xs transition"
-                  >
-                    <span>View Full Profile</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </Link>
-                </div>
+                      <Link
+                        href={`/professional/${pro.id}`}
+                        className="flex items-center justify-center gap-1.5 py-2 rounded-xl bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 font-bold text-xs transition"
+                      >
+                        <span>View Full Profile</span>
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </Link>
+                    </div>
+                  );
+                })()}
               </div>
-            ))}
+              );
+            })}
           </div>
         )
       ) : (
@@ -431,17 +477,27 @@ export default async function DirectoryPage({
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {businesses.map((b) => (
+            {businesses.map((b) => {
+              const isBizExpCard = b.planExpiresAt ? new Date(b.planExpiresAt).getTime() < Date.now() : false;
+              const isFeaturedCard = !isBizExpCard && (b.tier === 'featured' || b.tier === 'premium' || b.planId === 'yearly' || b.planId === 'premium' || (b.planId as string) === 'biz_premium');
+              const isStdCard = !isBizExpCard && !isFeaturedCard && (b.tier === 'standard' || b.paymentStatus === 'paid' || b.verificationBadge === 'verified_business');
+              return (
               <div
                 key={b.id}
-                className="rounded-3xl bg-white border border-slate-200 overflow-hidden shadow-xs hover:border-blue-400 hover:shadow-md transition duration-300 flex flex-col justify-between group"
+                className={`rounded-3xl overflow-hidden shadow-xs hover:shadow-md transition duration-300 flex flex-col justify-between group ${
+                  isFeaturedCard
+                    ? 'bg-[#FFFDF5] border-2 border-amber-400'
+                    : isStdCard
+                    ? 'bg-white border-2 border-blue-400'
+                    : 'bg-white border border-slate-200 hover:border-blue-400'
+                }`}
               >
-                <div>
+                <Link href={`/business/${b.id}`} className="block flex-1">
                   {/* Photo & Badge */}
                   <div className="relative h-48 bg-slate-100 overflow-hidden">
-                    {b.images?.[0] ? (
+                    {b.coverImage || b.bannerUrl || b.images?.[0] ? (
                       <img
-                        src={b.images[0]}
+                        src={b.coverImage || b.bannerUrl || b.images[0]}
                         alt={b.name_en}
                         className="w-full h-full object-cover group-hover:scale-105 transition duration-500"
                       />
@@ -450,25 +506,34 @@ export default async function DirectoryPage({
                         <Building2 className="w-12 h-12 text-blue-500" />
                       </div>
                     )}
-                    {b.verificationBadge === 'verified_business' && (
-                      <span className="absolute top-3 right-3 bg-emerald-600 text-white text-[10px] font-bold px-2.5 py-1 rounded-full flex items-center gap-1 shadow-sm">
-                        <ShieldCheck className="w-3 h-3" />
-                        <span>VERIFIED</span>
-                      </span>
-                    )}
-                    {b.tier === 'featured' && (
-                      <span className="absolute top-3 left-3 bg-amber-500 text-white text-[10px] font-black px-2.5 py-1 rounded-full uppercase shadow-sm">
-                        Featured
-                      </span>
-                    )}
+                    {!(b.planExpiresAt && new Date(b.planExpiresAt).getTime() < Date.now()) &&
+                      (b.tier === 'featured' || b.tier === 'premium' || b.planId === 'yearly' || b.planId === 'premium' || (b.planId as string) === 'biz_premium') && (
+                        <span className="absolute top-3 left-3 bg-gradient-to-r from-amber-500 to-yellow-500 text-white text-[10px] font-black px-2.5 py-1 rounded-full uppercase shadow-sm flex items-center gap-1">
+                          <span>👑</span>
+                          <span>FEATURED</span>
+                        </span>
+                      )}
                   </div>
 
                   {/* Body Info */}
                   <div className="p-5 space-y-3">
                     <div>
-                      <h2 className="text-base sm:text-lg font-bold text-slate-900 group-hover:text-blue-600 transition truncate">
-                        {b.name_en}
-                      </h2>
+                      <div className="flex items-center gap-1.5">
+                        <h2 className="text-base sm:text-lg font-bold text-slate-900 group-hover:text-blue-600 transition truncate">
+                          {b.name_en}
+                        </h2>
+                        {(() => {
+                          const isBizExp = b.planExpiresAt ? new Date(b.planExpiresAt).getTime() < Date.now() : false;
+                          if (isBizExp) return null;
+                          if (b.tier === 'featured' || b.tier === 'premium' || b.planId === 'yearly' || b.planId === 'premium' || (b.planId as string) === 'biz_premium') {
+                            return <span title="Featured Business" className="text-amber-500 text-sm shrink-0">👑</span>;
+                          }
+                          if (b.tier === 'standard' || b.paymentStatus === 'paid' || b.verificationBadge === 'verified_business') {
+                            return <span title="Standard Business" className="inline-flex items-center justify-center w-4 h-4 rounded-full bg-blue-600 text-white text-[10px] font-bold shrink-0">✓</span>;
+                          }
+                          return null;
+                        })()}
+                      </div>
                       {b.name_te && (
                         <p className="text-xs text-slate-500 font-medium truncate">{b.name_te}</p>
                       )}
@@ -477,9 +542,11 @@ export default async function DirectoryPage({
                     <div className="flex items-center gap-2 text-xs font-bold">
                       <div className="flex items-center gap-1 text-amber-500">
                         <Star className="w-3.5 h-3.5 fill-amber-500 text-amber-500" />
-                        <span className="text-slate-900">{Number(b.ratingAvg || 5.0).toFixed(1)}</span>
+                        <span className="text-slate-900">
+                          {(b.ratingCount || 0) > 0 ? Number(b.ratingAvg || 5.0).toFixed(1) : 'New'}
+                        </span>
                       </div>
-                      <span className="text-slate-500 font-medium">({b.ratingCount} reviews)</span>
+                      <span className="text-slate-500 font-medium">({b.ratingCount || 0} reviews)</span>
                       {b.priceRange && (
                         <>
                           <span className="text-slate-300">•</span>
@@ -498,48 +565,74 @@ export default async function DirectoryPage({
                         <span className="line-clamp-1">{b.address}</span>
                       </div>
 
-                      {b.timing && (
-                        <div className="flex items-center gap-1.5 text-slate-500">
-                          <Clock className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                          <span>{b.timing}</span>
-                        </div>
-                      )}
+                      {(() => {
+                        const todayHours = getTodayWorkingHours(b.operatingHours as any, b.timing);
+                        if (!todayHours) return null;
+                        return (
+                          <div className="flex items-center gap-1.5 text-slate-500">
+                            <Clock className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                            <span className={todayHours === 'Closed Today' ? 'text-red-600 font-semibold' : ''}>
+                              {todayHours}
+                            </span>
+                          </div>
+                        );
+                      })()}
                     </div>
                   </div>
-                </div>
+                </Link>
 
-                {/* Direct Action Buttons */}
-                <div className="p-5 pt-0">
-                  <div className="pt-4 border-t border-slate-100 grid grid-cols-3 gap-2">
-                    <a
-                      href={`tel:${b.phone}`}
-                      className="flex items-center justify-center gap-1 py-2.5 rounded-xl bg-blue-50 hover:bg-blue-600 text-blue-700 hover:text-white transition text-xs font-bold border border-blue-200"
-                    >
-                      <Phone className="w-3 h-3" />
-                      <span>Call</span>
-                    </a>
+                {/* Direct Action Buttons (Free = Call-Only, matching Mobile App) */}
+                {(() => {
+                  const isBizExp = b.planExpiresAt ? new Date(b.planExpiresAt).getTime() < Date.now() : false;
+                  const isBizPaidActive = !isBizExp && (
+                    b.paymentStatus === 'paid' ||
+                    b.tier === 'featured' ||
+                    b.tier === 'premium' ||
+                    b.tier === 'standard' ||
+                    b.planId === 'yearly' ||
+                    b.planId === 'premium' ||
+                    (b.planId as string) === 'biz_premium' ||
+                    (b.planId as string) === 'biz_standard'
+                  );
+                  const rawDigits = (b.whatsapp || b.phone || '').replace(/[^0-9]/g, '');
+                  const waNum = rawDigits.startsWith('91') && rawDigits.length > 10 ? rawDigits : `91${rawDigits.slice(-10)}`;
+                  return (
+                    <div className="p-5 pt-0 space-y-2">
+                      <div className={`pt-4 border-t border-slate-100 grid ${isBizPaidActive ? 'grid-cols-2' : 'grid-cols-1'} gap-2`}>
+                        <a
+                          href={`tel:${b.phone}`}
+                          className="flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white transition text-xs font-bold shadow-xs"
+                        >
+                          <Phone className="w-3.5 h-3.5" />
+                          <span>Call</span>
+                        </a>
 
-                    <a
-                      href={`https://wa.me/91${(b.whatsapp || b.phone).replace(/[^0-9]/g, '')}?text=${encodeURIComponent(`Hello ${b.name_en}, I found your listing on Kurnool One.`)}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="flex items-center justify-center gap-1 py-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-600 text-emerald-700 hover:text-white transition text-xs font-bold border border-emerald-200"
-                    >
-                      <MessageCircle className="w-3 h-3" />
-                      <span>Chat</span>
-                    </a>
+                        {isBizPaidActive && (
+                          <a
+                            href={`https://wa.me/${waNum}?text=${encodeURIComponent(`Hello ${b.name_en}, I found your listing on Kurnool One.`)}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white transition text-xs font-bold shadow-xs whitespace-nowrap"
+                          >
+                            <MessageCircle className="w-3.5 h-3.5" />
+                            <span>WhatsApp</span>
+                          </a>
+                        )}
+                      </div>
 
-                    <Link
-                      href={`/business/${b.id}`}
-                      className="flex items-center justify-center gap-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 transition text-xs font-bold border border-slate-200"
-                    >
-                      <span>View</span>
-                      <ArrowRight className="w-3 h-3" />
-                    </Link>
-                  </div>
-                </div>
+                      <Link
+                        href={`/business/${b.id}`}
+                        className="flex items-center justify-center gap-1.5 py-2 rounded-xl bg-slate-50 hover:bg-slate-100 text-slate-800 transition text-xs font-bold border border-slate-200 whitespace-nowrap"
+                      >
+                        <span>View Profile</span>
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </Link>
+                    </div>
+                  );
+                })()}
               </div>
-            ))}
+              );
+            })}
           </div>
         )
       )}

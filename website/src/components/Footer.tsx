@@ -16,13 +16,26 @@ export default function Footer() {
               </div>
               <span className="font-extrabold text-2xl text-slate-900 tracking-tight">Kurnool One</span>
             </div>
-            <p className="text-sm text-slate-600 leading-relaxed mb-6">
-              Kurnool One (కర్నూలు వన్) is the premier digital civic and commercial platform for Kurnool, connecting residents and visitors with verified local businesses, skilled professionals, heritage landmarks, and exclusive city offers.
+            <p className="text-sm text-slate-600 leading-relaxed mb-5">
+              Kurnool One is the local digital city directory for Kurnool, connecting residents and visitors with local businesses, professionals, rent houses, blood donors, and city offers.
             </p>
-            <div className="flex items-center gap-2 text-xs text-slate-600 font-medium">
-              <ShieldCheck className="w-4 h-4 text-emerald-600" />
-              <span>Verified Local Business Listings</span>
-            </div>
+            <a
+              href="https://play.google.com/store/apps/details?id=com.kurnoolone"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-2.5 bg-slate-950 hover:bg-black text-white px-4 py-2 rounded-xl border border-slate-800 shadow-md transition whitespace-nowrap"
+            >
+              <svg viewBox="0 0 24 24" className="w-5 h-5 shrink-0" fill="none">
+                <path d="M3.61 1.814L13.793 12 3.61 22.186a1.52 1.52 0 0 1-.61-1.22V3.034c0-.5.24-.94.61-1.22z" fill="#4285F4" />
+                <path d="M17.247 8.546L13.793 12l3.454 3.454 3.9-2.226c.7-.4.7-1.456 0-1.856l-3.9-2.226z" fill="#FBBC04" />
+                <path d="M3.61 22.186L13.793 12l3.454 3.454-11.98 6.837c-.62.354-1.277.265-1.657-.105z" fill="#EA4335" />
+                <path d="M3.61 1.814c.38-.37 1.037-.459 1.657-.105l11.98 6.837L13.793 12 3.61 1.814z" fill="#34A853" />
+              </svg>
+              <div className="text-left leading-tight">
+                <div className="text-[9px] uppercase tracking-wider text-slate-300 font-semibold">GET IT ON</div>
+                <div className="text-xs font-black text-white">Google Play</div>
+              </div>
+            </a>
           </div>
 
           {/* Quick Links */}
@@ -30,48 +43,38 @@ export default function Footer() {
             <h4 className="text-slate-900 font-bold text-sm tracking-wider uppercase mb-5">Quick Explore</h4>
             <ul className="space-y-3 text-sm">
               <li>
+                <Link href="/directory" className="hover:text-blue-600 font-semibold transition">
+                  Businesses
+                </Link>
+              </li>
+              <li>
+                <Link href="/directory?tab=professionals" className="hover:text-blue-600 font-semibold transition">
+                  Professionals
+                </Link>
+              </li>
+              <li>
+                <Link href="/offers" className="hover:text-amber-700 font-semibold transition">
+                  Offers &amp; Kurnool Bazaar
+                </Link>
+              </li>
+              <li>
                 <Link href="/rent" className="text-teal-700 hover:text-teal-900 font-semibold transition">
-                  House Rentals (To-Let)
+                  Rent Houses
                 </Link>
               </li>
               <li>
                 <Link href="/blood-donors" className="text-rose-700 hover:text-rose-900 font-semibold transition">
-                  Emergency Blood Donors Network
+                  Blood Donors
                 </Link>
               </li>
               <li>
                 <Link href="/news" className="text-indigo-700 hover:text-indigo-900 font-semibold transition">
-                  Kurnool City News Bulletin
+                  City News
                 </Link>
               </li>
               <li>
-                <Link href="/directory" className="hover:text-blue-600 transition">
-                  Browse Businesses
-                </Link>
-              </li>
-              <li>
-                <Link href="/directory?tab=professionals" className="hover:text-blue-600 transition">
-                  Skilled Professionals & Creators
-                </Link>
-              </li>
-              <li>
-                <Link href="/directory?category=food_dining" className="hover:text-blue-600 transition">
-                  Top Restaurants & Biryani Centers
-                </Link>
-              </li>
-              <li>
-                <Link href="/directory?category=health_wellness" className="hover:text-blue-600 transition">
-                  Hospitals & Medical Stores
-                </Link>
-              </li>
-              <li>
-                <Link href="/explore" className="hover:text-blue-600 transition">
-                  Konda Reddy Buruju & Tourism
-                </Link>
-              </li>
-              <li>
-                <Link href="/offers" className="hover:text-blue-600 transition">
-                  City Discounts & Coupons
+                <Link href="/explore" className="hover:text-blue-600 font-semibold transition">
+                  Explore Kurnool
                 </Link>
               </li>
             </ul>
@@ -79,31 +82,36 @@ export default function Footer() {
 
           {/* For Merchants */}
           <div>
-            <h4 className="text-slate-900 font-bold text-sm tracking-wider uppercase mb-5">For Businesses & Pros</h4>
+            <h4 className="text-slate-900 font-bold text-sm tracking-wider uppercase mb-5">For Businesses &amp; Pros</h4>
             <ul className="space-y-3 text-sm">
               <li>
                 <Link href="/register-business" className="text-blue-600 hover:text-blue-800 font-semibold transition">
-                  + Register Your Business Listing
+                  + Add Business
                 </Link>
               </li>
               <li>
-                <Link href="/register-professional" className="text-blue-600 hover:text-blue-800 font-semibold transition">
-                  + Register as a Professional
+                <Link href="/register-professional" className="text-teal-700 hover:text-teal-900 font-semibold transition">
+                  + Join as Professional
                 </Link>
               </li>
               <li>
-                <Link href="/my-business" className="text-slate-700 hover:text-blue-600 transition">
-                  Business Owner Dashboard
+                <Link href="/business/dashboard" className="text-slate-700 hover:text-blue-600 font-semibold transition">
+                  Manage Business
                 </Link>
               </li>
               <li>
-                <Link href="/professional/dashboard" className="text-slate-700 hover:text-blue-600 transition">
-                  Professional Portal Dashboard
+                <Link href="/professional/dashboard" className="text-slate-700 hover:text-blue-600 font-semibold transition">
+                  Manage Professional
                 </Link>
               </li>
               <li>
-                <Link href="/directory" className="text-slate-700 hover:text-blue-600 transition">
-                  Browse All Categories
+                <Link href="/profile" className="text-amber-700 hover:text-amber-900 font-semibold transition">
+                  Kurnool One Partner Program
+                </Link>
+              </li>
+              <li>
+                <Link href="/partner-terms" className="text-slate-600 hover:text-amber-800 font-semibold transition">
+                  Partner Program Terms
                 </Link>
               </li>
             </ul>
@@ -119,7 +127,7 @@ export default function Footer() {
               </div>
               <div className="flex items-center gap-2.5">
                 <Mail className="w-4 h-4 text-blue-600 shrink-0" />
-                <span>support@kurnoolone.com</span>
+                <span>kurnoolone1@gmail.com</span>
               </div>
             </div>
             <div className="mt-6 p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-500">
@@ -138,6 +146,8 @@ export default function Footer() {
             <Link href="/terms" className="hover:text-blue-600 transition">Terms of Service</Link>
             <span>•</span>
             <Link href="/refund-policy" className="hover:text-blue-600 transition">Refunds</Link>
+            <span>•</span>
+            <Link href="/disclaimer" className="hover:text-blue-600 transition">Disclaimer</Link>
             <span>•</span>
             <Link href="/delete-account" className="hover:text-rose-600 transition">Delete Account</Link>
             <span>•</span>

@@ -5,8 +5,8 @@ import { AuthProvider } from "@/context/AuthContext";
 import { LanguageProvider } from "@/context/LanguageContext";
 
 export const metadata: Metadata = {
-  title: "Kurnool One (కర్నూలు వన్) | Premier City Business Directory & Local Services",
-  description: "Find verified restaurants, biryani spots, hospitals, doctors, skilled electricians, plumbers, tourist places, and exclusive discounts across Kurnool City, Andhra Pradesh.",
+  title: "Kurnool One | City Business Directory & Local Services",
+  description: "Find local restaurants, biryani spots, hospitals, doctors, skilled electricians, plumbers, tourist places, and exclusive discounts across Kurnool City, Andhra Pradesh.",
   keywords: [
     "Kurnool",
     "Kurnool One",
@@ -19,13 +19,16 @@ export const metadata: Metadata = {
     "Rayalaseema Food",
   ],
   metadataBase: new URL("https://kurnoolone.com"),
+  alternates: {
+    canonical: "https://kurnoolone.com",
+  },
   icons: {
     icon: "/favicon.png",
     apple: "/logo.png",
   },
   openGraph: {
     title: "Kurnool One | Digital City Directory & Services",
-    description: "The comprehensive digital platform for Kurnool City, connecting residents with verified local businesses, skilled service professionals, and city offers.",
+    description: "The comprehensive digital platform for Kurnool City, connecting residents with local businesses, skilled service professionals, and city offers.",
     url: "https://kurnoolone.com",
     siteName: "Kurnool One",
     locale: "en_IN",
@@ -39,6 +42,12 @@ export const metadata: Metadata = {
       },
     ],
   },
+  twitter: {
+    card: "summary_large_image",
+    title: "Kurnool One | City Business Directory & Local Services",
+    description: "Discover Kurnool businesses, skilled professionals, local offers, rent houses, and city news.",
+    images: ["/logo.png"],
+  },
 };
 
 export default function RootLayout({
@@ -48,7 +57,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body className="min-h-screen flex flex-col bg-slate-50 text-slate-900 font-sans antialiased selection:bg-blue-600 selection:text-white">
+      <body className="min-h-screen flex flex-col bg-slate-100 text-slate-900 font-sans antialiased selection:bg-blue-600 selection:text-white">
         <AuthProvider>
           <LanguageProvider>
             <LayoutWrapper>{children}</LayoutWrapper>

@@ -1,8 +1,8 @@
-import React from 'react';
-import { Platform } from 'react-native';
+import React, { useEffect, useRef } from 'react';
+import { Platform, BackHandler, ToastAndroid } from 'react-native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { NavigationContainer } from '@react-navigation/native';
+import { NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 
@@ -35,12 +35,13 @@ import PartnerProgramScreen from '../screens/PartnerProgramScreen';
 
 const Tab = createBottomTabNavigator();
 const Stack = createNativeStackNavigator();
+export const navigationRef = createNavigationContainerRef<any>();
 
 function MainTabs() {
   const insets = useSafeAreaInsets();
   return (
     <Tab.Navigator
-      backBehavior="none"
+      backBehavior="initialRoute"
       screenOptions={({ route }) => ({
         headerShown: false,
         tabBarActiveTintColor: '#2563EB',
@@ -96,8 +97,61 @@ function MainTabs() {
 }
 
 export default function AppNavigator() {
+  const lastBackPressedRef = useRef<number>(0);
+
+  /**
+   * SINGLE CENTRALIZED ANDROID HARDWARE BACK HANDLER
+   * Guarantees the app NEVER accidentally closes from nested/stack screens or tabs:
+   * 1. Open React Native <Modal> components natively intercept back via `onRequestClose` first.
+   * 2. If the Root Stack has a previous screen (`canGoBack()`), pop cleanly to it.
+   * 3. If on a non-Home bottom tab (`Directory`, `Explore`, `Offers`, `Profile`), switch to `Home`.
+   * 4. Only when strictly on `Main -> Home` (or `MobileFirebaseLogin`), require double-tap within 2s to exit.
+   */
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+
+    const onHardwareBackPress = () => {
+      if (!navigationRef.isReady()) return false;
+
+      // 1. Pop any screen on the root stack
+      if (navigationRef.canGoBack()) {
+        navigationRef.goBack();
+        return true;
+      }
+
+      // 2. Check current active route
+      const currentRoute = navigationRef.getCurrentRoute();
+      const routeName = currentRoute?.name;
+
+      // If on any non-Home tab inside MainTabs, navigate back to Home tab
+      if (routeName && ['Directory', 'Explore', 'Offers', 'Profile'].includes(routeName)) {
+        navigationRef.navigate('Main', { screen: 'Home' });
+        return true;
+      }
+
+      // If somehow on a non-Home/non-Login root screen with empty stack, return to Home instead of closing
+      if (routeName && routeName !== 'Home' && routeName !== 'Main' && routeName !== 'MobileFirebaseLogin' && routeName !== 'Splash') {
+        navigationRef.navigate('Main', { screen: 'Home' });
+        return true;
+      }
+
+      // 3. On Home or Login root: require double-tap within 2s to exit
+      const now = Date.now();
+      if (lastBackPressedRef.current && now - lastBackPressedRef.current < 2000) {
+        BackHandler.exitApp();
+        return true;
+      }
+      lastBackPressedRef.current = now;
+      ToastAndroid.show('Press back again to exit Kurnool One', ToastAndroid.SHORT);
+      return true;
+    };
+
+    const subscription = BackHandler.addEventListener('hardwareBackPress', onHardwareBackPress);
+    return () => subscription.remove();
+  }, []);
+
   return (
-    <NavigationContainer>
+    <NavigationContainer ref={navigationRef}>
       <Stack.Navigator screenOptions={{ headerShown: false }} initialRouteName="Splash">
         <Stack.Screen name="Splash" component={SplashScreen} />
         <Stack.Screen name="MobileFirebaseLogin" component={MobileFirebaseLogin} />

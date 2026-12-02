@@ -13,8 +13,11 @@ const firebaseConfig = {
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 
-const reviewerEmail = "reviewer@kurnoolone.com";
-const reviewerPassword = "KurnoolReview@2026";
+const reviewerEmail = process.env.REVIEWER_EMAIL || "reviewer@kurnoolone.com";
+const reviewerPassword = process.env.REVIEWER_PASSWORD;
+if (!reviewerPassword) {
+  throw new Error('Set REVIEWER_PASSWORD environment variable before running.');
+}
 
 async function createReviewer() {
   try {

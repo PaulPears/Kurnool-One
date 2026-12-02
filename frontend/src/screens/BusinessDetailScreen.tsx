@@ -10,12 +10,14 @@ import {
   fetchBusinessById, fetchBusinessReviews, addBusinessReview, trackBusinessInteraction,
   recordCustomerLead, BusinessItem, BusinessReview,
 } from '../services/directoryService';
-import { MASTER_CATEGORIES } from '../data/masterCategories';
+import { MASTER_CATEGORIES } from '../services/directoryService';
 import { auth } from '../config/firebase';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getAppUser } from '../services/authHelper';
 import { ReportModal } from '../components/ReportModal';
+import { getTodayWorkingHours, getWeeklyScheduleRows } from '../utils/workingHoursHelper';
 import CustomerLeadModal, { LEAD_USER_KEY } from '../components/CustomerLeadModal';
+import SwipeableImageGallery from '../components/SwipeableImageGallery';
 
 export default function BusinessDetailScreen({ route, navigation }: any) {
   const { businessId } = route.params || {};
@@ -34,6 +36,7 @@ export default function BusinessDetailScreen({ route, navigation }: any) {
 
   // Customer Lead Modal state
   const [leadModalVisible, setLeadModalVisible] = useState(false);
+  const [galleryModalVisible, setGalleryModalVisible] = useState(false);
   const [leadActionType, setLeadActionType] = useState<'call' | 'whatsapp'>('call');
   const [activePhotoIdx, setActivePhotoIdx] = useState(0);
 
@@ -48,7 +51,7 @@ export default function BusinessDetailScreen({ route, navigation }: any) {
           const parsed = JSON.parse(stored);
           if (parsed.uid || parsed.id) setCurrentUserUid(parsed.uid || parsed.id);
           if (parsed.phone) setCurrentUserPhone(parsed.phone);
-        } catch {}
+        } catch { }
       }
     });
   }, [businessId]);
@@ -85,7 +88,7 @@ export default function BusinessDetailScreen({ route, navigation }: any) {
             const p = JSON.parse(savedLeadUser);
             if (p.name) citizenName = p.name;
             if (p.phone) citizenPhone = p.phone;
-          } catch {}
+          } catch { }
         }
         if (!citizenPhone) {
           const stored = await AsyncStorage.getItem('user');
@@ -96,7 +99,7 @@ export default function BusinessDetailScreen({ route, navigation }: any) {
               if (parsed.phone) citizenPhone = parsed.phone;
               if (parsed.location) citizenArea = parsed.location;
               if (parsed.gender) citizenGender = parsed.gender;
-            } catch {}
+            } catch { }
           }
         }
       }
@@ -113,7 +116,7 @@ export default function BusinessDetailScreen({ route, navigation }: any) {
         citizenArea,
         citizenGender,
       });
-    } catch {}
+    } catch { }
   };
 
   const loadBusiness = async () => {
@@ -154,7 +157,7 @@ export default function BusinessDetailScreen({ route, navigation }: any) {
           customerName = parsed.name || '';
         }
       }
-    } catch {}
+    } catch { }
 
     if (customerPhone && customerPhone.length === 10) {
       executeLeadAction(action, customerName, customerPhone);
@@ -170,11 +173,11 @@ export default function BusinessDetailScreen({ route, navigation }: any) {
     logLead(business, action, customerName, customerPhone);
 
     if (action === 'call' && business.phone) {
-      Linking.openURL(`tel:${business.phone}`).catch(() => {});
+      Linking.openURL(`tel:${business.phone}`).catch(() => { });
     } else if (action === 'whatsapp' && (business.whatsapp || business.phone)) {
       const clean = (business.whatsapp || business.phone).replace(/[^0-9]/g, '');
       const waNumber = clean.startsWith('91') ? clean : `91${clean}`;
-      Linking.openURL(`https://wa.me/${waNumber}?text=Hello ${business.name_en}, I found your listing on Kurnool One.`).catch(() => {});
+      Linking.openURL(`https://wa.me/${waNumber}?text=Hello ${business.name_en}, I found your listing on Kurnool One.`).catch(() => { });
     }
   };
 
@@ -188,12 +191,12 @@ export default function BusinessDetailScreen({ route, navigation }: any) {
 
   const handleDirections = () => {
     if (business?.googleMapsUrl) {
-      Linking.openURL(business.googleMapsUrl).catch(() => {});
+      Linking.openURL(business.googleMapsUrl).catch(() => { });
     } else if (business?.latitude && business?.longitude) {
-      Linking.openURL(`https://www.google.com/maps/dir/?api=1&destination=${business.latitude},${business.longitude}`).catch(() => {});
+      Linking.openURL(`https://www.google.com/maps/dir/?api=1&destination=${business.latitude},${business.longitude}`).catch(() => { });
     } else if (business?.address) {
       const query = encodeURIComponent(`${business.name_en}, ${business.address}, Kurnool`);
-      Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${query}`).catch(() => {});
+      Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${query}`).catch(() => { });
     }
   };
 
@@ -215,7 +218,7 @@ export default function BusinessDetailScreen({ route, navigation }: any) {
       await Share.share({
         message: `Check out ${business.name_en} on Kurnool One! \nAddress: ${business.address}\nPhone: ${business.phone}\nDownload Kurnool One App.`,
       });
-    } catch {}
+    } catch { }
   };
 
   const handleSubmitReview = async () => {
@@ -282,50 +285,94 @@ export default function BusinessDetailScreen({ route, navigation }: any) {
       </View>
 
       <ScrollView style={{ flex: 1 }} showsVerticalScrollIndicator={false}>
-        {/* Cover / Multiple Photos Carousel */}
-        {business.images && business.images.length > 1 ? (
-          <View style={{ position: 'relative' }}>
-            <ScrollView
-              horizontal
-              pagingEnabled
-              showsHorizontalScrollIndicator={false}
-              onMomentumScrollEnd={(e) => {
-                const screenWidth = Dimensions.get('window').width;
-                const idx = Math.round(e.nativeEvent.contentOffset.x / screenWidth);
-                setActivePhotoIdx(idx);
-              }}
-            >
-              {business.images.map((imgUri, idx) => (
-                <Image
-                  key={idx}
-                  source={{ uri: imgUri }}
-                  style={[styles.coverImage, { width: Dimensions.get('window').width }]}
-                  resizeMode="cover"
+        {/* Cover / Multiple Photos Carousel (All uploaded photos, tap for fullscreen swipe) */}
+        {(() => {
+          const allPhotos = Array.from(
+            new Set(
+              [
+                business.coverImage,
+                business.bannerUrl,
+                ...(business.images || []),
+                ...((business as any).gallery || []),
+              ].filter((u): u is string => typeof u === 'string' && u.trim().length > 0)
+            )
+          );
+          if (allPhotos.length > 1) {
+            return (
+              <View style={{ position: 'relative' }}>
+                <ScrollView
+                  horizontal
+                  pagingEnabled
+                  showsHorizontalScrollIndicator={false}
+                  onMomentumScrollEnd={(e) => {
+                    const screenWidth = Dimensions.get('window').width;
+                    const idx = Math.round(e.nativeEvent.contentOffset.x / screenWidth);
+                    setActivePhotoIdx(idx);
+                  }}
+                >
+                  {allPhotos.map((imgUri, idx) => (
+                    <TouchableOpacity
+                      key={idx}
+                      activeOpacity={0.92}
+                      onPress={() => {
+                        setActivePhotoIdx(idx);
+                        setGalleryModalVisible(true);
+                      }}
+                    >
+                      <Image
+                        source={{ uri: imgUri }}
+                        style={[styles.coverImage, { width: Dimensions.get('window').width }]}
+                        resizeMode="cover"
+                      />
+                    </TouchableOpacity>
+                  ))}
+                </ScrollView>
+                <View style={{
+                  position: 'absolute', bottom: 12, right: 12,
+                  backgroundColor: 'rgba(0,0,0,0.65)',
+                  paddingHorizontal: 10, paddingVertical: 4,
+                  borderRadius: 12,
+                }}>
+                  <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '800' }}>
+                    {activePhotoIdx + 1} / {allPhotos.length} • Tap to zoom
+                  </Text>
+                </View>
+                <SwipeableImageGallery
+                  visible={galleryModalVisible}
+                  photos={allPhotos}
+                  initialIndex={activePhotoIdx}
+                  title={business.name_en}
+                  onClose={() => setGalleryModalVisible(false)}
                 />
-              ))}
-            </ScrollView>
-            <View style={{
-              position: 'absolute', bottom: 12, right: 12,
-              backgroundColor: 'rgba(0,0,0,0.65)',
-              paddingHorizontal: 8, paddingVertical: 4,
-              borderRadius: 12,
-            }}>
-              <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '800' }}>
-                {activePhotoIdx + 1} / {business.images.length}
-              </Text>
+              </View>
+            );
+          }
+          if (allPhotos.length === 1) {
+            return (
+              <>
+                <TouchableOpacity activeOpacity={0.92} onPress={() => setGalleryModalVisible(true)}>
+                  <Image
+                    source={{ uri: allPhotos[0] }}
+                    style={styles.coverImage}
+                    resizeMode="cover"
+                  />
+                </TouchableOpacity>
+                <SwipeableImageGallery
+                  visible={galleryModalVisible}
+                  photos={allPhotos}
+                  initialIndex={0}
+                  title={business.name_en}
+                  onClose={() => setGalleryModalVisible(false)}
+                />
+              </>
+            );
+          }
+          return (
+            <View style={[styles.coverImage, { backgroundColor: '#EFF6FF', justifyContent: 'center', alignItems: 'center' }]}>
+              <Ionicons name="storefront-outline" size={60} color="#2563EB" />
             </View>
-          </View>
-        ) : business.coverImage || business.bannerUrl || (business.images && business.images.length > 0) ? (
-          <Image
-            source={{ uri: business.coverImage || business.bannerUrl || business.images[0] }}
-            style={styles.coverImage}
-            resizeMode="cover"
-          />
-        ) : (
-          <View style={[styles.coverImage, { backgroundColor: '#EFF6FF', justifyContent: 'center', alignItems: 'center' }]}>
-            <Ionicons name="storefront-outline" size={60} color="#2563EB" />
-          </View>
-        )}
+          );
+        })()}
 
         <View style={styles.body}>
           {/* Header & Badges */}
@@ -342,13 +389,7 @@ export default function BusinessDetailScreen({ route, navigation }: any) {
                 </View>
               );
             })()}
-            {business.verificationBadge === 'verified_business' && (
-              <View style={styles.verifiedBadge}>
-                <Ionicons name="shield-checkmark" size={12} color="#15803D" />
-                <Text style={styles.verifiedText}>Verified Business</Text>
-              </View>
-            )}
-            {business.tier === 'featured' && (
+            {(business.tier === 'featured' || business.tier === 'premium' || (business.planId as any) === 'biz_premium' || business.planId === 'yearly' || business.planId === 'premium') && !(business.planExpiresAt && new Date(business.planExpiresAt).getTime() < Date.now()) && (
               <View style={styles.featuredBadge}>
                 <Text style={styles.featuredText}>FEATURED</Text>
               </View>
@@ -360,7 +401,20 @@ export default function BusinessDetailScreen({ route, navigation }: any) {
             )}
           </View>
 
-          <Text style={styles.titleEn}>{business.name_en}</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <Text style={[styles.titleEn, { flexShrink: 1 }]}>{business.name_en}</Text>
+            {(() => {
+              const isExp = business.planExpiresAt ? new Date(business.planExpiresAt).getTime() < Date.now() : false;
+              const isPaid = !isExp && (
+                business.paymentStatus === 'paid' ||
+                business.tier === 'standard' ||
+                business.tier === 'featured' ||
+                business.tier === 'premium' ||
+                (!!business.planId && business.planId !== 'free' && (business.planId as any) !== 'biz_free')
+              );
+              return isPaid ? <Ionicons name="checkmark-circle" size={20} color="#2563EB" /> : null;
+            })()}
+          </View>
           {business.name_te ? <Text style={styles.titleTe}>{business.name_te}</Text> : null}
 
           {/* Rating */}
@@ -402,32 +456,46 @@ export default function BusinessDetailScreen({ route, navigation }: any) {
             </TouchableOpacity>
           )}
 
-          {/* Big Action Buttons */}
-          <View style={styles.actionButtonsGrid}>
-            <TouchableOpacity onPress={handleCall} style={styles.actionBtnCall}>
-              <Ionicons name="call" size={16} color="#FFFFFF" />
-              <Text style={styles.actionBtnText}>Call</Text>
-            </TouchableOpacity>
+          {/* Big Action Buttons (Free Basic = Call Only; WhatsApp & Map gated to active Paid Plans) */}
+          {(() => {
+            const isExp = business.planExpiresAt ? new Date(business.planExpiresAt).getTime() < Date.now() : false;
+            const isPaid = !isExp && (
+              business.paymentStatus === 'paid' ||
+              business.tier === 'standard' ||
+              business.tier === 'featured' ||
+              business.tier === 'premium' ||
+              (!!business.planId && business.planId !== 'free' && (business.planId as any) !== 'biz_free')
+            );
+            return (
+              <View style={styles.actionButtonsGrid}>
+                <TouchableOpacity onPress={handleCall} style={styles.actionBtnCall}>
+                  <Ionicons name="call" size={16} color="#FFFFFF" />
+                  <Text style={styles.actionBtnText}>Call</Text>
+                </TouchableOpacity>
 
-            {business.whatsapp ? (
-              <TouchableOpacity onPress={handleWhatsApp} style={styles.actionBtnWa}>
-                <Ionicons name="logo-whatsapp" size={16} color="#FFFFFF" />
-                <Text style={styles.actionBtnText}>WhatsApp</Text>
-              </TouchableOpacity>
-            ) : null}
+                {isPaid && business.whatsapp ? (
+                  <TouchableOpacity onPress={handleWhatsApp} style={styles.actionBtnWa}>
+                    <Ionicons name="logo-whatsapp" size={16} color="#FFFFFF" />
+                    <Text style={styles.actionBtnText}>WhatsApp</Text>
+                  </TouchableOpacity>
+                ) : null}
 
-            <TouchableOpacity onPress={handleDirections} style={styles.actionBtnDir}>
-              <Ionicons name="navigate" size={16} color="#FFFFFF" />
-              <Text style={styles.actionBtnText}>Map</Text>
-            </TouchableOpacity>
+                {isPaid && (business.googleMapsUrl || (business.latitude && business.longitude)) ? (
+                  <TouchableOpacity onPress={handleDirections} style={styles.actionBtnDir}>
+                    <Ionicons name="navigate" size={16} color="#FFFFFF" />
+                    <Text style={styles.actionBtnText}>Map</Text>
+                  </TouchableOpacity>
+                ) : null}
 
-            {business.website ? (
-              <TouchableOpacity onPress={handleWebsite} style={styles.actionBtnWeb}>
-                <Ionicons name="globe-outline" size={16} color="#FFFFFF" />
-                <Text style={styles.actionBtnText}>Website</Text>
-              </TouchableOpacity>
-            ) : null}
-          </View>
+                {isPaid && business.website ? (
+                  <TouchableOpacity onPress={handleWebsite} style={styles.actionBtnWeb}>
+                    <Ionicons name="globe-outline" size={16} color="#FFFFFF" />
+                    <Text style={styles.actionBtnText}>Website</Text>
+                  </TouchableOpacity>
+                ) : null}
+              </View>
+            );
+          })()}
 
           {/* Information Cards */}
           <View style={styles.card}>
@@ -444,39 +512,77 @@ export default function BusinessDetailScreen({ route, navigation }: any) {
               </View>
             </View>
 
-            {business.timing ? (
-              <View style={[styles.infoRow, { marginTop: 14 }]}>
-                <Ionicons name="time" size={18} color="#2563EB" />
-                <View style={{ flex: 1, marginLeft: 10 }}>
-                  <Text style={styles.infoLabel}>Working Hours</Text>
-                  <Text style={styles.infoValue}>{business.timing}</Text>
+            {(() => {
+              const weeklyRows = getWeeklyScheduleRows((business as any).operatingHours);
+              const todaySummary = getTodayWorkingHours((business as any).operatingHours, business.timing);
+              if (weeklyRows.length === 0 && !todaySummary) return null;
+              return (
+                <View style={[styles.infoRow, { marginTop: 14, alignItems: 'flex-start' }]}>
+                  <Ionicons name="time" size={18} color="#2563EB" style={{ marginTop: 2 }} />
+                  <View style={{ flex: 1, marginLeft: 10 }}>
+                    <Text style={styles.infoLabel}>Working Hours</Text>
+                    {todaySummary ? (
+                      <Text style={[styles.infoValue, { fontWeight: '800', color: todaySummary === 'Closed Today' ? '#DC2626' : '#059669', marginBottom: weeklyRows.length > 0 ? 6 : 0 }]}>
+                        {todaySummary}
+                      </Text>
+                    ) : null}
+                    {weeklyRows.length > 0 && (
+                      <View style={{ backgroundColor: '#F8FAFC', borderRadius: 10, padding: 8, borderWidth: 1, borderColor: '#E2E8F0', gap: 4 }}>
+                        {weeklyRows.map((row) => (
+                          <View key={row.key} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                            <Text style={{ fontSize: 12, fontWeight: row.isToday ? '800' : '600', color: row.isToday ? '#1D4ED8' : '#475569' }}>
+                              {row.label}{row.isToday ? ' (Today)' : ''}
+                            </Text>
+                            <Text style={{ fontSize: 12, fontWeight: row.isToday ? '800' : '600', color: row.isClosed ? '#DC2626' : '#0F172A' }}>
+                              {row.hoursText}
+                            </Text>
+                          </View>
+                        ))}
+                      </View>
+                    )}
+                  </View>
                 </View>
-              </View>
-            ) : null}
+              );
+            })()}
 
-            {business.website ? (
-              <TouchableOpacity onPress={handleWebsite} style={[styles.infoRow, { marginTop: 14 }]}>
-                <Ionicons name="globe-outline" size={18} color="#7C3AED" />
-                <View style={{ flex: 1, marginLeft: 10 }}>
-                  <Text style={styles.infoLabel}>Website</Text>
-                  <Text style={[styles.infoValue, { color: '#2563EB', textDecorationLine: 'underline' }]}>
-                    {business.website} ↗
-                  </Text>
-                </View>
-              </TouchableOpacity>
-            ) : null}
+            {(() => {
+              const isExp = business.planExpiresAt ? new Date(business.planExpiresAt).getTime() < Date.now() : false;
+              const isPaidInfo = !isExp && (
+                business.paymentStatus === 'paid' ||
+                business.tier === 'standard' ||
+                business.tier === 'featured' ||
+                business.tier === 'premium' ||
+                (!!business.planId && business.planId !== 'free' && (business.planId as any) !== 'biz_free')
+              );
+              if (!isPaidInfo) return null;
+              return (
+                <>
+                  {business.website ? (
+                    <TouchableOpacity onPress={handleWebsite} style={[styles.infoRow, { marginTop: 14 }]}>
+                      <Ionicons name="globe-outline" size={18} color="#7C3AED" />
+                      <View style={{ flex: 1, marginLeft: 10 }}>
+                        <Text style={styles.infoLabel}>Website</Text>
+                        <Text style={[styles.infoValue, { color: '#2563EB', textDecorationLine: 'underline' }]}>
+                          {business.website} ↗
+                        </Text>
+                      </View>
+                    </TouchableOpacity>
+                  ) : null}
 
-            {business.googleMapsUrl ? (
-              <TouchableOpacity onPress={handleDirections} style={[styles.infoRow, { marginTop: 14 }]}>
-                <Ionicons name="map-outline" size={18} color="#0284C7" />
-                <View style={{ flex: 1, marginLeft: 10 }}>
-                  <Text style={styles.infoLabel}>Google Maps Location</Text>
-                  <Text style={[styles.infoValue, { color: '#0284C7' }]}>
-                    Open in Google Maps App ↗
-                  </Text>
-                </View>
-              </TouchableOpacity>
-            ) : null}
+                  {business.googleMapsUrl ? (
+                    <TouchableOpacity onPress={handleDirections} style={[styles.infoRow, { marginTop: 14 }]}>
+                      <Ionicons name="map-outline" size={18} color="#0284C7" />
+                      <View style={{ flex: 1, marginLeft: 10 }}>
+                        <Text style={styles.infoLabel}>Google Maps Location</Text>
+                        <Text style={[styles.infoValue, { color: '#0284C7' }]}>
+                          Open in Google Maps App ↗
+                        </Text>
+                      </View>
+                    </TouchableOpacity>
+                  ) : null}
+                </>
+              );
+            })()}
           </View>
 
           {/* Social Media & Online Profiles */}
@@ -491,7 +597,7 @@ export default function BusinessDetailScreen({ route, navigation }: any) {
                     onPress={() => {
                       const url = business.socialLinks!.instagram!;
                       const target = url.startsWith('http') ? url : `https://${url}`;
-                      Linking.openURL(target).catch(() => {});
+                      Linking.openURL(target).catch(() => { });
                     }}
                     style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#FDF2F8', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10, borderWidth: 1, borderColor: '#FBCFE8' }}
                   >
@@ -505,7 +611,7 @@ export default function BusinessDetailScreen({ route, navigation }: any) {
                     onPress={() => {
                       const url = business.socialLinks!.facebook!;
                       const target = url.startsWith('http') ? url : `https://${url}`;
-                      Linking.openURL(target).catch(() => {});
+                      Linking.openURL(target).catch(() => { });
                     }}
                     style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#EFF6FF', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10, borderWidth: 1, borderColor: '#BFDBFE' }}
                   >
@@ -519,7 +625,7 @@ export default function BusinessDetailScreen({ route, navigation }: any) {
                     onPress={() => {
                       const url = business.socialLinks!.youtube!;
                       const target = url.startsWith('http') ? url : `https://${url}`;
-                      Linking.openURL(target).catch(() => {});
+                      Linking.openURL(target).catch(() => { });
                     }}
                     style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#FEF2F2', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10, borderWidth: 1, borderColor: '#FECACA' }}
                   >

@@ -17,8 +17,13 @@ const db = getFirestore(app);
 
 async function setAdminRole() {
   try {
-    // 1. Sign in as admin user
-    const cred = await signInWithEmailAndPassword(auth, 'kurnoolone1@gmail.com', 'Admin@12345');
+    // 1. Sign in as admin user (credentials must be provided via environment variables)
+    const email = process.env.ADMIN_EMAIL;
+    const password = process.env.ADMIN_PASSWORD;
+    if (!email || !password) {
+      throw new Error('Set ADMIN_EMAIL and ADMIN_PASSWORD environment variables before running.');
+    }
+    const cred = await signInWithEmailAndPassword(auth, email, password);
     console.log('Signed in as:', cred.user.email, cred.user.uid);
 
     // 2. Update role to super_admin

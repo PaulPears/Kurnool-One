@@ -25,11 +25,14 @@ import {
   NewsItem,
 } from '@/services/directoryService';
 import { useLanguage } from '@/context/LanguageContext';
+import { useAuth } from '@/context/AuthContext';
+import { getISTDateString } from '@/utils/workingHoursHelper';
 
 const NEWS_CATEGORIES = ['All', 'Development', 'Civic', 'Traffic', 'Culture & Tourism', 'Energy', 'General'];
 
 export default function NewsPage() {
   const { language, t } = useLanguage();
+  const { user } = useAuth();
   const [selectedCat, setSelectedCat] = useState('All');
   const [newsList, setNewsList] = useState<NewsItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -73,6 +76,10 @@ export default function NewsPage() {
 
   const handleSubmitNews = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!user) {
+      window.location.href = '/login?returnUrl=/news';
+      return;
+    }
     if (!headlineEn.trim() || !contentEn.trim() || !reporterName.trim() || !reporterPhone.trim()) {
       alert(t('Please fill in Headline, Content, Reporter Name, and Phone.', 'దయచేసి శీర్షిక, వార్తా వివరాలు, మీ పేరు మరియు ఫోన్ నంబర్‌ను నమోదు చేయండి.'));
       return;
@@ -95,7 +102,7 @@ export default function NewsPage() {
         source: `${reporterName.trim()} (Citizen Reporter)`,
         authorName: reporterName.trim(),
         authorPhone: reporterPhone.trim(),
-        publishedAt: new Date().toISOString().split('T')[0],
+        publishedAt: getISTDateString(),
         status: 'pending_approval',
       });
 
@@ -147,14 +154,20 @@ export default function NewsPage() {
 
           <p className="text-blue-100 text-sm sm:text-base leading-relaxed">
             {t(
-              'Stay informed with verified city infrastructure updates, civic alerts, cultural events, and verified citizen journalism stories from across Kurnool.',
+              'Stay informed with city infrastructure updates, civic alerts, cultural events, and community journalism stories from across Kurnool.',
               'కర్నూలు నగర అభివృద్ధి, మౌలిక వసతులు, పౌర విశేషాలు మరియు పౌర పాత్రికేయ వార్తలను ఎప్పటికప్పుడు తెలుసుకోండి.'
             )}
           </p>
 
           <div className="pt-2 flex flex-wrap items-center gap-3">
             <button
-              onClick={() => setSubmitModalOpen(true)}
+              onClick={() => {
+                if (!user) {
+                  window.location.href = '/login?returnUrl=/news';
+                  return;
+                }
+                setSubmitModalOpen(true);
+              }}
               className="inline-flex items-center gap-2 px-6 py-3 rounded-2xl bg-white text-blue-900 hover:bg-blue-50 font-bold text-sm shadow-lg transition cursor-pointer"
             >
               <PlusCircle className="w-4 h-4 text-blue-700" />
@@ -172,17 +185,17 @@ export default function NewsPage() {
         </div>
       </div>
 
-      {/* Categories & Search */}
-      <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-xs space-y-4">
+      {/* Search Bar */}
+      <div className="bg-white p-5 rounded-3xl border border-slate-200 shadow-xs">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-2">
-            <Filter className="w-4 h-4 text-slate-500" />
+            <Newspaper className="w-4 h-4 text-blue-600" />
             <h2 className="font-extrabold text-slate-900 text-sm sm:text-base">
-              {t('Browse News by Category', 'వర్గం వారీగా వార్తలు')}
+              {t('Latest City News & Updates', 'తాజా నగర వార్తలు & అప్‌డేట్స్')}
             </h2>
           </div>
 
-          <div className="relative w-full sm:w-72">
+          <div className="relative w-full sm:w-80">
             <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
             <input
               type="text"
@@ -194,23 +207,22 @@ export default function NewsPage() {
           </div>
         </div>
 
-        <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none">
-          {NEWS_CATEGORIES.map((cat) => {
-            const isActive = selectedCat === cat;
-            return (
-              <button
-                key={cat}
-                onClick={() => setSelectedCat(cat)}
-                className={`px-5 py-2 rounded-xl text-xs font-black transition whitespace-nowrap cursor-pointer ${
-                  isActive
-                    ? 'bg-blue-700 text-white shadow-md shadow-blue-200'
-                    : 'bg-blue-50 hover:bg-blue-100 text-blue-900 border border-blue-100'
-                }`}
-              >
-                {cat}
-              </button>
-            );
-          })}
+        {/* Category Filter Pills (Now rendered!) */}
+        <div className="flex items-center gap-2 overflow-x-auto pt-4 mt-4 border-t border-slate-100">
+          {NEWS_CATEGORIES.map((cat) => (
+            <button
+              key={cat}
+              type="button"
+              onClick={() => setSelectedCat(cat)}
+              className={`px-3.5 py-1.5 rounded-xl text-xs font-bold shrink-0 transition cursor-pointer ${
+                selectedCat === cat
+                  ? 'bg-blue-600 text-white shadow-xs'
+                  : 'bg-slate-50 border border-slate-200 text-slate-700 hover:bg-slate-100'
+              }`}
+            >
+              {cat}
+            </button>
+          ))}
         </div>
       </div>
 

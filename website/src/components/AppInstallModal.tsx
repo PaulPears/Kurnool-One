@@ -13,7 +13,7 @@ interface AppInstallModalProps {
   actionName?: string;
 }
 
-export const PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=com.kurnoolone.app';
+export const PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=com.kurnoolone';
 
 export default function AppInstallModal({
   isOpen,
@@ -81,7 +81,7 @@ export default function AppInstallModal({
             </div>
             <div className="flex items-center gap-2.5 text-slate-700">
               <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
-              <span className="font-semibold">{language === 'te' ? '100% ధృవీకరించబడిన స్థానిక షాపులు & నిపుణులు' : '100% Verified Local Shops & Pros'}</span>
+              <span className="font-semibold">{language === 'te' ? 'స్థానిక షాపులు & నిపుణులు' : 'Local Shops & Skilled Pros'}</span>
             </div>
             <div className="flex items-center gap-2.5 text-slate-700">
               <MessageCircle className="w-4 h-4 text-blue-600 shrink-0" />
@@ -103,23 +103,13 @@ export default function AppInstallModal({
             </div>
           </a>
 
-          {/* Secondary CTA: Direct Web / Continue */}
-          <div className="flex items-center justify-between w-full pt-1 text-xs">
-            <a
-              href={PLAY_STORE_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-blue-600 hover:text-blue-700 font-bold inline-flex items-center gap-1"
-            >
-              <Download className="w-3.5 h-3.5" />
-              <span>{language === 'te' ? 'డౌన్‌లోడ్ APK' : 'Download APK'}</span>
-            </a>
-
+          {/* Secondary CTA: Continue on Web */}
+          <div className="flex items-center justify-center w-full pt-1 text-xs">
             <button
               onClick={onClose}
               className="text-slate-400 hover:text-slate-600 font-medium cursor-pointer"
             >
-              {language === 'te' ? 'వెబ్ ప్రివ్యూ మాత్రమే' : 'Continue preview'}
+              {language === 'te' ? 'వెబ్‌లో కొనసాగండి' : 'Continue on Website'}
             </button>
           </div>
         </div>

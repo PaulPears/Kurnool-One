@@ -15,10 +15,11 @@ import {
   fetchBusinesses, fetchProfessionals, fetchOffers, fetchMarketplaceItems,
   BusinessItem, ProfessionalItem, OfferItem, MarketplaceItem,
 } from '../services/directoryService';
-import { SafeBannerAd, AD_TEST_ID } from '../components/SafeBannerAd';
+import { SafeBannerAd } from '../components/SafeBannerAd';
 import { SafeNativeAd } from '../components/SafeNativeAd';
+import { getAdUnitId } from '../config/ads';
 
-const BANNER_AD_UNIT = __DEV__ ? AD_TEST_ID : 'ca-app-pub-6894923761807901/6222488522';
+const BANNER_AD_UNIT = getAdUnitId('BANNER_HOME');
 
 export default function HomeScreen({ navigation }: any) {
   const { language, toggleLanguage } = useLanguage();
@@ -27,7 +28,7 @@ export default function HomeScreen({ navigation }: any) {
   const [topPros, setTopPros] = useState<ProfessionalItem[]>([]);
   const [offers, setOffers] = useState<OfferItem[]>([]);
   const [bazaarItems, setBazaarItems] = useState<MarketplaceItem[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [showRegisterChooser, setShowRegisterChooser] = useState(false);
   const [showMenuDrawer, setShowMenuDrawer] = useState(false);
@@ -44,7 +45,6 @@ export default function HomeScreen({ navigation }: any) {
   // Double-tap hardware back button to exit ONLY when on root Home screen
   useFocusEffect(
     useCallback(() => {
-      let lastBackPressed = 0;
       const backAction = () => {
         if (showMenuDrawer) {
           setShowMenuDrawer(false);
@@ -54,16 +54,7 @@ export default function HomeScreen({ navigation }: any) {
           setShowRegisterChooser(false);
           return true;
         }
-        const now = Date.now();
-        if (lastBackPressed && now - lastBackPressed < 2000) {
-          BackHandler.exitApp();
-          return true;
-        }
-        lastBackPressed = now;
-        if (Platform.OS === 'android') {
-          ToastAndroid.show('Press back again to exit Kurnool One', ToastAndroid.SHORT);
-        }
-        return true;
+        return false; // Handled centrally by AppNavigator BackHandler
       };
 
       const backHandler = BackHandler.addEventListener('hardwareBackPress', backAction);
@@ -146,7 +137,7 @@ export default function HomeScreen({ navigation }: any) {
         fetchMarketplaceItems().catch(() => []),
       ]);
       if (offs && offs.length > 0) {
-        setOffers(offs.slice(0, 5));
+        setOffers(offs.slice(0, 6));
       } else {
         setOffers([]);
       }
@@ -156,52 +147,51 @@ export default function HomeScreen({ navigation }: any) {
         setBazaarItems([]);
       }
       if (bizs && bizs.length > 0) {
-        // Strictly filter to Featured and paid merchant listings (exclude free basic listings from Home carousel)
-        const paidOnly = bizs.filter((b: BusinessItem) =>
-          b.tier === 'featured' ||
-          b.tier === 'premium' ||
-          b.paymentStatus === 'paid' ||
-          b.planId === 'yearly' ||
-          b.planId === 'premium' ||
-          (b.planId as any) === 'biz_premium' ||
-          (b.planId as any) === 'biz_standard'
-        );
-        const sortedBizs = paidOnly.sort((a: BusinessItem, b: BusinessItem) => {
-          const aPriority = (a.planId === 'yearly' || a.planId === 'premium' || a.tier === 'featured') ? 2 : 1;
-          const bPriority = (b.planId === 'yearly' || b.planId === 'premium' || b.tier === 'featured') ? 2 : 1;
-          return bPriority - aPriority;
+        // Strictly filter to active Premium/Featured merchant listings ONLY (exclude Free and Standard listings)
+        const nowTs = Date.now();
+        const featuredOnly = bizs.filter((b: BusinessItem) => {
+          const isExpired = b.planExpiresAt ? new Date(b.planExpiresAt).getTime() < nowTs : false;
+          if (isExpired) return false;
+          const isStandard = b.tier === 'standard' || (b.planId as any) === 'biz_standard' || b.planId === 'monthly';
+          if (isStandard) return false;
+          return (
+            b.tier === 'featured' ||
+            b.tier === 'premium' ||
+            b.planId === 'yearly' ||
+            b.planId === 'premium' ||
+            (b.planId as any) === 'biz_premium'
+          );
         });
-        setFeaturedBusinesses(sortedBizs);
+        setFeaturedBusinesses(featuredOnly);
       } else {
         setFeaturedBusinesses([]);
       }
       if (pros && pros.length > 0) {
-        // Strictly filter to paid and elite professionals
-        const paidPros = pros.filter((p: ProfessionalItem) =>
-          p.paymentStatus === 'paid' ||
-          p.tier === 'featured' ||
-          p.planId === 'yearly' ||
-          p.planId === 'elite' ||
-          p.planId === 'premium' ||
-          (p.planId as any) === 'pro_elite' ||
-          (p.planId as any) === 'pro_standard'
-        );
-        const sortedPros = paidPros.sort((a: ProfessionalItem, b: ProfessionalItem) => {
-          const aPriority = (a.planId === 'yearly' || a.planId === 'elite' || a.planId === 'premium') ? 2 : 1;
-          const bPriority = (b.planId === 'yearly' || b.planId === 'elite' || b.planId === 'premium') ? 2 : 1;
-          return bPriority - aPriority;
+        // Strictly filter to active, non-expired Elite Pros ONLY (exclude Free, Standard Pro & Expired)
+        const nowTs = Date.now();
+        const eliteOnlyPros = pros.filter((p: ProfessionalItem) => {
+          const isExpired = (p as any).planExpiresAt ? new Date((p as any).planExpiresAt).getTime() < nowTs : false;
+          if (isExpired) return false;
+          const isStandard = p.tier === 'standard' || (p.planId as any) === 'pro_standard' || (p.planId as any) === 'half_yearly' || (p.planId as any) === 'monthly';
+          if (isStandard) return false;
+          return (
+            p.tier === 'featured' ||
+            (p.tier as any) === 'premium' ||
+            p.planId === 'yearly' ||
+            p.planId === 'elite' ||
+            p.planId === 'premium' ||
+            (p.planId as any) === 'pro_elite' ||
+            (p.planId as any) === 'pro_premium'
+          );
         });
-        setTopPros(sortedPros);
+        setTopPros(eliteOnlyPros);
       } else {
         setTopPros([]);
       }
-      if (offs && offs.length > 0) {
-        setOffers(offs.slice(0, 6));
-      } else {
-        setOffers([]);
-      }
     } catch (e) {
       console.error('loadHomeData error:', e);
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -347,7 +337,7 @@ export default function HomeScreen({ navigation }: any) {
                   <Ionicons name={cat.icon as any} size={20} color={cat.color || '#2563EB'} />
                 )}
               </View>
-              <Text style={styles.categoryHorizontalLabel} numberOfLines={1}>
+              <Text style={styles.categoryHorizontalLabel} numberOfLines={2} maxFontSizeMultiplier={1.1}>
                 {language === 'en' ? cat.name_en : cat.name_te}
               </Text>
             </TouchableOpacity>
@@ -389,7 +379,11 @@ export default function HomeScreen({ navigation }: any) {
               style={styles.proCard}
             >
               <View style={styles.proAvatar}>
-                <Text style={styles.proAvatarText}>{(pro.fullName || 'P').charAt(0)}</Text>
+                {pro.avatarUrl ? (
+                  <Image source={{ uri: pro.avatarUrl }} style={{ width: 44, height: 44, borderRadius: 22 }} />
+                ) : (
+                  <Text style={styles.proAvatarText}>{(pro.fullName || 'P').charAt(0)}</Text>
+                )}
               </View>
               <Text style={styles.proName} numberOfLines={1}>{pro.fullName || 'Professional'}</Text>
               <Text style={styles.proCategory}>{pro.category || 'Expert'}</Text>
@@ -476,12 +470,20 @@ export default function HomeScreen({ navigation }: any) {
                     <Ionicons name="star" size={12} color="#F59E0B" />
                     <Text style={styles.featuredRatingScore}>{Number(biz.ratingAvg || 5.0).toFixed(1)}</Text>
                   </View>
-                  <TouchableOpacity
-                    onPress={() => handleCall(biz.phone)}
-                    style={styles.featuredCall}
-                  >
-                    <Ionicons name="call" size={12} color="#2563EB" />
-                  </TouchableOpacity>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3, backgroundColor: '#2563EB', paddingHorizontal: 8, paddingVertical: 5, borderRadius: 8 }}>
+                      <Text style={{ color: '#FFFFFF', fontSize: 10, fontWeight: '800' }}>
+                        {language === 'en' ? 'View Profile' : 'వివరాలు'}
+                      </Text>
+                      <Ionicons name="arrow-forward" size={10} color="#FFFFFF" />
+                    </View>
+                    <TouchableOpacity
+                      onPress={() => handleCall(biz.phone)}
+                      style={styles.featuredCall}
+                    >
+                      <Ionicons name="call" size={12} color="#2563EB" />
+                    </TouchableOpacity>
+                  </View>
                 </View>
               </View>
             </TouchableOpacity>
@@ -512,7 +514,11 @@ export default function HomeScreen({ navigation }: any) {
             </TouchableOpacity>
           </View>
 
-          {offers.length > 0 ? (
+          {loading && offers.length === 0 ? (
+            <View style={{ paddingVertical: 22, alignItems: 'center' }}>
+              <ActivityIndicator size="small" color="#DC2626" />
+            </View>
+          ) : offers.length > 0 ? (
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12, paddingBottom: 6 }}>
               {offers.slice(0, 5).map((deal) => (
                 <TouchableOpacity
@@ -606,26 +612,31 @@ export default function HomeScreen({ navigation }: any) {
         </View>
 
         {/* ─── KURNOOL BAZAAR FEED WITH NATIVE ADS AFTER EVERY 4 ITEMS ─── */}
-        {bazaarItems.length > 0 && (
-          <View style={{ marginTop: 18, marginHorizontal: 14 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                <Ionicons name="cart" size={20} color="#059669" />
-                <Text style={{ fontSize: 16, fontWeight: '900', color: '#111827' }}>
-                  {language === 'en' ? 'Kurnool Bazaar • Buy & Sell' : 'కర్నూలు బజార్ • అమ్మకాలు'}
-                </Text>
-              </View>
-              <TouchableOpacity
-                onPress={() => navigation.navigate('Offers', { initialTab: 'marketplace' })}
-                style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}
-              >
-                <Text style={{ fontSize: 12, fontWeight: '800', color: '#059669' }}>
-                  {language === 'en' ? 'View All →' : 'అన్నీ చూడండి →'}
-                </Text>
-              </TouchableOpacity>
+        <View style={{ marginTop: 18, marginHorizontal: 14 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <Ionicons name="cart" size={20} color="#059669" />
+              <Text style={{ fontSize: 16, fontWeight: '900', color: '#111827' }}>
+                {language === 'en' ? 'Kurnool Bazaar • Buy & Sell' : 'కర్నూలు బజార్ • అమ్మకాలు'}
+              </Text>
             </View>
+            <TouchableOpacity
+              onPress={() => navigation.navigate('Offers', { initialTab: 'marketplace' })}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}
+            >
+              <Text style={{ fontSize: 12, fontWeight: '800', color: '#059669' }}>
+                {language === 'en' ? 'View All →' : 'అన్నీ చూడండి →'}
+              </Text>
+            </TouchableOpacity>
+          </View>
 
-            {Array.from({ length: Math.ceil(bazaarItems.length / 4) }).map((_, chunkIdx) => {
+          {loading && bazaarItems.length === 0 ? (
+            <View style={{ paddingVertical: 24, alignItems: 'center' }}>
+              <ActivityIndicator size="small" color="#059669" />
+            </View>
+          ) : bazaarItems.length > 0 ? (
+            <>
+              {Array.from({ length: Math.ceil(bazaarItems.length / 4) }).map((_, chunkIdx) => {
               const chunk = bazaarItems.slice(chunkIdx * 4, chunkIdx * 4 + 4);
               return (
                 <View key={`bazaar_chunk_${chunkIdx}`}>
@@ -699,11 +710,45 @@ export default function HomeScreen({ navigation }: any) {
               }}
             >
               <Text style={{ color: '#065F46', fontWeight: '800', fontSize: 13 }}>
-                {language === 'en' ? 'Explore 100+ Items in Kurnool Bazaar →' : 'కర్నూలు బజార్‌లో మరిన్ని వస్తువులు చూడండి →'}
+                {language === 'en' ? 'Explore Kurnool Bazaar →' : 'కర్నూలు బజార్‌లో మరిన్ని వస్తువులు చూడండి →'}
               </Text>
             </TouchableOpacity>
-          </View>
-        )}
+            </>
+          ) : (
+            <TouchableOpacity
+              activeOpacity={0.9}
+              onPress={() => navigation.navigate('Offers', { initialTab: 'marketplace' })}
+              style={{
+                backgroundColor: '#ECFDF5',
+                borderRadius: 16,
+                borderWidth: 1,
+                borderColor: '#A7F3D0',
+                borderStyle: 'dashed',
+                padding: 16,
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                marginBottom: 14,
+              }}
+            >
+              <View style={{ flex: 1, paddingRight: 10 }}>
+                <Text style={{ fontSize: 13, fontWeight: '800', color: '#065F46' }}>
+                  {language === 'en' ? 'Buy & Sell in Kurnool Bazaar' : 'కర్నూలు బజార్‌లో కొనండి & అమ్మండి'}
+                </Text>
+                <Text style={{ fontSize: 11, color: '#047857', marginTop: 2 }}>
+                  {language === 'en'
+                    ? 'Post mobiles, bikes, furniture, or shop products for free!'
+                    : 'మొబైల్స్, బైక్స్, ఫర్నిచర్ లేదా షాప్ వస్తువులను ఉచితంగా పోస్ట్ చేయండి!'}
+                </Text>
+              </View>
+              <View style={{ backgroundColor: '#059669', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10 }}>
+                <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '800' }}>
+                  {language === 'en' ? '+ Sell Item' : '+ అమ్మండి'}
+                </Text>
+              </View>
+            </TouchableOpacity>
+          )}
+        </View>
 
         {/* Sponsor Ad Slot */}
         <View style={styles.adBannerSlot}>
@@ -847,7 +892,7 @@ export default function HomeScreen({ navigation }: any) {
               {[
                 { icon: 'home-outline', label: language === 'en' ? 'Home' : 'హోమ్', screen: 'Main' },
                 { icon: 'storefront-outline', label: language === 'en' ? 'Business Directory' : 'దుకాణాల డైరెక్టరీ', screen: 'Directory', params: { initialTab: 'businesses' } },
-                { icon: 'construct-outline', label: language === 'en' ? 'Skilled Professionals' : 'వృత్తి నిపుణులు', screen: 'Directory', params: { initialTab: 'professionals' } },
+                { icon: 'construct-outline', label: language === 'en' ? 'Professionals' : 'వృత్తి నిపుణులు', screen: 'Directory', params: { initialTab: 'professionals' } },
                 { icon: 'flame-outline', label: language === 'en' ? 'Hot Deals & Offers' : 'హాట్ డీల్స్ & ఆఫర్లు', screen: 'Offers', params: { initialTab: 'offers' } },
                 { icon: 'cart-outline', label: language === 'en' ? 'Kurnool Bazaar (Buy & Sell)' : 'కర్నూలు బజార్', screen: 'Offers', params: { initialTab: 'marketplace' } },
                 { icon: 'key-outline', label: language === 'en' ? 'House Rentals (TO-LET)' : 'ఇంటి అద్దెలు (TO-LET)', screen: 'HouseRent' },
@@ -935,7 +980,7 @@ const styles = StyleSheet.create({
   },
   categoryHorizontalCard: {
     alignItems: 'center',
-    width: 68,
+    width: 82,
   },
   categoryIconCircleSmall: {
     width: 46,
@@ -951,6 +996,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: '#374151',
     textAlign: 'center',
+    lineHeight: 13,
   },
   categoriesGrid: {
     flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: 12,
@@ -968,8 +1014,8 @@ const styles = StyleSheet.create({
   },
   prosScroll: { paddingHorizontal: 16, gap: 12 },
   proCard: {
-    width: 140, backgroundColor: '#FFFFFF', borderRadius: 16, padding: 12,
-    borderWidth: 1, borderColor: '#F3F4F6', alignItems: 'center',
+    width: 140, backgroundColor: '#FFFDF5', borderRadius: 16, padding: 12,
+    borderWidth: 1.5, borderColor: '#F59E0B', alignItems: 'center',
     shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.04, shadowRadius: 6, elevation: 2,
   },
   proAvatar: {
@@ -989,8 +1035,8 @@ const styles = StyleSheet.create({
   proCallText: { color: '#FFFFFF', fontWeight: '800', fontSize: 11 },
   featuredScroll: { paddingHorizontal: 16, gap: 12 },
   featuredCard: {
-    width: 200, backgroundColor: '#FFFFFF', borderRadius: 16, overflow: 'hidden',
-    borderWidth: 1, borderColor: '#F3F4F6',
+    width: 200, backgroundColor: '#FFFDF5', borderRadius: 16, overflow: 'hidden',
+    borderWidth: 1.5, borderColor: '#F59E0B',
     shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.05, shadowRadius: 6, elevation: 2,
   },
   featuredImg: { width: '100%', height: 110 },

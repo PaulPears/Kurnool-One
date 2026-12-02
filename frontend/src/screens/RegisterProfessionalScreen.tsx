@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   View, Text, ScrollView, TextInput, TouchableOpacity,
   Image, Alert, ActivityIndicator, StyleSheet, StatusBar, Modal,
@@ -29,7 +29,7 @@ import {
 } from 'firebase/auth';
 import { createOrUpdateUser, checkPhoneRoleExclusivity, registerPhoneRole } from '../services/firestoreService';
 
-import { useIsFocused } from '@react-navigation/native';
+import { useIsFocused, useFocusEffect } from '@react-navigation/native';
 
 export default function RegisterProfessionalScreen({ navigation }: any) {
   const { language } = useLanguage();
@@ -47,16 +47,26 @@ export default function RegisterProfessionalScreen({ navigation }: any) {
     const unsub = auth.onAuthStateChanged((u) => {
       setCurrentUser(u);
     });
-    const onBackPress = () => {
-      navigation.goBack();
-      return true;
-    };
-    const backSub = BackHandler.addEventListener('hardwareBackPress', onBackPress);
-    return () => {
-      unsub();
-      backSub.remove();
-    };
-  }, [navigation]);
+    return () => unsub();
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      const onBackPress = () => {
+        if (showRazorpayModal) {
+          setShowRazorpayModal(false);
+          return true;
+        }
+        if (showExistingModal) {
+          setShowExistingModal(false);
+          return true;
+        }
+        return false; // Allow native Android stack back navigation
+      };
+      const backSub = BackHandler.addEventListener('hardwareBackPress', onBackPress);
+      return () => backSub.remove();
+    }, [showRazorpayModal, showExistingModal])
+  );
 
   useEffect(() => {
     if (isFocused) {
@@ -169,7 +179,7 @@ export default function RegisterProfessionalScreen({ navigation }: any) {
     setSelectedCatId(catId);
     const cat = PROFESSIONAL_CATEGORIES.find(c => c.id === catId);
     if (cat?.placeholderRate) {
-      setVisitingCharges(cat.placeholderRate);
+    // Keep visitingCharges empty & optional (shown as placeholder only)
     }
   };
 

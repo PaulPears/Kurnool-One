@@ -23,11 +23,13 @@ import {
   BloodDonorItem,
 } from '@/services/directoryService';
 import { useLanguage } from '@/context/LanguageContext';
+import { useAuth } from '@/context/AuthContext';
 
 const BLOOD_GROUPS = ['All', 'O+', 'A+', 'B+', 'AB+', 'O-', 'A-', 'B-', 'AB-'];
 
 export default function BloodDonorsPage() {
   const { language, t } = useLanguage();
+  const { user } = useAuth();
   const [selectedGroup, setSelectedGroup] = useState('All');
   const [donors, setDonors] = useState<BloodDonorItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -63,6 +65,10 @@ export default function BloodDonorsPage() {
 
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!user) {
+      window.location.href = '/login?returnUrl=/blood-donors';
+      return;
+    }
     if (!fullName.trim() || !phone.trim() || !area.trim()) {
       alert(t('Please fill in Name, Phone, and Area.', 'దయచేసి పేరు, ఫోన్ నంబర్ మరియు ప్రాంతాన్ని నమోదు చేయండి.'));
       return;
@@ -75,6 +81,7 @@ export default function BloodDonorsPage() {
     setSubmitting(true);
     try {
       await registerBloodDonor({
+        userId: user.uid,
         displayName: fullName.trim(),
         bloodGroup,
         phone: phone.trim(),
@@ -136,7 +143,13 @@ export default function BloodDonorsPage() {
 
           <div className="pt-2 flex flex-wrap items-center gap-3">
             <button
-              onClick={() => setModalOpen(true)}
+              onClick={() => {
+                if (!user) {
+                  window.location.href = '/login?returnUrl=/blood-donors';
+                  return;
+                }
+                setModalOpen(true);
+              }}
               className="inline-flex items-center gap-2 px-6 py-3 rounded-2xl bg-white text-rose-700 hover:bg-rose-50 font-bold text-sm shadow-lg transition cursor-pointer"
             >
               <PlusCircle className="w-4 h-4 text-rose-600" />
@@ -161,8 +174,8 @@ export default function BloodDonorsPage() {
               {t('Civic Medical Disclaimer & Patient Safety:', 'పౌర వైద్య హెచ్చరిక & రోగుల భద్రత:')}
             </span>
             {t(
-              'Kurnool One provides a volunteer contact directory only. We are not a blood bank or clinical authority. Verify donor eligibility, health screenings, and cross-matching directly with certified hospital blood banks (e.g. Kurnool General Hospital / Red Cross) before transfusion.',
-              'కర్నూలు వన్ స్వచ్ఛంద సంప్రదింపు డైరెక్టరీని మాత్రమే అందిస్తుంది. మేము బ్లడ్ బ్యాంక్ లేదా క్లినికల్ అథారిటీ కాదు. రక్తం తీసుకునే ముందు సర్టిఫైడ్ హాస్పిటల్ బ్లడ్ బ్యాంకుల ద్వారా దాతల ఆరోగ్యం మరియు సరిపోలికను నిర్ధారించుకోండి.'
+              'Kurnool One is a 100% voluntary contact directory — NEVER pay money or advance transfer fees to anyone for blood donation. We are not a blood bank; verify donor eligibility and cross-matching at a certified hospital blood bank (e.g. Kurnool General Hospital / Red Cross) before transfusion.',
+              'కర్నూలు వన్ 100% స్వచ్ఛంద డైరెక్టరీ — రక్తదానం కోసం ఎవరికీ డబ్బు లేదా ముందస్తు బదిలీలు చెల్లించవద్దు. రక్తం తీసుకునే ముందు సర్టిఫైడ్ హాస్పిటల్ బ్లడ్ బ్యాంకుల ద్వారా దాతల ఆరోగ్యం మరియు సరిపోలికను నిర్ధారించుకోండి.'
             )}
           </div>
         </div>
@@ -258,27 +271,57 @@ export default function BloodDonorsPage() {
                   </div>
                 </div>
 
-                <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 text-[11px] font-bold">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                  <span>{t('Available for Emergency', 'అత్యవసర సమయాల్లో అందుబాటులో')}</span>
-                </div>
+                {donor.availability === 'donated_recently' || donor.availability === 'unavailable' ? (
+                  <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 text-[11px] font-bold border border-amber-200">
+                    <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+                    <span>{t('Donated Recently', 'ఇటీవల దానం చేశారు')}</span>
+                  </div>
+                ) : (
+                  <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 text-[11px] font-bold">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                    <span>{t('Available for Emergency', 'అత్యవసర సమయాల్లో అందుబాటులో')}</span>
+                  </div>
+                )}
 
                 {donor.notes && (
                   <p className="text-xs text-slate-600 bg-slate-50 p-3 rounded-2xl border border-slate-100 italic">
-                    "{donor.notes}"
+                    &ldquo;{donor.notes}&rdquo;
                   </p>
                 )}
               </div>
 
-              {/* Call Action */}
-              <div className="pt-3 border-t border-slate-100">
+              {/* Call, WhatsApp & Share Actions */}
+              <div className="pt-3 border-t border-slate-100 flex items-center gap-2">
                 <a
                   href={`tel:${donor.phone}`}
-                  className="w-full flex items-center justify-center gap-2 py-3 rounded-2xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs transition shadow-sm cursor-pointer"
+                  className="flex-1 flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs transition shadow-sm"
                 >
-                  <Phone className="w-4 h-4" />
-                  <span>{t('Call Life Saver Directly', 'రక్తదాతకు నేరుగా కాల్ చేయండి')}</span>
+                  <Phone className="w-3.5 h-3.5" />
+                  <span>{t('Call Donor', 'కాల్ చేయండి')}</span>
                 </a>
+                <a
+                  href={`https://wa.me/${(() => { const d = (donor.phone || '').replace(/[^0-9]/g, ''); return d.startsWith('91') && d.length > 10 ? d : `91${d.slice(-10)}`; })()}?text=${encodeURIComponent(`Urgent Blood Request (${donor.bloodGroup}): Hello ${donor.displayName}, we found your volunteer profile on Kurnool One. Are you available to help?`)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex-1 flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition shadow-sm"
+                >
+                  <span>WhatsApp</span>
+                </a>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const txt = `Blood Donor (${donor.bloodGroup}) - ${donor.displayName}, ${donor.area}, Kurnool. Find volunteer donors on https://kurnoolone.com/blood-donors`;
+                    if (navigator.share) {
+                      navigator.share({ title: `Blood Donor (${donor.bloodGroup})`, text: txt }).catch(() => {});
+                    } else {
+                      navigator.clipboard.writeText(txt).catch(() => {});
+                    }
+                  }}
+                  className="p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition cursor-pointer"
+                  title="Share Donor Info"
+                >
+                  <Share2 className="w-4 h-4" />
+                </button>
               </div>
             </div>
           ))}

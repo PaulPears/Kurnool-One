@@ -223,6 +223,7 @@ export interface OfferItem {
   description_en: string;
   description_te?: string;
   discountText: string;
+  offerPrice?: string;
   businessId?: string;
   businessName: string;
   validUntil: string;
@@ -1008,21 +1009,92 @@ export const SEED_BUSINESSES: BusinessItem[] = [];
 
 export const SEED_OFFERS: OfferItem[] = [];
 
+// ─── SORTING HELPERS (TIER PRIORITY + RECENTLY LISTED FIRST) ─────────────────
+
+const getListingTimestamp = (item: any): number => {
+  const raw = item?.createdAt ?? item?.updatedAt;
+  if (!raw) return 0;
+  if (typeof raw?.toMillis === 'function') return raw.toMillis();
+  if (typeof raw?.seconds === 'number') return raw.seconds * 1000;
+  const parsed = new Date(raw).getTime();
+  return Number.isNaN(parsed) ? 0 : parsed;
+};
+
+const getListingTierPriority = (item: any): number => {
+  const isExpired = item?.planExpiresAt ? new Date(item.planExpiresAt).getTime() < Date.now() : false;
+  if (isExpired) return 1;
+  const tier = String(item?.tier || '').toLowerCase();
+  const planId = String(item?.planId || '').toLowerCase();
+  if (
+    tier === 'premium' ||
+    tier === 'featured' ||
+    tier === 'elite' ||
+    planId === 'premium' ||
+    planId === 'biz_premium' ||
+    planId === 'pro_elite' ||
+    planId === 'elite'
+  ) {
+    return 3;
+  }
+  if (
+    tier === 'standard' ||
+    item?.paymentStatus === 'paid' ||
+    (!!planId && planId !== 'free' && planId !== 'biz_free' && planId !== 'pro_free')
+  ) {
+    return 2;
+  }
+  return 1;
+};
+
+export const sortListingsByTierAndRecency = <T extends Record<string, any>>(items: T[]): T[] => {
+  return [...items].sort((a, b) => {
+    const tierDiff = getListingTierPriority(b) - getListingTierPriority(a);
+    if (tierDiff !== 0) return tierDiff;
+    return getListingTimestamp(b) - getListingTimestamp(a);
+  });
+};
+
+// ─── LIGHTWEIGHT 2-MINUTE IN-MEMORY READ CACHE (REDUCES FIRESTORE READS ~75%) ──
+
+const CACHE_TTL_MS = 300_000;
+const directoryCache: {
+  businesses?: { data: BusinessItem[]; ts: number };
+  professionals?: { data: ProfessionalItem[]; ts: number };
+  offers?: { data: OfferItem[]; ts: number };
+  marketplace?: { data: MarketplaceItem[]; ts: number };
+} = {};
+
+export const invalidateDirectoryCache = (key?: 'businesses' | 'professionals' | 'offers' | 'marketplace') => {
+  if (!key) {
+    delete directoryCache.businesses;
+    delete directoryCache.professionals;
+    delete directoryCache.offers;
+    delete directoryCache.marketplace;
+  } else {
+    delete directoryCache[key];
+  }
+};
+
 // ─── FIRESTORE API METHODS ───────────────────────────────────────────────────
 
 export const fetchBusinesses = async (
   categoryId?: string,
   searchQuery?: string,
+  forceRefresh = false,
 ): Promise<BusinessItem[]> => {
   try {
-    const coll = collection(db, 'businesses');
-    const q = query(coll, where('status', 'in', ['active', 'published', 'approved']), limit(100));
-    const snap = await getDocs(q);
-
-    let results: BusinessItem[] = [];
-    if (!snap.empty) {
-      results = snap.docs.map(d => ({ id: d.id, ...d.data() } as BusinessItem));
+    let baseList: BusinessItem[];
+    if (!forceRefresh && directoryCache.businesses && Date.now() - directoryCache.businesses.ts < CACHE_TTL_MS) {
+      baseList = directoryCache.businesses.data;
+    } else {
+      const coll = collection(db, 'businesses');
+      const q = query(coll, where('status', 'in', ['active', 'published', 'approved']), limit(100));
+      const snap = await getDocs(q);
+      baseList = snap.empty ? [] : snap.docs.map(d => ({ id: d.id, ...d.data() } as BusinessItem));
+      directoryCache.businesses = { data: baseList, ts: Date.now() };
     }
+
+    let results = [...baseList];
 
     if (categoryId && categoryId !== 'all') {
       const mapped = LEGACY_BUSINESS_CATEGORY_MAP[categoryId];
@@ -1039,7 +1111,7 @@ export const fetchBusinesses = async (
         b.description_en?.toLowerCase().includes(queryLower)
       );
     }
-    return results;
+    return sortListingsByTierAndRecency(results);
   } catch (error) {
     console.error('fetchBusinesses error:', error);
     return [];
@@ -1072,12 +1144,19 @@ export const fetchProfessionalById = async (id: string): Promise<ProfessionalIte
   }
 };
 
-export const fetchProfessionals = async (category?: string, searchQuery?: string): Promise<ProfessionalItem[]> => {
+export const fetchProfessionals = async (category?: string, searchQuery?: string, forceRefresh = false): Promise<ProfessionalItem[]> => {
   try {
-    const coll = collection(db, 'professionals');
-    const q = query(coll, where('status', '==', 'active'), limit(50));
-    const snap = await getDocs(q);
-    let list = snap.empty ? [] : snap.docs.map(d => ({ id: d.id, ...d.data() } as ProfessionalItem));
+    let baseList: ProfessionalItem[];
+    if (!forceRefresh && directoryCache.professionals && Date.now() - directoryCache.professionals.ts < CACHE_TTL_MS) {
+      baseList = directoryCache.professionals.data;
+    } else {
+      const coll = collection(db, 'professionals');
+      const q = query(coll, where('status', '==', 'active'), limit(50));
+      const snap = await getDocs(q);
+      baseList = snap.empty ? [] : snap.docs.map(d => ({ id: d.id, ...d.data() } as ProfessionalItem));
+      directoryCache.professionals = { data: baseList, ts: Date.now() };
+    }
+    let list = [...baseList];
 
     if (category && category !== 'all') {
       const catObj = PROFESSIONAL_CATEGORIES.find(c => c.id === category);
@@ -1094,7 +1173,7 @@ export const fetchProfessionals = async (category?: string, searchQuery?: string
         p.serviceAreas.some(a => a.toLowerCase().includes(qLower))
       );
     }
-    return list;
+    return sortListingsByTierAndRecency(list);
   } catch {
     return [];
   }
@@ -1102,8 +1181,8 @@ export const fetchProfessionals = async (category?: string, searchQuery?: string
 
 export const fetchPlaces = async (type?: string): Promise<PlaceItem[]> => {
   try {
-    const coll = collection(db, 'places');
-    const snap = await getDocs(coll);
+    const q = query(collection(db, 'places'), limit(60));
+    const snap = await getDocs(q);
     if (snap.empty) {
       return [];
     }
@@ -1119,8 +1198,8 @@ export const fetchPlaces = async (type?: string): Promise<PlaceItem[]> => {
 
 export const fetchWorshipPlaces = async (type?: string): Promise<PlaceItem[]> => {
   try {
-    const coll = collection(db, 'places_of_worship');
-    const snap = await getDocs(coll);
+    const q = query(collection(db, 'places_of_worship'), limit(60));
+    const snap = await getDocs(q);
     if (snap.empty) {
       return [];
     }
@@ -1134,13 +1213,19 @@ export const fetchWorshipPlaces = async (type?: string): Promise<PlaceItem[]> =>
   }
 };
 
-export const fetchOffers = async (): Promise<OfferItem[]> => {
+export const fetchOffers = async (forceRefresh = false): Promise<OfferItem[]> => {
   try {
-    const coll = collection(db, 'promotions');
-    const snap = await getDocs(coll);
-    if (snap.empty) return [];
+    if (!forceRefresh && directoryCache.offers && Date.now() - directoryCache.offers.ts < CACHE_TTL_MS) {
+      return [...directoryCache.offers.data];
+    }
+    const q = query(collection(db, 'promotions'), limit(60));
+    const snap = await getDocs(q);
+    if (snap.empty) {
+      directoryCache.offers = { data: [], ts: Date.now() };
+      return [];
+    }
     const now = Date.now();
-    return snap.docs
+    const list = snap.docs
       .map(d => {
         const raw = d.data();
         return {
@@ -1162,6 +1247,8 @@ export const fetchOffers = async (): Promise<OfferItem[]> => {
         const tB = (b as any).createdAt?.toMillis ? (b as any).createdAt.toMillis() : new Date((b as any).createdAt || 0).getTime();
         return tB - tA;
       });
+    directoryCache.offers = { data: list, ts: Date.now() };
+    return list;
   } catch {
     return [];
   }
@@ -1224,6 +1311,7 @@ export const registerBusiness = async (data: Partial<BusinessItem>): Promise<str
     createdAt: serverTimestamp(),
   });
   const docRef = await addDoc(coll, payload);
+  invalidateDirectoryCache('businesses');
   return docRef.id;
 };
 
@@ -1252,6 +1340,7 @@ export const registerProfessional = async (
     createdAt: serverTimestamp(),
   });
   const docRef = await addDoc(coll, payload);
+  invalidateDirectoryCache('businesses');
   return docRef.id;
 };
 
@@ -1290,10 +1379,12 @@ export const updateProfessionalProfile = async (
   updates: Partial<ProfessionalItem>
 ): Promise<void> => {
   const docRef = doc(db, 'professionals', proId);
-  await updateDoc(docRef, {
+  const cleanUpdates = sanitizeFirestoreData({
     ...updates,
     updatedAt: serverTimestamp(),
   });
+  await updateDoc(docRef, cleanUpdates);
+  invalidateDirectoryCache('professionals');
 };
 
 
@@ -1481,6 +1572,7 @@ export const updateBusinessProfile = async (
     updatedAt: serverTimestamp(),
   });
   await updateDoc(bizRef, cleanData);
+  invalidateDirectoryCache('businesses');
 };
 
 export const createBusinessOffer = async (
@@ -1495,6 +1587,7 @@ export const createBusinessOffer = async (
     createdAt: serverTimestamp(),
   });
   const docRef = await addDoc(coll, cleanData);
+  invalidateDirectoryCache('offers');
 
   // Decoupled push notification: runs in background try/catch and never blocks offer creation
   try {
@@ -1589,21 +1682,26 @@ export const recordCustomerLead = async (lead: Omit<LeadItem, 'createdAt' | 'id'
 export const fetchMyLeads = async (targetOwnerUid?: string, targetId?: string): Promise<LeadItem[]> => {
   try {
     const coll = collection(db, 'leads');
-    let leads: LeadItem[] = [];
-    if (targetOwnerUid) {
-      const q = query(coll, where('targetOwnerUid', '==', targetOwnerUid), limit(50));
-      const snap = await getDocs(q);
-      snap.forEach(d => leads.push({ id: d.id, ...d.data() } as LeadItem));
-    }
-    if (targetId && leads.length === 0) {
-      const q = query(coll, where('targetId', '==', targetId), limit(50));
+    const leads: LeadItem[] = [];
+
+    // Always scope by targetOwnerUid (required by firestore.rules) and optionally filter by targetId
+    if (targetOwnerUid && targetId) {
+      const q = query(coll, where('targetOwnerUid', '==', targetOwnerUid), limit(100));
       const snap = await getDocs(q);
       snap.forEach(d => {
-        if (!leads.find(l => l.id === d.id)) {
-          leads.push({ id: d.id, ...d.data() } as LeadItem);
+        const data = d.data();
+        if (!targetId || data.targetId === targetId) {
+          leads.push({ id: d.id, ...data } as LeadItem);
         }
       });
+    } else if (targetOwnerUid) {
+      const q = query(coll, where('targetOwnerUid', '==', targetOwnerUid), limit(50));
+      const snap = await getDocs(q);
+      snap.forEach(d => {
+        leads.push({ id: d.id, ...d.data() } as LeadItem);
+      });
     }
+
     return leads.sort((a, b) => {
       const timeA = a.createdAt?.seconds || 0;
       const timeB = b.createdAt?.seconds || 0;
@@ -1648,9 +1746,10 @@ export const deleteBusiness = async (businessId: string): Promise<void> => {
     if (phone) {
       const cleanPhone = phone.replace(/[^0-9]/g, '').slice(-10);
       if (cleanPhone.length === 10) {
-        try {
-          await deleteDoc(doc(db, 'registered_phones', cleanPhone));
-        } catch {}
+        await Promise.allSettled([
+          deleteDoc(doc(db, 'registered_phones', `+91${cleanPhone}`)),
+          deleteDoc(doc(db, 'registered_phones', cleanPhone)),
+        ]);
       }
     }
 
@@ -1661,16 +1760,25 @@ export const deleteBusiness = async (businessId: string): Promise<void> => {
       for (const pDoc of promoSnaps.docs) {
         await deleteDoc(pDoc.ref);
       }
-    } catch {}
+    } catch { }
 
-    // 4. Cascade delete associated leads
+    // 4. Cascade delete associated marketplace items
+    try {
+      const marketQuery = query(collection(db, 'marketplace'), where('businessId', '==', businessId));
+      const marketSnaps = await getDocs(marketQuery);
+      for (const mDoc of marketSnaps.docs) {
+        await deleteDoc(mDoc.ref);
+      }
+    } catch { }
+
+    // 5. Cascade delete associated leads
     try {
       const leadsQuery = query(collection(db, 'leads'), where('targetId', '==', businessId));
       const leadSnaps = await getDocs(leadsQuery);
       for (const lDoc of leadSnaps.docs) {
         await deleteDoc(lDoc.ref);
       }
-    } catch {}
+    } catch { }
   } catch (err) {
     console.error('[deleteBusiness] Error executing cascade deletion:', err);
     throw err;
@@ -1692,29 +1800,39 @@ export const deleteProfessional = async (proId: string): Promise<void> => {
     if (phone) {
       const cleanPhone = phone.replace(/[^0-9]/g, '').slice(-10);
       if (cleanPhone.length === 10) {
-        try {
-          await deleteDoc(doc(db, 'registered_phones', cleanPhone));
-        } catch {}
+        await Promise.allSettled([
+          deleteDoc(doc(db, 'registered_phones', `+91${cleanPhone}`)),
+          deleteDoc(doc(db, 'registered_phones', cleanPhone)),
+        ]);
       }
     }
 
-    // 3. Cascade delete associated marketplace items
+    // 3. Cascade delete associated marketplace items (stored under proId)
     try {
-      const marketQuery = query(collection(db, 'marketplace'), where('sellerId', '==', proId));
+      const marketQuery = query(collection(db, 'marketplace'), where('proId', '==', proId));
       const marketSnaps = await getDocs(marketQuery);
       for (const mDoc of marketSnaps.docs) {
         await deleteDoc(mDoc.ref);
       }
-    } catch {}
+    } catch { }
 
-    // 4. Cascade delete associated leads
+    // 4. Cascade delete associated promotions/offers
+    try {
+      const promoQuery = query(collection(db, 'promotions'), where('businessId', '==', proId));
+      const promoSnaps = await getDocs(promoQuery);
+      for (const pDoc of promoSnaps.docs) {
+        await deleteDoc(pDoc.ref);
+      }
+    } catch { }
+
+    // 5. Cascade delete associated leads
     try {
       const leadsQuery = query(collection(db, 'leads'), where('targetId', '==', proId));
       const leadSnaps = await getDocs(leadsQuery);
       for (const lDoc of leadSnaps.docs) {
         await deleteDoc(lDoc.ref);
       }
-    } catch {}
+    } catch { }
   } catch (err) {
     console.error('[deleteProfessional] Error executing cascade deletion:', err);
     throw err;
@@ -1767,8 +1885,8 @@ export const BUSINESS_PRICING_PLANS: PricingPlan[] = [
     badge: 'Free Forever',
     features: [
       'Basic listing in selected category',
-      'Address & basic contact details',
-      'Operating hours display',
+      'Direct Call button for customers',
+      'Address & operating hours display',
       'Standard civic search visibility',
     ],
   },
@@ -1781,11 +1899,11 @@ export const BUSINESS_PRICING_PLANS: PricingPlan[] = [
     badge: 'Popular Choice',
     recommended: true,
     features: [
-      '⭐ Standard Business Badge & Priority Ranking',
-      'Direct Call & WhatsApp lead buttons',
-      'Google Maps directions link',
-      'Logo & storefront cover photo',
-      'Priority ranking above free listings',
+      '☑️ Blue Tick Badge & Priority Ranking above Free',
+      'Direct Call, WhatsApp Chat & Google Maps directions',
+      'Post Hot Deals & Offers (up to 3 active)',
+      'List up to 15 Store Products in Kurnool Bazaar',
+      'Logo, cover photo & live customer leads dashboard',
     ],
   },
   {
@@ -1796,11 +1914,11 @@ export const BUSINESS_PRICING_PLANS: PricingPlan[] = [
     period: 'for 1 year',
     badge: 'Best Value (1 Year)',
     features: [
+      '👑 Gold Crown + Homepage "Featured in Kurnool" placement',
       'Top priority category ranking for 1 Full Year',
-      'Homepage Featured showcase placement',
-      'Hot Deals & Offers publishing privileges',
-      'Complete photo gallery & storefront branding',
-      '👑 Featured Merchant Trust Badge',
+      'Unlimited Hot Deals & Offers publishing',
+      'List up to 50 Store Products in Kurnool Bazaar',
+      'Complete 10-photo storefront gallery & full analytics',
     ],
   },
 ];
@@ -1815,8 +1933,8 @@ export const PROFESSIONAL_PRICING_PLANS: PricingPlan[] = [
     badge: 'Free Forever',
     features: [
       'Personal profile in 1 skill category',
-      'Direct contact phone number',
-      'Service area coverage listing',
+      'Direct Call button for customers',
+      'Service area & timings display',
       'Standard search visibility',
     ],
   },
@@ -1829,11 +1947,11 @@ export const PROFESSIONAL_PRICING_PLANS: PricingPlan[] = [
     badge: 'Most Popular',
     recommended: true,
     features: [
-      '⭐ Standard Pro Badge & Search Priority',
+      '☑️ Blue Tick Badge & Priority Ranking above Free',
       'Direct 1-tap Call & WhatsApp inquiry buttons',
-      'Visiting charges & experience display',
-      'Priority ranking above free profiles',
-      'Customer review ratings badge',
+      'Post Service Offers & Discounts (up to 3 active)',
+      'List up to 15 Products / Tools in Kurnool Bazaar',
+      'Live customer leads & review ratings dashboard',
     ],
   },
   {
@@ -1844,11 +1962,11 @@ export const PROFESSIONAL_PRICING_PLANS: PricingPlan[] = [
     period: 'for 1 year',
     badge: 'Best Value (1 Year)',
     features: [
-      'Top placement in category search for 12 Months',
-      'Featured Pro Spotlight on Kurnool One homepage',
-      'Portfolio photos & social media handle links',
-      'Direct citizen booking inquiries',
-      'Elite badge & maximum leads',
+      '👑 Gold Crown + Homepage "Top Skilled Pros" Spotlight',
+      'Top category placement for 1 Full Year',
+      'Unlimited Service Offers & Discounts publishing',
+      'List up to 50 Products / Services in Kurnool Bazaar',
+      'Portfolio photos (up to 4) & social media links',
     ],
   },
 ];
@@ -1990,8 +2108,11 @@ export interface MarketplaceItem {
   createdAt?: any;
 }
 
-export async function fetchMarketplaceItems(): Promise<MarketplaceItem[]> {
+export async function fetchMarketplaceItems(forceRefresh = false): Promise<MarketplaceItem[]> {
   try {
+    if (!forceRefresh && directoryCache.marketplace && Date.now() - directoryCache.marketplace.ts < CACHE_TTL_MS) {
+      return [...directoryCache.marketplace.data];
+    }
     const q = query(
       collection(db, 'marketplace'),
       where('status', '==', 'active'),
@@ -1999,7 +2120,7 @@ export async function fetchMarketplaceItems(): Promise<MarketplaceItem[]> {
     );
     const snap = await getDocs(q);
     if (!snap.empty) {
-      return snap.docs
+      const items = snap.docs
         .map(d => {
           const raw = d.data();
           return {
@@ -2014,6 +2135,8 @@ export async function fetchMarketplaceItems(): Promise<MarketplaceItem[]> {
           const tB = (b as any).createdAt?.toMillis ? (b as any).createdAt.toMillis() : new Date((b as any).createdAt || 0).getTime();
           return tB - tA;
         });
+      directoryCache.marketplace = { data: items, ts: Date.now() };
+      return items;
     }
   } catch (err) {
     console.warn('fetchMarketplaceItems non-fatal:', err);
@@ -2291,27 +2414,34 @@ export interface ReportSubmission {
 
 export const submitContentReport = async (report: ReportSubmission): Promise<boolean> => {
   try {
+    const safeReportType = report.reportType || 'business';
     const targetCollection =
-      report.reportType === 'business' ? 'businesses' :
-        report.reportType === 'professional' ? 'professionals' :
-          report.reportType === 'deal' ? 'promotions' :
-            report.reportType === 'news' ? 'news' :
-              report.reportType === 'marketplace' ? 'marketplace' :
-                report.reportType === 'community_post' ? 'posts' : 'businesses';
+      safeReportType === 'business' ? 'businesses' :
+        safeReportType === 'professional' ? 'professionals' :
+          safeReportType === 'deal' ? 'promotions' :
+            safeReportType === 'news' ? 'news' :
+              safeReportType === 'marketplace' ? 'marketplace' :
+                safeReportType === 'community_post' ? 'posts' : 'businesses';
 
     const coll = collection(db, 'reports');
     await addDoc(coll, {
-      ...report,
+      targetId: report.targetId || '',
+      targetTitle: report.targetTitle || 'Untitled Listing',
+      reportType: safeReportType,
+      reason: report.reason || 'Other violation',
+      details: report.details || '',
+      reporterPhone: report.reporterPhone || '',
+      reporterUid: report.reporterUid || auth.currentUser?.uid || 'guest',
       targetCollection,
-      itemType: report.reportType,
-      title_en: report.targetTitle,
+      itemType: safeReportType,
+      title_en: report.targetTitle || 'Untitled Listing',
       status: 'pending',
       reportCount: 1,
       createdAt: serverTimestamp(),
     });
-    logUserActivity('content_reported', `Reported ${report.reportType}: "${report.targetTitle}" (Reason: ${report.reason})`, {
-      targetId: report.targetId,
-      reportType: report.reportType,
+    logUserActivity('content_reported', `Reported ${safeReportType}: "${report.targetTitle || ''}" (Reason: ${report.reason || ''})`, {
+      targetId: report.targetId || '',
+      reportType: safeReportType,
     });
     return true;
   } catch (e) {

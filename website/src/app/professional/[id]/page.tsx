@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { cache } from 'react';
 import { Metadata } from 'next';
 import Link from 'next/link';
 import Image from 'next/image';
@@ -14,13 +14,24 @@ import {
   Sparkles,
   ExternalLink,
   ChevronRight,
-  UserCheck,
   Award,
+  Info,
 } from 'lucide-react';
 import { fetchProfessionalById } from '@/services/directoryService';
 import ProfessionalActionButtons from '@/components/ProfessionalActionButtons';
+import ImageGalleryLightbox from '@/components/ImageGalleryLightbox';
+import ProfessionalReviews from '@/components/ProfessionalReviews';
+import OwnerManageBanner from '@/components/OwnerManageBanner';
+import ReportListingButton from '@/components/ReportListingButton';
+import {
+  getTodayWorkingHours,
+  getWeeklyScheduleRows,
+  isListingActivePaid,
+} from '@/utils/workingHoursHelper';
 
-export const revalidate = 60;
+export const revalidate = 300;
+
+const getCachedProfessional = cache(async (id: string) => fetchProfessionalById(id));
 
 interface PageProps {
   params: Promise<{ id: string }>;
@@ -28,7 +39,7 @@ interface PageProps {
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { id } = await params;
-  const pro = await fetchProfessionalById(id);
+  const pro = await getCachedProfessional(id);
 
   if (!pro) {
     return {
@@ -38,15 +49,18 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   }
 
   const title = `${pro.fullName} - ${pro.category} in Kurnool | Kurnool One`;
-  const description = `${pro.fullName} (${pro.category}) in Kurnool. Experience: ${pro.experienceYears} Years. Charges: ${pro.visitingCharges || 'Affordable'}. Contact: ${pro.phone}. Serving: ${pro.serviceAreas?.join(', ') || 'Kurnool City'}.`;
+  const description = `${pro.fullName} (${pro.category}) in Kurnool. Experience: ${pro.experienceYears ?? 2} Years. Charges: ${pro.visitingCharges || 'Affordable'}. Contact: ${pro.phone}. Serving: ${pro.serviceAreas?.join(', ') || 'Kurnool City'}.`;
 
   return {
     title,
     description,
+    alternates: {
+      canonical: `https://kurnoolone.com/professional/${id}`,
+    },
     openGraph: {
       title,
       description,
-      url: `https://kurnool-one.web.app/professional/${id}`,
+      url: `https://kurnoolone.com/professional/${id}`,
       siteName: 'Kurnool One',
       images: pro.avatarUrl ? [{ url: pro.avatarUrl }] : [],
       locale: 'en_IN',
@@ -61,13 +75,29 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   };
 }
 
+const normalizeUrl = (url: string) =>
+  url.startsWith('http://') || url.startsWith('https://') ? url : `https://${url}`;
+
 export default async function ProfessionalDetailPage({ params }: PageProps) {
   const { id } = await params;
-  const pro = await fetchProfessionalById(id);
+  const pro = await getCachedProfessional(id);
 
   if (!pro) {
     notFound();
   }
+
+  const isPaid = isListingActivePaid(pro);
+  const weeklyRows = getWeeklyScheduleRows(pro.operatingHours as any);
+  const todaySummary = getTodayWorkingHours(pro.operatingHours as any, pro.timing);
+  const ratingCount = pro.ratingCount || 0;
+  const ratingAvg = ratingCount > 0 ? Number(pro.ratingAvg || 5.0) : 0;
+
+  const serviceAreas =
+    Array.isArray(pro.serviceAreas) && pro.serviceAreas.length > 0
+      ? pro.serviceAreas
+      : typeof (pro.serviceAreas as any) === 'string' && (pro.serviceAreas as any).trim()
+      ? [(pro.serviceAreas as any).trim()]
+      : ['Kurnool City & Surrounding Areas'];
 
   // Schema.org JSON-LD for Google Rich Results
   const jsonLd = {
@@ -83,17 +113,21 @@ export default async function ProfessionalDetailPage({ params }: PageProps) {
       postalCode: '518001',
       addressCountry: 'IN',
     },
-    aggregateRating: {
-      '@type': 'AggregateRating',
-      ratingValue: pro.ratingAvg || 4.8,
-      reviewCount: pro.ratingCount || 10,
-    },
-    url: `https://kurnool-one.web.app/professional/${id}`,
+    ...(ratingCount > 0
+      ? {
+          aggregateRating: {
+            '@type': 'AggregateRating',
+            ratingValue: ratingAvg,
+            reviewCount: ratingCount,
+          },
+        }
+      : {}),
+    url: `https://kurnoolone.com/professional/${id}`,
     image: pro.avatarUrl || undefined,
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 py-8 sm:py-12">
+    <div className="min-h-screen bg-slate-100 py-8 sm:py-10">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
@@ -119,52 +153,42 @@ export default async function ProfessionalDetailPage({ params }: PageProps) {
           </div>
         </div>
 
-        {/* ─── 1. MAIN PROFILE CARD ─── */}
+        {/* ─── 1. MAIN PROFILE CARD (Matches App centered round avatar style) ─── */}
         <div className="bg-white rounded-3xl border border-slate-200/80 shadow-sm p-6 sm:p-8 space-y-6">
-          <div className="flex flex-col sm:flex-row items-center sm:items-start gap-6 text-center sm:text-left">
-            {/* Avatar Photo */}
-            <div className="relative shrink-0">
+          <div className="flex flex-col items-center text-center space-y-3">
+            {/* Round Avatar Photo */}
+            <div className="relative">
               {pro.avatarUrl ? (
-                <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-2xl overflow-hidden ring-4 ring-slate-100 shadow-md">
+                <div className="w-24 h-24 rounded-full overflow-hidden ring-4 ring-blue-100 shadow-md">
                   <Image
                     src={pro.avatarUrl}
                     alt={pro.fullName}
-                    width={112}
-                    height={112}
+                    width={96}
+                    height={96}
+                    unoptimized
                     className="w-full h-full object-cover"
                   />
                 </div>
               ) : (
-                <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-2xl bg-gradient-to-tr from-blue-600 to-indigo-600 text-white flex items-center justify-center font-black text-4xl shadow-md ring-4 ring-slate-100">
+                <div className="w-24 h-24 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center font-black text-4xl shadow-sm ring-4 ring-blue-100">
                   {pro.fullName.charAt(0)}
-                </div>
-              )}
-              {pro.verifiedProfessional && (
-                <div
-                  className="absolute -bottom-2 -right-2 bg-emerald-500 text-white p-1.5 rounded-full shadow-md"
-                  title="Verified Professional"
-                >
-                  <CheckCircle2 className="w-4 h-4" />
                 </div>
               )}
             </div>
 
-            {/* Core Info */}
-            <div className="flex-1 space-y-2">
-              <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
+            {/* Name + Checkmark */}
+            <div className="space-y-1">
+              <div className="flex items-center justify-center gap-1.5 flex-wrap">
                 <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
                   {pro.fullName}
                 </h1>
-                {pro.verifiedProfessional && (
-                  <span className="inline-flex items-center gap-1 bg-emerald-50 text-emerald-700 text-xs font-bold px-2.5 py-0.5 rounded-full border border-emerald-200">
-                    <ShieldCheck className="w-3.5 h-3.5" />
-                    Verified
-                  </span>
+                {(pro.verifiedProfessional || isPaid) && (
+                  <CheckCircle2 className="w-5 h-5 text-emerald-600 fill-emerald-100 shrink-0" />
                 )}
               </div>
 
-              <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
-                <span className="inline-block bg-blue-50 text-blue-800 font-bold text-xs px-3 py-1 rounded-full border border-blue-200">
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                <span className="inline-block text-blue-600 font-bold text-sm">
                   {pro.category}
                 </span>
                 {pro.categoryName_te && (
@@ -173,34 +197,47 @@ export default async function ProfessionalDetailPage({ params }: PageProps) {
                   </span>
                 )}
               </div>
+            </div>
 
-              {/* Rating & Experience */}
-              <div className="flex flex-wrap items-center justify-center sm:justify-start gap-3 text-xs sm:text-sm text-slate-600 pt-1">
-                <div className="inline-flex items-center gap-1 font-bold text-amber-500 bg-amber-50 px-2.5 py-1 rounded-lg border border-amber-200">
-                  <Star className="w-4 h-4 fill-amber-500 text-amber-500" />
-                  <span className="text-slate-900">{(pro.ratingAvg || 4.8).toFixed(1)}</span>
-                  <span className="text-slate-500 font-medium">({pro.ratingCount || 12} ratings)</span>
-                </div>
+            {/* Rating & Experience */}
+            <div className="flex flex-wrap items-center justify-center gap-2.5 text-xs sm:text-sm text-slate-600">
+              <div className="inline-flex items-center gap-1 font-bold text-amber-500 bg-amber-50 px-2.5 py-1 rounded-lg border border-amber-200">
+                <Star className="w-4 h-4 fill-amber-500 text-amber-500" />
+                <span className="text-slate-900">
+                  {ratingCount > 0 ? ratingAvg.toFixed(1) : 'New'}
+                </span>
+                <span className="text-slate-500 font-medium">
+                  ({ratingCount} {ratingCount === 1 ? 'rating' : 'ratings'})
+                </span>
+              </div>
 
-                <span className="text-slate-300">•</span>
+              <span className="text-slate-300">•</span>
 
-                <div className="inline-flex items-center gap-1.5 font-bold text-slate-700">
-                  <Award className="w-4 h-4 text-blue-600" />
-                  <span>{pro.experienceYears} Years Experience</span>
-                </div>
+              <div className="inline-flex items-center gap-1.5 font-bold text-slate-700">
+                <Award className="w-4 h-4 text-blue-600" />
+                <span>{pro.experienceYears != null ? pro.experienceYears : 2}+ Years Experience</span>
               </div>
             </div>
           </div>
 
-          {/* Action CTAs */}
-          <div className="pt-4 border-t border-slate-100">
+          {/* Owner Manage Banner (Visible only to logged-in owner) */}
+          <OwnerManageBanner
+            type="professional"
+            ownerUid={pro.userId || pro.ownerUid}
+            ownerEmail={pro.ownerEmail || pro.email}
+            ownerPhone={pro.phone}
+          />
+
+          {/* Action CTAs (Direct Call + Paid-gated WhatsApp + Share) */}
+          <div className="pt-2">
             <ProfessionalActionButtons
               proId={pro.id}
               phone={pro.phone}
               whatsapp={pro.whatsapp}
               fullName={pro.fullName}
               category={pro.category}
-              targetOwnerUid={pro.userId}
+              targetOwnerUid={pro.userId || pro.ownerUid}
+              isPaid={isPaid}
             />
           </div>
         </div>
@@ -209,13 +246,13 @@ export default async function ProfessionalDetailPage({ params }: PageProps) {
         <div className="bg-white rounded-3xl border border-slate-200/80 shadow-sm p-6 sm:p-8 space-y-4">
           <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
             <Sparkles className="w-5 h-5 text-amber-500" />
-            <span>Service Charges & Fees</span>
+            <span>Service Charges</span>
           </h2>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="bg-slate-50 rounded-2xl p-4 border border-slate-200 flex items-center justify-between">
               <div>
-                <p className="text-xs font-semibold text-slate-500">Visiting / Inspection Fee</p>
+                <p className="text-xs font-semibold text-slate-500">Visiting / Inspection Charges</p>
                 <p className="text-xs text-slate-400 mt-0.5">Payable upon arrival & diagnosis</p>
               </div>
               <span className="text-xl font-black text-emerald-700">
@@ -226,7 +263,7 @@ export default async function ProfessionalDetailPage({ params }: PageProps) {
             {pro.hourlyRate && (
               <div className="bg-slate-50 rounded-2xl p-4 border border-slate-200 flex items-center justify-between">
                 <div>
-                  <p className="text-xs font-semibold text-slate-500">Standard Service Rate</p>
+                  <p className="text-xs font-semibold text-slate-500">Standard Rate</p>
                   <p className="text-xs text-slate-400 mt-0.5">Base labor / hourly charge</p>
                 </div>
                 <span className="text-xl font-black text-blue-700">
@@ -237,34 +274,32 @@ export default async function ProfessionalDetailPage({ params }: PageProps) {
           </div>
         </div>
 
-        {/* ─── 3. SERVICE LOCATIONS IN KURNOOL ─── */}
-        {pro.serviceAreas && pro.serviceAreas.length > 0 && (
-          <div className="bg-white rounded-3xl border border-slate-200/80 shadow-sm p-6 sm:p-8 space-y-4">
-            <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
-              <MapPin className="w-5 h-5 text-blue-600" />
-              <span>Service Areas Covered in Kurnool</span>
-            </h2>
+        {/* ─── 3. SERVICE LOCATIONS COVERED ─── */}
+        <div className="bg-white rounded-3xl border border-slate-200/80 shadow-sm p-6 sm:p-8 space-y-4">
+          <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
+            <MapPin className="w-5 h-5 text-blue-600" />
+            <span>Service Locations Covered</span>
+          </h2>
 
-            <div className="flex flex-wrap gap-2">
-              {pro.serviceAreas.map((area, idx) => (
-                <div
-                  key={idx}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-50 border border-blue-100 text-blue-800 text-xs font-bold"
-                >
-                  <MapPin className="w-3.5 h-3.5 text-blue-600" />
-                  <span>{area}</span>
-                </div>
-              ))}
-            </div>
+          <div className="flex flex-wrap gap-2">
+            {serviceAreas.map((area, idx) => (
+              <div
+                key={idx}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-50 border border-blue-100 text-blue-800 text-xs font-bold"
+              >
+                <MapPin className="w-3.5 h-3.5 text-blue-600" />
+                <span>{area}</span>
+              </div>
+            ))}
           </div>
-        )}
+        </div>
 
-        {/* ─── 4. ABOUT & SPECIALIZATION ─── */}
+        {/* ─── 4. ABOUT SERVICES ─── */}
         {pro.description && (
-          <div className="bg-white rounded-3xl border border-slate-200/80 shadow-sm p-6 sm:p-8 space-y-4">
+          <div className="bg-white rounded-3xl border border-slate-200/80 shadow-sm p-6 sm:p-8 space-y-3">
             <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
               <Briefcase className="w-5 h-5 text-teal-600" />
-              <span>About Services & Experience</span>
+              <span>About Services</span>
             </h2>
             <p className="text-slate-700 text-sm sm:text-base leading-relaxed whitespace-pre-line">
               {pro.description}
@@ -272,48 +307,85 @@ export default async function ProfessionalDetailPage({ params }: PageProps) {
           </div>
         )}
 
-        {/* ─── 5. WORK & PORTFOLIO PHOTOS ─── */}
-        {pro.portfolioPhotos && pro.portfolioPhotos.length > 0 && (
+        {/* ─── 5. WORKING HOURS / AVAILABILITY SCHEDULE (Matches App) ─── */}
+        {(weeklyRows.length > 0 || todaySummary) && (
           <div className="bg-white rounded-3xl border border-slate-200/80 shadow-sm p-6 sm:p-8 space-y-4">
-            <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
-              <Sparkles className="w-5 h-5 text-indigo-600" />
-              <span>Portfolio & Work Samples</span>
-            </h2>
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-              {pro.portfolioPhotos.map((photoUrl, idx) => (
-                <a
-                  key={idx}
-                  href={photoUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="aspect-square rounded-2xl overflow-hidden bg-slate-100 border border-slate-200 group relative"
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
+                <Clock className="w-5 h-5 text-teal-600" />
+                <span>Working Hours</span>
+              </h2>
+              {todaySummary && (
+                <span
+                  className={`text-xs font-extrabold px-3 py-1 rounded-full ${
+                    todaySummary === 'Closed Today'
+                      ? 'bg-red-50 text-red-700 border border-red-200'
+                      : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                  }`}
                 >
-                  <Image
-                    src={photoUrl}
-                    alt={`${pro.fullName} work sample ${idx + 1}`}
-                    width={300}
-                    height={300}
-                    className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
-                  />
-                  <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition flex items-center justify-center opacity-0 group-hover:opacity-100">
-                    <ExternalLink className="w-5 h-5 text-white" />
-                  </div>
-                </a>
-              ))}
+                  {todaySummary}
+                </span>
+              )}
             </div>
+
+            {weeklyRows.length > 0 && (
+              <div className="bg-slate-50 rounded-2xl p-4 border border-slate-200 space-y-2">
+                {weeklyRows.map((row) => (
+                  <div
+                    key={row.key}
+                    className="flex items-center justify-between text-xs sm:text-sm gap-2"
+                  >
+                    <span
+                      className={
+                        row.isToday
+                          ? 'font-extrabold text-teal-700'
+                          : 'font-semibold text-slate-600'
+                      }
+                    >
+                      {row.label}
+                      {row.isToday ? ' (Today)' : ''}
+                    </span>
+                    <span
+                      className={
+                        row.isClosed
+                          ? 'font-bold text-red-600'
+                          : row.isToday
+                          ? 'font-extrabold text-slate-900'
+                          : 'font-semibold text-slate-800'
+                      }
+                    >
+                      {row.hoursText}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         )}
 
-        {/* ─── 6. SOCIAL & ONLINE PRESENCE ─── */}
-        {(pro.instagramUrl || pro.youtubeUrl || pro.linkedinUrl || pro.twitterUrl || pro.facebookUrl || pro.websiteUrl) && (
+        {/* ─── 6. WORK & PORTFOLIO PHOTOS (Lightbox) ─── */}
+        <ImageGalleryLightbox
+          photos={[
+            ...(pro.portfolioPhotos || []),
+            ...((pro as any).images || []),
+            ...((pro as any).gallery || []),
+          ]}
+          title={pro.fullName}
+        />
+
+        {/* ─── 7. SOCIAL & ONLINE PROFILES ─── */}
+        {(pro.instagramUrl ||
+          pro.youtubeUrl ||
+          pro.linkedinUrl ||
+          pro.twitterUrl ||
+          pro.facebookUrl ||
+          pro.websiteUrl) && (
           <div className="bg-white rounded-3xl border border-slate-200/80 shadow-sm p-6 sm:p-8 space-y-4">
-            <h2 className="text-lg font-bold text-slate-900">
-              Social Media & Online Profiles
-            </h2>
+            <h2 className="text-lg font-bold text-slate-900">Social & Online Profiles</h2>
             <div className="flex flex-wrap gap-2.5">
               {pro.instagramUrl && (
                 <a
-                  href={pro.instagramUrl}
+                  href={normalizeUrl(pro.instagramUrl)}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-pink-50 border border-pink-200 text-pink-700 text-xs font-bold hover:bg-pink-100 transition"
@@ -324,7 +396,7 @@ export default async function ProfessionalDetailPage({ params }: PageProps) {
               )}
               {pro.youtubeUrl && (
                 <a
-                  href={pro.youtubeUrl}
+                  href={normalizeUrl(pro.youtubeUrl)}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-bold hover:bg-red-100 transition"
@@ -335,7 +407,7 @@ export default async function ProfessionalDetailPage({ params }: PageProps) {
               )}
               {pro.linkedinUrl && (
                 <a
-                  href={pro.linkedinUrl}
+                  href={normalizeUrl(pro.linkedinUrl)}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-50 border border-blue-200 text-blue-700 text-xs font-bold hover:bg-blue-100 transition"
@@ -346,7 +418,7 @@ export default async function ProfessionalDetailPage({ params }: PageProps) {
               )}
               {pro.twitterUrl && (
                 <a
-                  href={pro.twitterUrl}
+                  href={normalizeUrl(pro.twitterUrl)}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-100 border border-slate-200 text-slate-800 text-xs font-bold hover:bg-slate-200 transition"
@@ -357,7 +429,7 @@ export default async function ProfessionalDetailPage({ params }: PageProps) {
               )}
               {pro.facebookUrl && (
                 <a
-                  href={pro.facebookUrl}
+                  href={normalizeUrl(pro.facebookUrl)}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-700 text-xs font-bold hover:bg-indigo-100 transition"
@@ -368,12 +440,12 @@ export default async function ProfessionalDetailPage({ params }: PageProps) {
               )}
               {pro.websiteUrl && (
                 <a
-                  href={pro.websiteUrl}
+                  href={normalizeUrl(pro.websiteUrl)}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-bold hover:bg-emerald-100 transition"
                 >
-                  <span>Website / Portfolio</span>
+                  <span>Website</span>
                   <ExternalLink className="w-3.5 h-3.5" />
                 </a>
               )}
@@ -381,33 +453,43 @@ export default async function ProfessionalDetailPage({ params }: PageProps) {
           </div>
         )}
 
-        {/* ─── 7. DIRECT CONNECT ADVISORY ─── */}
-        <div className="rounded-3xl bg-gradient-to-r from-blue-50 via-indigo-50 to-emerald-50 border border-blue-200/60 p-6 flex items-start gap-4">
-          <div className="w-10 h-10 rounded-2xl bg-white text-emerald-600 flex items-center justify-center shrink-0 shadow-sm border border-emerald-100">
+        {/* ─── 8. CLIENT REVIEWS & RATINGS (Matches App) ─── */}
+        <ProfessionalReviews
+          professionalId={pro.id}
+          professionalName={pro.fullName}
+          ownerUid={pro.userId || pro.ownerUid}
+          initialRatingAvg={ratingAvg}
+          initialRatingCount={ratingCount}
+        />
+
+        {/* ─── 9. DIRECT CONNECT NOTICE ─── */}
+        <div className="rounded-3xl bg-emerald-50 border border-emerald-200/80 p-5 flex items-start gap-3.5">
+          <div className="w-9 h-9 rounded-xl bg-white text-emerald-600 flex items-center justify-center shrink-0 shadow-xs border border-emerald-100">
             <ShieldCheck className="w-5 h-5" />
           </div>
-          <div className="space-y-1">
-            <h3 className="text-sm font-bold text-slate-900">
-              Kurnool One Direct Citizen Connect
-            </h3>
-            <p className="text-xs text-slate-600 leading-relaxed">
-              Kurnool One charges 0% commission on service jobs. You connect directly with the professional via phone or WhatsApp. We advise discussing service scope and pricing before work starts.
+          <div className="space-y-0.5">
+            <h3 className="text-sm font-extrabold text-emerald-950">Kurnool One Direct Connect</h3>
+            <p className="text-xs text-emerald-800 leading-relaxed">
+              Connect directly with local self-employed professionals with 0% middleman commission. We advise discussing service scope and pricing before work starts.
             </p>
           </div>
         </div>
 
-        {/* ─── 8. PRO OWNER MANAGEMENT CTA ─── */}
-        <div className="text-center py-4 text-xs text-slate-500">
-          <span>Are you {pro.fullName}? </span>
-          <Link
-            href="/login?returnUrl=/professional/dashboard"
-            className="font-bold text-blue-600 hover:underline"
-          >
-            Manage your profile, leads & visiting rates →
-          </Link>
+        {/* ─── 10. THIRD-PARTY LEGAL DISCLAIMER (Matches App) ─── */}
+        <div className="bg-white rounded-2xl border border-slate-200 p-4 flex items-start gap-3">
+          <Info className="w-4 h-4 text-slate-500 shrink-0 mt-0.5" />
+          <p className="text-xs text-slate-600 leading-relaxed">
+            <strong>Disclaimer:</strong> Rates, credentials, and services are offered directly by this independent professional. Kurnool One is a discovery platform and does not employ or guarantee individual service quality. Users should verify credentials independently.
+          </p>
         </div>
+
+        {/* ─── 11. REPORT PROFILE LINK & MODAL (Matches App) ─── */}
+        <ReportListingButton
+          targetId={pro.id}
+          targetTitle={pro.fullName}
+          reportType="professional"
+        />
       </div>
     </div>
   );
 }
-

@@ -9,7 +9,7 @@ export const metadata = {
 
 export default function TermsPage() {
   return (
-    <div className="min-h-screen bg-slate-50 py-12 px-4 sm:px-6">
+    <div className="min-h-screen bg-slate-100 py-12 px-4 sm:px-6">
       <div className="max-w-4xl mx-auto space-y-6">
         <Link
           href="/"
@@ -39,9 +39,9 @@ export default function TermsPage() {
           </div>
 
           <section className="space-y-3">
-            <h2 className="text-base font-bold text-slate-900">1. Account Types & Role Exclusivity</h2>
+            <h2 className="text-base font-bold text-slate-900">1. Account Types & Roles</h2>
             <p className="text-xs text-slate-600 leading-relaxed">
-              Kurnool One distinguishes between commercial Businesses and individual Professionals. A mobile phone number registered under one role cannot simultaneously hold credentials for the opposite role. Commercial establishments must list under Business, and solo specialists (Doctors, Advocates, Freelancers, Technicians) must list under Professional.
+              Kurnool One distinguishes between commercial Businesses and individual Professionals. Eligible users may register a commercial Business listing, an individual Professional profile, or both under the same account if they legitimately operate both. Commercial establishments must list under Business, and solo specialists (Doctors, Advocates, Freelancers, Technicians) must list under Professional.
             </p>
           </section>
 
@@ -66,8 +66,25 @@ export default function TermsPage() {
             </p>
           </section>
 
+          <section className="space-y-3">
+            <h2 className="text-base font-bold text-slate-900">5. Blood Donors &amp; Community Listings Disclaimer</h2>
+            <p className="text-xs text-slate-600 leading-relaxed">
+              Kurnool One operates solely as a voluntary community contact directory. We do <strong>not</strong> medically screen blood donors, verify blood compatibility, or guarantee the quality of third-party services or rental properties. Users must conduct independent verification at licensed hospitals/blood banks or directly with service providers.
+            </p>
+          </section>
+
+          <section className="space-y-3">
+            <h2 className="text-base font-bold text-slate-900">6. Kurnool One Partner Program</h2>
+            <p className="text-xs text-slate-600 leading-relaxed">
+              Referral partners participating in the Kurnool One Partner Program are additionally bound by the{' '}
+              <Link href="/partner-terms" className="text-blue-600 font-bold hover:underline">
+                Kurnool One Partner Program Terms &amp; Conditions
+              </Link>.
+            </p>
+          </section>
+
           <section className="space-y-3 border-t border-slate-100 pt-6">
-            <h2 className="text-base font-bold text-slate-900">5. Jurisdiction</h2>
+            <h2 className="text-base font-bold text-slate-900">7. Jurisdiction</h2>
             <p className="text-xs text-slate-600 leading-relaxed">
               These terms are governed by the laws of India. Any disputes arising from the use of Kurnool One shall be subject to the exclusive jurisdiction of the competent courts in Kurnool, Andhra Pradesh.
             </p>

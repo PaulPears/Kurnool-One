@@ -22,11 +22,13 @@ export default function DeleteAccountPage() {
   const [reason, setReason] = useState('');
   const [submitted, setSubmitted] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!phoneOrEmail.trim()) return;
     setLoading(true);
+    setErrorMsg('');
     try {
       await addDoc(collection(db, 'deletion_requests'), {
         identifier: phoneOrEmail.trim(),
@@ -38,15 +40,14 @@ export default function DeleteAccountPage() {
       setSubmitted(true);
     } catch (err) {
       console.error('Failed to submit deletion request:', err);
-      // Still show submitted so user is not blocked if offline
-      setSubmitted(true);
+      setErrorMsg('Could not submit your request right now. Please check your connection and try again, or email kurnoolone1@gmail.com directly.');
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 py-12 px-4 sm:px-6">
+    <div className="min-h-screen bg-slate-100 py-12 px-4 sm:px-6">
       <div className="max-w-2xl mx-auto space-y-6">
         <Link
           href="/"
@@ -92,7 +93,7 @@ export default function DeleteAccountPage() {
               <h3 className="text-lg font-bold text-emerald-900">Deletion Request Received</h3>
               <p className="text-xs text-emerald-800 leading-relaxed max-w-md mx-auto">
                 We have logged your account deletion request for <strong className="font-mono">{phoneOrEmail}</strong>.
-                Your personal credentials and linked directory entries will be purged from our servers within 48 hours.
+                Your personal credentials and linked directory entries will be processed and permanently purged within 7–30 days in compliance with the DPDP Act 2023.
               </p>
               <div className="pt-2">
                 <Link
@@ -105,6 +106,12 @@ export default function DeleteAccountPage() {
             </div>
           ) : (
             <form onSubmit={handleSubmit} className="space-y-4">
+              {errorMsg && (
+                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 font-semibold flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0" />
+                  <span>{errorMsg}</span>
+                </div>
+              )}
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1.5 uppercase tracking-wide">
                   Account Type

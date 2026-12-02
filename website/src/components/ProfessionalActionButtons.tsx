@@ -2,9 +2,8 @@
 
 import React, { useEffect, useState } from 'react';
 import { Phone, MessageCircle, Share2, Check } from 'lucide-react';
-import { recordCustomerLead } from '@/services/directoryService';
+import { recordCustomerLead, trackProfessionalInteraction } from '@/services/directoryService';
 import { useAuth } from '@/context/AuthContext';
-import AppInstallModal from './AppInstallModal';
 
 interface ProfessionalActionButtonsProps {
   proId: string;
@@ -13,6 +12,7 @@ interface ProfessionalActionButtonsProps {
   fullName: string;
   category: string;
   targetOwnerUid?: string;
+  isPaid?: boolean;
 }
 
 export default function ProfessionalActionButtons({
@@ -22,58 +22,62 @@ export default function ProfessionalActionButtons({
   fullName,
   category,
   targetOwnerUid,
+  isPaid = false,
 }: ProfessionalActionButtonsProps) {
   const [copied, setCopied] = useState(false);
-  const [appModalOpen, setAppModalOpen] = useState(false);
-  const [modalAction, setModalAction] = useState('Contact Professional');
   const { user } = useAuth();
 
   useEffect(() => {
     if (!proId) return;
     const sessionKey = `viewed_pro_${proId}`;
     if (!sessionStorage.getItem(sessionKey)) {
-      recordCustomerLead({
-        targetId: proId,
-        targetType: 'professional',
-        targetOwnerUid,
-        targetName: fullName,
-        actionType: 'view',
-        citizenUid: user?.uid,
-        citizenName: user?.displayName || 'Kurnool Resident',
-        citizenPhone: user?.phoneNumber || '',
-      });
+      trackProfessionalInteraction(proId, 'view');
+      if (!targetOwnerUid || user?.uid !== targetOwnerUid) {
+        recordCustomerLead({
+          targetId: proId,
+          targetType: 'professional',
+          targetOwnerUid,
+          targetName: fullName,
+          actionType: 'view',
+          citizenUid: user?.uid,
+          citizenName: user?.displayName || 'Kurnool Resident',
+          citizenPhone: user?.phoneNumber || '',
+        });
+      }
       sessionStorage.setItem(sessionKey, 'true');
     }
   }, [proId, fullName, targetOwnerUid, user]);
 
   const handleCall = () => {
-    recordCustomerLead({
-      targetId: proId,
-      targetType: 'professional',
-      targetOwnerUid,
-      targetName: fullName,
-      actionType: 'call',
-      citizenUid: user?.uid,
-      citizenName: user?.displayName || 'Kurnool Resident',
-      citizenPhone: user?.phoneNumber || '',
-    });
-    setModalAction(`Call ${fullName} (${category})`);
-    setAppModalOpen(true);
+    trackProfessionalInteraction(proId, 'call');
+    if (!targetOwnerUid || user?.uid !== targetOwnerUid) {
+      recordCustomerLead({
+        targetId: proId,
+        targetType: 'professional',
+        targetOwnerUid,
+        targetName: fullName,
+        actionType: 'call',
+        citizenUid: user?.uid,
+        citizenName: user?.displayName || 'Kurnool Resident',
+        citizenPhone: user?.phoneNumber || '',
+      });
+    }
   };
 
   const handleWhatsApp = () => {
-    recordCustomerLead({
-      targetId: proId,
-      targetType: 'professional',
-      targetOwnerUid,
-      targetName: fullName,
-      actionType: 'whatsapp',
-      citizenUid: user?.uid,
-      citizenName: user?.displayName || 'Kurnool Resident',
-      citizenPhone: user?.phoneNumber || '',
-    });
-    setModalAction(`WhatsApp ${fullName} (${category})`);
-    setAppModalOpen(true);
+    trackProfessionalInteraction(proId, 'whatsapp');
+    if (!targetOwnerUid || user?.uid !== targetOwnerUid) {
+      recordCustomerLead({
+        targetId: proId,
+        targetType: 'professional',
+        targetOwnerUid,
+        targetName: fullName,
+        actionType: 'whatsapp',
+        citizenUid: user?.uid,
+        citizenName: user?.displayName || 'Kurnool Resident',
+        citizenPhone: user?.phoneNumber || '',
+      });
+    }
   };
 
   const handleShare = async () => {
@@ -99,27 +103,42 @@ export default function ProfessionalActionButtons({
     }
   };
 
+  const cleanWa = (whatsapp || phone || '').replace(/[^0-9]/g, '');
+  const waNumber = cleanWa.startsWith('91') && cleanWa.length > 10 ? cleanWa : `91${cleanWa.slice(-10)}`;
+  const waHref = `https://wa.me/${waNumber}?text=${encodeURIComponent(
+    `Hello ${fullName}, I found your profile on Kurnool One and need your service.`
+  )}`;
+
   return (
     <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full">
-      <button
-        onClick={handleCall}
-        className="flex-1 inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm shadow-md shadow-blue-600/20 active:scale-95 transition"
-      >
-        <Phone className="w-4 h-4 fill-current" />
-        <span>Call Directly ({phone})</span>
-      </button>
+      {phone && (
+        <a
+          href={`tel:${phone}`}
+          onClick={handleCall}
+          className="flex-1 inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm shadow-md shadow-blue-600/20 active:scale-95 transition"
+        >
+          <Phone className="w-4 h-4" />
+          <span>Call Now</span>
+        </a>
+      )}
+
+      {isPaid && (whatsapp || phone) && (
+        <a
+          href={waHref}
+          target="_blank"
+          rel="noopener noreferrer"
+          onClick={handleWhatsApp}
+          className="flex-1 inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-md shadow-emerald-600/20 active:scale-95 transition"
+        >
+          <MessageCircle className="w-4 h-4" />
+          <span>WhatsApp</span>
+        </a>
+      )}
 
       <button
-        onClick={handleWhatsApp}
-        className="flex-1 inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-md shadow-emerald-600/20 active:scale-95 transition"
-      >
-        <MessageCircle className="w-4 h-4 fill-current" />
-        <span>WhatsApp Connect</span>
-      </button>
-
-      <button
+        type="button"
         onClick={handleShare}
-        className="inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm active:scale-95 transition"
+        className="inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm active:scale-95 transition cursor-pointer"
         title="Share Profile"
       >
         {copied ? (
@@ -134,14 +153,6 @@ export default function ProfessionalActionButtons({
           </>
         )}
       </button>
-
-      {/* App Install Required Modal */}
-      <AppInstallModal
-        isOpen={appModalOpen}
-        onClose={() => setAppModalOpen(false)}
-        actionName={modalAction}
-      />
     </div>
   );
 }
-

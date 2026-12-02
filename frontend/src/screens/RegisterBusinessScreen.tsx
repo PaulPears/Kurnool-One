@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   View, Text, ScrollView, TextInput, TouchableOpacity,
   Image, Alert, ActivityIndicator, StyleSheet, StatusBar, Modal,
@@ -28,7 +28,7 @@ import {
   createUserWithEmailAndPassword,
   updateProfile,
 } from 'firebase/auth';
-import { useIsFocused } from '@react-navigation/native';
+import { useIsFocused, useFocusEffect } from '@react-navigation/native';
 import { createOrUpdateUser, checkPhoneRoleExclusivity, registerPhoneRole } from '../services/firestoreService';
 
 export default function RegisterBusinessScreen({ navigation }: any) {
@@ -41,21 +41,32 @@ export default function RegisterBusinessScreen({ navigation }: any) {
   // Existing listing detection state
   const [existingBusinesses, setExistingBusinesses] = useState<BusinessItem[]>([]);
   const [showExistingModal, setShowExistingModal] = useState(false);
+  const [showRazorpayModal, setShowRazorpayModal] = useState(false);
 
   useEffect(() => {
     const unsub = auth.onAuthStateChanged((u) => {
       setCurrentUser(u);
     });
-    const onBackPress = () => {
-      navigation.goBack();
-      return true;
-    };
-    const backSub = BackHandler.addEventListener('hardwareBackPress', onBackPress);
-    return () => {
-      unsub();
-      backSub.remove();
-    };
-  }, [navigation]);
+    return () => unsub();
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      const onBackPress = () => {
+        if (showRazorpayModal) {
+          setShowRazorpayModal(false);
+          return true;
+        }
+        if (showExistingModal) {
+          setShowExistingModal(false);
+          return true;
+        }
+        return false; // Allow native Android stack back navigation
+      };
+      const backSub = BackHandler.addEventListener('hardwareBackPress', onBackPress);
+      return () => backSub.remove();
+    }, [showRazorpayModal, showExistingModal])
+  );
 
   useEffect(() => {
     if (isFocused) {
@@ -88,7 +99,6 @@ export default function RegisterBusinessScreen({ navigation }: any) {
 
   const isUserAuthenticated = !!(currentUser || localUser);
   const [selectedPlan, setSelectedPlan] = useState<'biz_free' | 'biz_standard' | 'biz_premium'>('biz_standard');
-  const [showRazorpayModal, setShowRazorpayModal] = useState(false);
 
   const getPlanDetails = () => {
     if (selectedPlan === 'biz_free') return { amount: 0, name: 'Free Basic Listing (₹0)' };

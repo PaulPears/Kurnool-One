@@ -65,12 +65,12 @@ export default function TermsScreen({ navigation }: any) {
         {/* Section 1 */}
         <View style={styles.section}>
           <Text style={styles.sectionHeading}>
-            {language === 'en' ? '1. Account Types & Role Exclusivity' : '1. ఖాతా రకాలు & పాత్రల ప్రత్యేకత'}
+            {language === 'en' ? '1. Account Types & Roles' : '1. ఖాతా రకాలు & పాత్రలు'}
           </Text>
           <Text style={styles.bodyText}>
             {language === 'en'
-              ? 'Kurnool One distinguishes between commercial Businesses and individual Service Professionals. A mobile phone number registered under one role cannot simultaneously hold credentials for the opposite role. Commercial establishments must list under Business, and solo specialists (Doctors, Advocates, Freelancers, Technicians, Home Services) must list under Professional.'
-              : 'కర్నూలు వన్ వ్యాపారాలు మరియు ప్రొఫెషనల్స్ మధ్య వ్యత్యాసాన్ని పాటిస్తుంది. ఒక ఫోన్ నంబర్‌తో ఒకే పాత్రను నమోదు చేయవచ్చు.'}
+              ? 'Kurnool One distinguishes between commercial Businesses and individual Service Professionals. Users may register a commercial Business listing, an individual Professional profile, or both under the same account if they legitimately operate both. Commercial establishments must list under Business, and solo specialists (Doctors, Advocates, Freelancers, Technicians, Home Services) must list under Professional.'
+              : 'కర్నూలు వన్ వ్యాపారాలు మరియు ప్రొఫెషనల్స్ మధ్య వ్యత్యాసాన్ని పాటిస్తుంది. అర్హత ఉన్న వినియోగదారులు ఒకే ఖాతాతో వ్యాపారం మరియు ప్రొఫెషనల్ ప్రొఫైల్ రెండింటినీ నమోదు చేసుకోవచ్చు.'}
           </Text>
         </View>
 
@@ -113,12 +113,12 @@ export default function TermsScreen({ navigation }: any) {
         {/* Section 5 */}
         <View style={styles.section}>
           <Text style={styles.sectionHeading}>
-            {language === 'en' ? '5. Subscriptions & Payments' : '5. చందాలు & చెల్లింపులు'}
+            {language === 'en' ? '5. Subscriptions, Refunds & Cancellation' : '5. చందాలు, రీఫండ్ & రద్దు విధానం'}
           </Text>
           <Text style={styles.bodyText}>
             {language === 'en'
-              ? 'Listing subscription fees paid for premium storefront or professional packages are processed through authorized payment gateways (e.g. Razorpay). All paid plans are activated immediately upon payment verification.'
-              : 'వ్యాపార చందాలు అధికారిక గేట్‌వేల ద్వారా సురక్షితంగా ప్రాసెస్ చేయబడతాయి.'}
+              ? 'Paid visibility plans (6-Month Standard and 1-Year Featured/Elite plans for Businesses and Professionals) are processed securely via Razorpay and activated upon payment verification. Subscriptions do not auto-renew. Once activated, fees are generally non-refundable except in cases of duplicate charge or verified technical activation failure reported within 7 days to kurnoolone1@gmail.com. Approved refunds are returned to the original payment method within 5–7 business days.'
+              : 'చెల్లింపు ప్లాన్‌లు (6 నెలల స్టాండర్డ్ మరియు 1 సంవత్సరం ఫీచర్డ్/ఎలైట్) Razorpay ద్వారా సురక్షితంగా ప్రాసెస్ చేయబడతాయి. ఆటో-రెన్యూవల్ ఉండదు. డబుల్ పేమెంట్ లేదా సాంకేతిక లోపం జరిగితే 7 రోజులలోపు kurnoolone1@gmail.com కు తెలియజేస్తే 5–7 పనిదినాల్లో రీఫండ్ చేయబడుతుంది.'}
           </Text>
         </View>
 

@@ -9,7 +9,7 @@ export const metadata = {
 
 export default function RefundPolicyPage() {
   return (
-    <div className="min-h-screen bg-slate-50 py-12 px-4 sm:px-6">
+    <div className="min-h-screen bg-slate-100 py-12 px-4 sm:px-6">
       <div className="max-w-4xl mx-auto space-y-6">
         <Link
           href="/"
@@ -27,31 +27,31 @@ export default function RefundPolicyPage() {
             </div>
             <h1 className="text-3xl font-black text-slate-900 tracking-tight">Refund & Cancellation Policy</h1>
             <p className="text-xs text-slate-500">
-              Applicable to Featured & Verified Business / Professional Listings
+              Last Updated: December 2026 • Applicable to Paid Business &amp; Professional Visibility Plans
             </p>
           </div>
 
           <section className="space-y-3">
             <h2 className="text-base font-bold text-slate-900">1. Listing Subscription Fees</h2>
             <p className="text-xs text-slate-600 leading-relaxed">
-              Kurnool One offers paid visibility tiers (Monthly, Half-Yearly, and Yearly) for local businesses and professionals wishing to obtain Verified Blue Tick Badges, priority search ranking, and deal publishing privileges. All fees are clearly displayed in Indian Rupees (INR) inclusive of applicable taxes.
+              Kurnool One offers paid visibility plans — <strong>6-Month Standard</strong> and <strong>1-Year Featured / Elite</strong> packages for local businesses and skilled professionals — providing priority search ranking, direct WhatsApp inquiries, and offer/bazaar publishing privileges. All fees are one-time term payments in Indian Rupees (INR) with no automatic recurring debit.
             </p>
           </section>
 
           <section className="space-y-3">
-            <h2 className="text-base font-bold text-slate-900">2. Cancellation Policy</h2>
+            <h2 className="text-base font-bold text-slate-900">2. Cancellation & Non-Renewal</h2>
             <p className="text-xs text-slate-600 leading-relaxed">
-              Merchants may cancel their subscription at any time via the merchant dashboard. Upon cancellation, your listing will remain active in the paid tier until the end of the current billing cycle, after which it will revert to the standard free tier without auto-debit.
+              Because paid plans are non-recurring, you will not be auto-charged when your 6-month or 1-year term ends. To request early deactivation of a listing or assistance with billing, contact our support team at <a href="mailto:kurnoolone1@gmail.com" className="text-blue-600 font-bold hover:underline">kurnoolone1@gmail.com</a>. After a paid term expires, the listing automatically reverts to the Free tier unless renewed.
             </p>
           </section>
 
           <section className="space-y-3">
-            <h2 className="text-base font-bold text-slate-900">3. 7-Day Refund Window</h2>
+            <h2 className="text-base font-bold text-slate-900">3. Refund Eligibility (7-Day Window)</h2>
             <p className="text-xs text-slate-600 leading-relaxed">
-              If a merchant or professional is dissatisfied with the promotional services within <strong>7 days of initial subscription purchase</strong>, they may request a full refund by contacting billing support at <a href="mailto:support@kurnoolone.com" className="text-blue-600 font-bold hover:underline">support@kurnoolone.com</a>.
+              Once a paid listing is activated, subscription fees are generally non-refundable. However, a full refund will be issued if you experience a <strong>duplicate charge</strong> or a <strong>verified technical activation failure</strong> and report it within <strong>7 days of payment</strong> to <a href="mailto:kurnoolone1@gmail.com" className="text-blue-600 font-bold hover:underline">kurnoolone1@gmail.com</a> with your Razorpay Payment ID.
             </p>
             <p className="text-xs text-slate-600 leading-relaxed">
-              Refunds will be credited to the original payment method (via Razorpay UPI / Netbanking / Card) within 5–7 business days.
+              Approved refunds are credited to the original payment method (via Razorpay UPI / Netbanking / Card) within 5–7 business days.
             </p>
           </section>
 

@@ -60,14 +60,16 @@ import {
   CreditCard,
 } from 'lucide-react';
 import { db, auth } from '@/config/firebase';
-import { signInWithEmailAndPassword, GoogleAuthProvider, signInWithPopup } from 'firebase/auth';
+import { signInWithEmailAndPassword, GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut } from 'firebase/auth';
 import {
   collection,
   getDocs,
+  getDoc,
   doc,
   updateDoc,
   deleteDoc,
   addDoc,
+  increment,
   serverTimestamp,
   query,
   orderBy,
@@ -129,9 +131,28 @@ type AdminTab =
   | 'house_rentals'
   | 'marketplace'
   | 'partners'
+  | 'deletion_requests'
   | 'activity_logs';
 
-const ADMIN_DEFAULT_PASS = 'Kurnool@2026'; // Standard fallback administrator password
+const ADMIN_ALLOWLIST = [
+  'pearsrobert174@gmail.com',
+  'kurnoolone1@gmail.com',
+  'ananthashayana592@gmail.com',
+  'chiyan150304@gmail.com',
+  'admin@kurnoolone.com',
+];
+
+async function verifyAdminUser(uid: string, email: string | null): Promise<boolean> {
+  if (email && ADMIN_ALLOWLIST.includes(email.toLowerCase())) return true;
+  try {
+    const userSnap = await getDoc(doc(db, 'users', uid));
+    if (userSnap.exists()) {
+      const role = userSnap.data()?.role;
+      return role === 'admin' || role === 'super_admin';
+    }
+  } catch {}
+  return false;
+}
 
 
 export default function DedicatedAdminConsole() {
@@ -169,10 +190,13 @@ export default function DedicatedAdminConsole() {
   const [bloodDonorsList, setBloodDonorsList] = useState<BloodDonorItem[]>([]);
   const [rentalsList, setRentalsList] = useState<HouseRentalItem[]>([]);
   const [marketplaceList, setMarketplaceList] = useState<MarketplaceItem[]>([]);
+  const [bazaarSellerFilter, setBazaarSellerFilter] = useState<'all' | 'business' | 'professional' | 'citizen'>('all');
   const [partnersList, setPartnersList] = useState<any[]>([]);
+  const [deletionRequestsList, setDeletionRequestsList] = useState<any[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditLogItem[]>([]);
   const [logFilterAction, setLogFilterAction] = useState('all');
   const [payoutModalPartner, setPayoutModalPartner] = useState<any | null>(null);
+  const [referralsModalPartner, setReferralsModalPartner] = useState<any | null>(null);
   const [payoutUtr, setPayoutUtr] = useState('');
   const [processingPayout, setProcessingPayout] = useState(false);
   const [sendingNotification, setSendingNotification] = useState(false);
@@ -223,6 +247,16 @@ export default function DedicatedAdminConsole() {
   // Modals
   const [showPlaceModal, setShowPlaceModal] = useState(false);
   const [editingPlace, setEditingPlace] = useState<PlaceItem | null>(null);
+  const [showPostNewsModal, setShowPostNewsModal] = useState(false);
+  const [postingAdminNews, setPostingAdminNews] = useState(false);
+  const [adminNewsForm, setAdminNewsForm] = useState({
+    title_en: '',
+    title_te: '',
+    summary_en: '',
+    category: 'City Update',
+    source: 'Kurnool One News Desk',
+    imageUrl: '',
+  });
 
   const [deleteConfirmModal, setDeleteConfirmModal] = useState<{
     open: boolean;
@@ -245,7 +279,23 @@ export default function DedicatedAdminConsole() {
   const [grantingSub, setGrantingSub] = useState<boolean>(false);
 
   // Forms
-  const [placeForm, setPlaceForm] = useState({
+  const [placeForm, setPlaceForm] = useState<{
+    type: PlaceItem['type'];
+    name_en: string;
+    name_te: string;
+    description_en: string;
+    description_te: string;
+    address: string;
+    timings: string;
+    entryFee: string;
+    bestTimeToVisit: string;
+    dressCodeRules: string;
+    photos: string;
+    mapUrl?: string;
+    latitude: number;
+    longitude: number;
+    isPromoted: boolean;
+  }>({
     type: 'landmark' as PlaceItem['type'],
     name_en: '',
     name_te: '',
@@ -257,25 +307,29 @@ export default function DedicatedAdminConsole() {
     bestTimeToVisit: 'Morning & Evening',
     dressCodeRules: '',
     photos: '',
+    mapUrl: '',
     latitude: 15.8281,
     longitude: 78.0373,
     isPromoted: false,
   });
 
-  // ─── AUTH CHECK ON MOUNT ───────────────────────────────────────────────────
+  // ─── AUTH CHECK ON MOUNT (Firebase Auth session verified against allowlist/role) ──
   useEffect(() => {
-    try {
-      const stored = localStorage.getItem('kurnool_admin_session');
-      if (stored === 'active') {
-        setIsAuthenticated(true);
+    const unsub = onAuthStateChanged(auth, async (fbUser) => {
+      if (fbUser) {
+        const ok = await verifyAdminUser(fbUser.uid, fbUser.email);
+        setIsAuthenticated(ok);
+      } else {
+        setIsAuthenticated(false);
       }
-    } catch {}
-    setAuthChecking(false);
+      setAuthChecking(false);
+    });
+    return () => unsub();
   }, []);
 
   const logAdminAction = async (action: string, targetType: string, targetId: string, details: string, targetName?: string) => {
     try {
-      const currentAdmin = auth.currentUser?.email || adminEmail || 'pearsrobert174@gmail.com';
+      const currentAdmin = auth.currentUser?.email || adminEmail || 'admin@kurnoolone.com';
       await addDoc(collection(db, 'admin_audit_logs'), {
         timestamp: serverTimestamp(),
         adminEmail: currentAdmin,
@@ -310,12 +364,13 @@ export default function DedicatedAdminConsole() {
       const provider = new GoogleAuthProvider();
       const res = await signInWithPopup(auth, provider);
       const email = res.user?.email || '';
-      if (email === 'pearsrobert174@gmail.com' || email.includes('admin') || email === 'ananthashayana592@gmail.com' || email === 'chiyan150304@gmail.com') {
-        try { localStorage.setItem('kurnool_admin_session', 'active'); } catch {}
+      const isAuthorized = await verifyAdminUser(res.user.uid, email);
+      if (isAuthorized) {
         setIsAuthenticated(true);
         setToast(`Logged in as Administrator (${email})`);
         await logAdminAction('admin_login', 'auth', res.user.uid, `Google One-Click Login by ${email}`);
       } else {
+        await signOut(auth).catch(() => {});
         setLoginError(`Access denied: ${email} is not authorized for the Administrator console.`);
       }
     } catch (err: any) {
@@ -335,23 +390,24 @@ export default function DedicatedAdminConsole() {
 
     try {
       const res = await signInWithEmailAndPassword(auth, email, pass);
-      try { localStorage.setItem('kurnool_admin_session', 'active'); } catch {}
+      const isAuthorized = await verifyAdminUser(res.user.uid, res.user.email);
+      if (!isAuthorized) {
+        await signOut(auth).catch(() => {});
+        setLoginError(`Access denied: ${res.user.email || email} is not an authorized administrator.`);
+        return;
+      }
       setIsAuthenticated(true);
       setToast(`Logged in as Administrator (${res.user.email || email})`);
       await logAdminAction('admin_login', 'auth', res.user.uid, `Email Login by ${email}`);
       return;
     } catch (firebaseErr: any) {
-      // Fallback for offline/pre-configured local console password ONLY if Firebase Auth account isn't created yet
-      if ((email === 'admin@kurnoolone.com' || email === 'pearsrobert174@gmail.com' || email === 'kurnoolone1@gmail.com') && (pass === ADMIN_DEFAULT_PASS || pass === 'Kurnool@Admin2026')) {
-        setLoginError('Note: Please sign in using "Continue with Google" below so Firebase database permissions are authorized for editing/deleting.');
-        return;
-      }
-      setLoginError('Authentication failed: Invalid administrator email or password.');
+      setLoginError('Authentication failed: Invalid administrator email or password. You can also sign in using Google below.');
     }
   };
 
-  const handleAdminLogout = () => {
+  const handleAdminLogout = async () => {
     try {
+      await signOut(auth);
       localStorage.removeItem('kurnool_admin_session');
     } catch {}
     setIsAuthenticated(false);
@@ -441,6 +497,12 @@ export default function DedicatedAdminConsole() {
         const items = rentSnap.docs.map(d => ({ id: d.id, ...d.data() } as HouseRentalItem));
         setRentalsList(items);
       } catch (e) { console.warn('Could not load house rentals:', e); }
+
+      // 11b. Account Deletion Requests (DPDP Act 2023 & Google Play compliance)
+      try {
+        const delSnap = await getDocs(query(collection(db, 'deletion_requests'), limit(100)));
+        setDeletionRequestsList(delSnap.docs.map(d => ({ id: d.id, ...d.data() })));
+      } catch (e) { console.warn('Could not load deletion requests:', e); }
 
       // 12. Marketplace Items
       try {
@@ -536,14 +598,15 @@ export default function DedicatedAdminConsole() {
           phonesSnap.docs.forEach(d => {
             const data = d.data();
             const phone = d.id;
-            const uData = userMap.get(data.userId) || {};
-            if (data.userId) seenUserIds.add(data.userId);
-            const userBiz = bizList.find(b => b.ownerUid === data.userId || b.phone === phone);
-            const userPro = proList.find(p => p.userId === data.userId || p.phone === phone);
+            const resolvedUid = data.uid || data.userId || '';
+            const uData = (resolvedUid ? userMap.get(resolvedUid) : null) || {};
+            if (resolvedUid) seenUserIds.add(resolvedUid);
+            const userBiz = bizList.find(b => (resolvedUid && b.ownerUid === resolvedUid) || b.phone === phone);
+            const userPro = proList.find(p => (resolvedUid && p.userId === resolvedUid) || p.phone === phone);
             userItems.push({
               id: phone,
               phone: phone,
-              userId: data.userId || '',
+              userId: resolvedUid,
               role: data.role || uData.role || 'user',
               fullName: uData.fullName || uData.displayName || data.name || 'Citizen User',
               email: uData.email || '',
@@ -1063,10 +1126,11 @@ export default function DedicatedAdminConsole() {
       // Automatically release phone in registered_phones index so merchant can re-register if needed
       if (phone) {
         const cleaned = phone.replace(/\D/g, '').slice(-10);
-        if (cleaned) {
-          try {
-            await deleteDoc(doc(db, 'registered_phones', cleaned));
-          } catch {}
+        if (cleaned.length === 10) {
+          await Promise.allSettled([
+            deleteDoc(doc(db, 'registered_phones', `+91${cleaned}`)),
+            deleteDoc(doc(db, 'registered_phones', cleaned)),
+          ]);
         }
       }
 
@@ -1085,11 +1149,14 @@ export default function DedicatedAdminConsole() {
     const { entityType, entityId, entityName, phone } = manualSubModal;
     const expiryDate = new Date(Date.now() + subExpiryDays * 86400000).toISOString().split('T')[0];
     const targetColl = entityType === 'business' ? 'businesses' : 'professionals';
-    const amount = subPlanChoice === 'premium' || subPlanChoice === 'elite' ? 999 : 399;
+    const isTopPlan = subPlanChoice === 'premium' || subPlanChoice === 'elite';
+    const amount = entityType === 'business' ? (isTopPlan ? 999 : 399) : (isTopPlan ? 499 : 199);
+    const grantPaymentId = `admin_grant_${Date.now()}`;
 
     try {
       // 1. Update listing document
-      await updateDoc(doc(db, targetColl, entityId), {
+      const entityRef = doc(db, targetColl, entityId);
+      await updateDoc(entityRef, {
         tier: subPlanChoice === 'premium' || subPlanChoice === 'elite' ? 'premium' : 'standard',
         planId: subPlanChoice,
         paymentStatus: 'paid',
@@ -1099,21 +1166,68 @@ export default function DedicatedAdminConsole() {
         updatedAt: serverTimestamp(),
       });
 
+      // 1b. Credit referring partner on initial onboarding (₹150) or renewal (₹50 Standard / ₹150 Premium)
+      try {
+        const entitySnap = await getDoc(entityRef);
+        const entityData = entitySnap.data();
+        const pCode = entityData?.partnerCode;
+        const creditedOrders: string[] = Array.isArray(entityData?.creditedOrderIds) ? entityData.creditedOrderIds : [];
+        const orderKey = `admin_grant_${Date.now()}`;
+        if (pCode && !creditedOrders.includes(orderKey)) {
+          const partQuery = query(collection(db, 'partners'), where('partnerCode', '==', pCode.toUpperCase()));
+          const partSnap = await getDocs(partQuery);
+          if (!partSnap.empty) {
+            const partnerDoc = partSnap.docs[0];
+            const isRenewal = creditedOrders.length > 0 || !!entityData?.partnerCommissionCredited;
+            const isStd = subPlanChoice === 'standard';
+            const commissionAmt = entityType === 'business'
+              ? (isRenewal ? (isStd ? 50 : 150) : (isStd ? 100 : 250))
+              : (isRenewal ? (isStd ? 25 : 75) : (isStd ? 50 : 150));
+            await updateDoc(doc(db, 'partners', partnerDoc.id), {
+              pendingCommission: increment(commissionAmt),
+              ...(isRenewal ? {} : { onboardedCount: increment(1) }),
+              updatedAt: new Date().toISOString(),
+            });
+            await addDoc(collection(db, 'partner_ledger'), {
+              partnerUid: partnerDoc.id,
+              partnerCode: pCode.toUpperCase(),
+              entityType,
+              entityId,
+              entityName,
+              commissionType: isRenewal ? 'renewal' : 'initial',
+              commissionAmount: commissionAmt,
+              orderId: subPaymentRef || 'ADMIN_MANUAL',
+              paymentId: orderKey,
+              status: 'pending_payout',
+              createdAt: serverTimestamp(),
+            });
+            await updateDoc(entityRef, {
+              partnerCommissionCredited: true,
+              creditedOrderIds: [...creditedOrders, orderKey],
+            });
+          }
+        }
+      } catch (partnerErr) {
+        console.warn('Admin grant partner commission warning:', partnerErr);
+      }
+
       // 2. Add entry to subscriptions revenue ledger
       await addDoc(collection(db, 'subscriptions'), {
         entityId,
         entityName,
         entityType,
         planId: subPlanChoice,
-        planName: subPlanChoice === 'premium' ? 'Premium Featured (1 Year)' : 'Standard Verified (6 Months)',
+        planName: isTopPlan ? 'Premium Featured (1 Year)' : 'Standard Listing (6 Months)',
         amount,
         currency: 'INR',
         startDate: new Date().toISOString().split('T')[0],
         expiresAt: expiryDate,
-        paymentId: `admin_grant_${Date.now()}`,
+        paymentId: grantPaymentId,
+        transactionId: subPaymentRef || grantPaymentId,
         orderId: subPaymentRef || 'ADMIN_MANUAL',
         status: 'active',
         customerPhone: phone || '',
+        userPhone: phone || '',
         createdAt: serverTimestamp(),
       });
 
@@ -1149,6 +1263,18 @@ export default function DedicatedAdminConsole() {
       .map((s) => s.trim())
       .filter(Boolean);
 
+    // Auto-extract lat/lng from pasted Google Maps share link if present
+    let parsedLat = Number(placeForm.latitude) || 15.8281;
+    let parsedLng = Number(placeForm.longitude) || 78.0373;
+    const rawMapUrl = (placeForm.mapUrl || '').trim();
+    if (rawMapUrl) {
+      const coordMatch = rawMapUrl.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/) || rawMapUrl.match(/[?&]q=(-?\d+\.\d+),(-?\d+\.\d+)/);
+      if (coordMatch) {
+        parsedLat = parseFloat(coordMatch[1]);
+        parsedLng = parseFloat(coordMatch[2]);
+      }
+    }
+
     const placeData = {
       type: placeForm.type,
       name_en: placeForm.name_en,
@@ -1161,22 +1287,32 @@ export default function DedicatedAdminConsole() {
       bestTimeToVisit: placeForm.bestTimeToVisit,
       dressCodeRules: placeForm.dressCodeRules,
       photos: photosList.length > 0 ? photosList : ['https://images.unsplash.com/photo-1590050752117-238cb0fb12b1?w=800'],
-      latitude: Number(placeForm.latitude) || 15.8281,
-      longitude: Number(placeForm.longitude) || 78.0373,
+      mapUrl: rawMapUrl,
+      latitude: parsedLat,
+      longitude: parsedLng,
       isPromoted: Boolean(placeForm.isPromoted),
       updatedAt: serverTimestamp(),
     };
 
-    let targetCollection =
+    const targetCollection =
       ['temple', 'church', 'masjid'].includes(placeForm.type) ? 'places_of_worship' : 'places';
-    if (activeTab === 'worship') {
-      targetCollection = 'places_of_worship';
-    }
 
     try {
       if (editingPlace) {
-        await updateDoc(doc(db, targetCollection, editingPlace.id), placeData);
-        setToast('Place updated successfully.');
+        const oldCollection =
+          ['temple', 'church', 'masjid'].includes(editingPlace.type) ? 'places_of_worship' : 'places';
+        if (oldCollection !== targetCollection) {
+          // Type switched across collections: move cleanly without leaving a duplicate
+          await addDoc(collection(db, targetCollection), {
+            ...placeData,
+            createdAt: serverTimestamp(),
+          });
+          await deleteDoc(doc(db, oldCollection, editingPlace.id)).catch(() => {});
+          setToast(`Place moved to ${targetCollection === 'places_of_worship' ? 'Places of Worship' : 'Tourist Places'} cleanly.`);
+        } else {
+          await updateDoc(doc(db, targetCollection, editingPlace.id), placeData);
+          setToast('Place updated successfully.');
+        }
       } else {
         await addDoc(collection(db, targetCollection), {
           ...placeData,
@@ -1211,8 +1347,38 @@ export default function DedicatedAdminConsole() {
         senderName: 'Kurnool One Admin',
         status: 'sent',
       });
-      await logAdminAction('broadcast_push', 'notification', 'broadcast', `Push: ${notificationForm.title.trim()}`, notificationForm.title.trim());
-      setToast('Broadcast Notification published successfully!');
+
+      // Deliver real mobile push notifications via Expo Push API
+      let pushNote = '';
+      try {
+        const idToken = await auth.currentUser?.getIdToken();
+        if (idToken) {
+          const pushRes = await fetch('/api/notifications/send', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${idToken}`,
+            },
+            body: JSON.stringify({
+              title: notificationForm.title.trim(),
+              body: notificationForm.body.trim(),
+              targetScreen: notificationForm.actionUrl.trim() || 'Home',
+              imageUrl: notificationForm.imageUrl.trim() || '',
+            }),
+          });
+          const pushData = await pushRes.json();
+          if (pushRes.ok && pushData.success) {
+            pushNote = pushData.sentCount > 0
+              ? ` (Delivered push to ${pushData.sentCount} mobile devices!)`
+              : ' (Saved in-app; 0 registered push tokens yet)';
+          }
+        }
+      } catch (pushErr) {
+        console.warn('Expo push delivery warning:', pushErr);
+      }
+
+      await logAdminAction('broadcast_push', 'notification', 'broadcast', `Push: ${notificationForm.title.trim()}${pushNote}`, notificationForm.title.trim());
+      setToast(`Announcement published!${pushNote}`);
       setNotificationForm({
         title: '',
         body: '',
@@ -1284,8 +1450,8 @@ export default function DedicatedAdminConsole() {
       <div className="min-h-screen w-full bg-gradient-to-br from-slate-950 via-slate-900 to-blue-950 flex items-center justify-center p-4">
         <div className="w-full max-w-md bg-slate-900/90 border border-slate-800 rounded-3xl p-8 sm:p-10 shadow-2xl backdrop-blur-xl space-y-6">
           <div className="text-center space-y-3">
-            <div className="w-16 h-16 rounded-2xl bg-blue-600/20 border border-blue-500/30 flex items-center justify-center mx-auto text-blue-400 shadow-inner">
-              <ShieldCheck className="w-8 h-8" />
+            <div className="w-16 h-16 rounded-2xl bg-white p-1.5 border border-slate-700 flex items-center justify-center mx-auto shadow-lg overflow-hidden">
+              <img src="/logo.png" alt="Kurnool One" className="w-full h-full object-contain" />
             </div>
             <div>
               <h1 className="text-2xl font-black text-white tracking-tight">
@@ -1315,7 +1481,7 @@ export default function DedicatedAdminConsole() {
                   type="email"
                   value={adminEmail}
                   onChange={(e) => setAdminEmail(e.target.value)}
-                  placeholder="admin@kurnoolone.com or pearsrobert174@gmail.com"
+                  placeholder="Enter authorized admin email..."
                   className="w-full pl-10 pr-4 py-3 bg-slate-950/80 border border-slate-700 rounded-xl text-white text-xs outline-none focus:border-blue-500"
                   required
                 />
@@ -1337,7 +1503,6 @@ export default function DedicatedAdminConsole() {
                   required
                 />
               </div>
-              <p className="text-[11px] text-slate-500 mt-1">Default Password: <code className="text-blue-400 font-mono">Kurnool@2026</code></p>
             </div>
 
             <button
@@ -1348,6 +1513,21 @@ export default function DedicatedAdminConsole() {
               <span>Log In to Admin Console</span>
             </button>
           </form>
+
+          <div className="relative flex items-center justify-center">
+            <div className="border-t border-slate-800 w-full" />
+            <span className="bg-slate-900 px-3 text-[11px] font-bold uppercase tracking-wider text-slate-500">or</span>
+            <div className="border-t border-slate-800 w-full" />
+          </div>
+
+          <button
+            type="button"
+            onClick={handleGoogleAdminLogin}
+            className="w-full py-3 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white font-bold text-xs rounded-xl transition cursor-pointer flex items-center justify-center gap-2"
+          >
+            <ShieldCheck className="w-4 h-4 text-emerald-400" />
+            <span>Continue with Google (Authorized Admins)</span>
+          </button>
 
           <div className="pt-4 border-t border-slate-800/80 text-center">
             <Link
@@ -1378,8 +1558,8 @@ export default function DedicatedAdminConsole() {
         {/* Brand Bar */}
         <div className="p-4 sm:p-6 border-b border-slate-800 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-blue-600 flex items-center justify-center text-white font-black shadow-md shadow-blue-600/30">
-              K1
+            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-white p-1 flex items-center justify-center shadow-md overflow-hidden shrink-0">
+              <img src="/logo.png" alt="Kurnool One" className="w-full h-full object-contain" />
             </div>
             <div>
               <span className="block text-sm font-black text-white tracking-wide">
@@ -1787,6 +1967,27 @@ export default function DedicatedAdminConsole() {
               </span>
             </button>
 
+            {/* Account Deletion Requests (DPDP & Google Play Compliance) */}
+            <button
+              onClick={() => {
+                selectTab('deletion_requests');
+                setSearchQuery('');
+              }}
+              className={`w-full flex items-center justify-between px-4 py-2.5 rounded-xl text-xs font-bold transition cursor-pointer ${
+                activeTab === 'deletion_requests'
+                  ? 'bg-rose-600 text-white shadow-md shadow-rose-600/20'
+                  : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
+              }`}
+            >
+              <div className="flex items-center gap-3">
+                <Trash2 className="w-4 h-4 text-rose-400" />
+                <span>Deletion Requests</span>
+              </div>
+              <span className="px-2 py-0.5 rounded-full text-[10px] bg-rose-500/20 text-rose-300 border border-rose-500/30 font-mono font-bold">
+                {deletionRequestsList.filter((r) => r.status !== 'completed').length}
+              </span>
+            </button>
+
             {/* Activity Logs (Audit Trail) */}
             <button
               onClick={() => {
@@ -1841,19 +2042,27 @@ export default function DedicatedAdminConsole() {
             <h2 className="text-xl font-black text-white capitalize tracking-tight flex items-center gap-2">
               {activeTab === 'overview' && 'System Dashboard & Metrics'}
               {activeTab === 'users' && 'Registered Users & Activation Codes'}
-              {activeTab === 'businesses' && 'Commercial Businesses Management'}
+              {activeTab === 'businesses' && 'Businesses Management'}
               {activeTab === 'professionals' && 'Skilled Professionals Directory'}
-              {activeTab === 'hot_deals' && 'Hot Deals & Offers (Business & Pro Promotions)'}
+              {activeTab === 'hot_deals' && 'City Offers & Deals (Business & Pro Promotions)'}
               {activeTab === 'reported_content' && 'Reported Content & Community Moderation'}
               {activeTab === 'places' && 'Tourist Attractions & Heritage Places'}
               {activeTab === 'leads' && 'Platform Customer Leads & Inquiries'}
               {activeTab === 'categories' && 'Dynamic Category & Subcategory Taxonomy'}
               {activeTab === 'worship' && 'Places of Worship (Temples, Masjids, Churches)'}
-              {activeTab === 'notifications' && 'Manual Push Notifications & Broadcast Campaigns'}
+              {activeTab === 'notifications' && 'In-App & Web Announcements'}
+              {activeTab === 'news' && 'Kurnool City News & Local Updates'}
+              {activeTab === 'blood_donors' && 'Emergency Blood Donors Directory'}
+              {activeTab === 'house_rentals' && 'Rent Houses Listings'}
+              {activeTab === 'marketplace' && 'Kurnool Bazaar (Buy & Sell Listings)'}
+              {activeTab === 'partners' && 'Field Partners & Commission Payouts'}
+              {activeTab === 'subscriptions' && 'Subscriptions & Revenue Ledger'}
+              {activeTab === 'deletion_requests' && 'Account Deletion Requests (DPDP & Play Compliance)'}
+              {activeTab === 'activity_logs' && 'Admin Audit & Activity Logs'}
             </h2>
             <p className="text-xs text-slate-400 mt-0.5">
               {activeTab === 'notifications'
-                ? 'Send instant push broadcasts to all Kurnool mobile apps, businesses, and website visitors.'
+                ? 'Publish live in-app & website bell announcements visible to all Kurnool One visitors.'
                 : activeTab === 'hot_deals'
                 ? 'Moderate and feature live promotions posted exclusively by registered Businesses and Skilled Professionals.'
                 : activeTab === 'reported_content'
@@ -2172,7 +2381,7 @@ export default function DedicatedAdminConsole() {
                             <tr key={u.id} className="hover:bg-slate-800/40 transition">
                               <td className="py-3 px-4">
                                 <span className="font-bold text-white block">{u.fullName}</span>
-                                <span className="text-[11px] text-slate-400 font-mono">📱 +91 {u.phone}</span>
+                                <span className="text-[11px] text-slate-400 font-mono">📱 {u.phone?.startsWith('+') ? u.phone : `+91 ${u.phone}`}</span>
                               </td>
                               <td className="py-3 px-4">
                                 <span className="px-2.5 py-1 rounded bg-slate-950 border border-purple-500/30 font-mono font-black text-purple-300 text-xs">
@@ -2300,8 +2509,20 @@ export default function DedicatedAdminConsole() {
                               <td className="py-3 px-4">
                                 <span className="font-bold text-white block">{s.entityName}</span>
                                 <span className="text-[11px] text-slate-400 font-mono">
-                                  {s.entityType === 'business' ? '🏪 Business' : '🛠️ Professional'} • {s.userEmail || s.userPhone || 'Verified Account'}
+                                  {s.entityType === 'business' ? '🏪 Business' : '🛠️ Professional'} • {s.userEmail || s.userPhone || 'Member Account'}
                                 </span>
+                                {(() => {
+                                  const linkedEntity: any = s.entityType === 'business'
+                                    ? businesses.find((b) => b.id === s.entityId)
+                                    : professionals.find((p) => p.id === s.entityId);
+                                  const refCode = (s as any).partnerCode || linkedEntity?.partnerCode || linkedEntity?.referralCode;
+                                  if (!refCode) return null;
+                                  return (
+                                    <span className="inline-block mt-1 px-2 py-0.5 rounded bg-indigo-500/20 border border-indigo-500/30 text-indigo-300 font-mono text-[10px] font-bold">
+                                      🤝 Partner Ref: {String(refCode).toUpperCase()}
+                                    </span>
+                                  );
+                                })()}
                               </td>
                               <td className="py-3 px-4">
                                 <span className="font-bold text-emerald-400 block">₹{s.amount}</span>
@@ -2357,7 +2578,7 @@ export default function DedicatedAdminConsole() {
                   >
                     <option value="all">All Statuses</option>
                     <option value="published">Published</option>
-                    <option value="pending">Pending</option>
+                    <option value="pending_approval">Pending Approval</option>
                     <option value="suspended">Suspended</option>
                   </select>
 
@@ -2430,19 +2651,29 @@ export default function DedicatedAdminConsole() {
                             )}
                           </td>
                           <td className="p-4">
-                            <button
-                              onClick={() => toggleBusinessTier(b.id, b.tier)}
-                              className={`px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase transition block mb-1 ${
-                                b.tier === 'featured'
-                                  ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
-                                  : 'bg-slate-800 text-slate-400'
-                              }`}
-                            >
-                              {b.tier === 'featured' ? '★ Featured' : 'Standard'}
-                            </button>
-                            <span className="text-[10px] text-slate-400 font-mono">
-                              Plan: {b.planId || 'standard'} • {(b as any).paid || (b as any).paymentStatus === 'paid' ? '✅ Paid' : 'Auto-Active'}
-                            </span>
+                            {(() => {
+                              const isFeat = b.tier === 'featured' || b.tier === 'premium' || (b.planId as any) === 'biz_premium' || b.planId === 'premium' || b.planId === 'yearly';
+                              const isStd = !isFeat && (b.tier === 'standard' || b.paymentStatus === 'paid' || (b.planId as any) === 'biz_standard' || b.planId === 'verified' || b.planId === 'half_yearly');
+                              return (
+                                <>
+                                  <button
+                                    onClick={() => toggleBusinessTier(b.id, b.tier)}
+                                    className={`px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase transition block mb-1 ${
+                                      isFeat
+                                        ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
+                                        : isStd
+                                        ? 'bg-blue-500/20 text-blue-300 border border-blue-500/40'
+                                        : 'bg-slate-800 text-slate-400 border border-slate-700'
+                                    }`}
+                                  >
+                                    {isFeat ? '👑 Featured' : isStd ? '☑️ Standard' : 'Free Basic'}
+                                  </button>
+                                  <span className="text-[10px] text-slate-400 font-mono">
+                                    Plan: {b.planId || (isFeat ? 'biz_premium' : isStd ? 'biz_standard' : 'biz_free')} • {(b as any).paid || b.paymentStatus === 'paid' ? '✅ Paid' : 'Free'}
+                                  </span>
+                                </>
+                              );
+                            })()}
                           </td>
                           <td className="p-4">
                             <select
@@ -3793,7 +4024,14 @@ export default function DedicatedAdminConsole() {
                     Review and moderate local news submitted by citizens and local reporters across Kurnool.
                   </p>
                 </div>
-                <div className="flex items-center gap-2 text-xs">
+                <div className="flex flex-wrap items-center gap-2 text-xs">
+                  <button
+                    onClick={() => setShowPostNewsModal(true)}
+                    className="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold flex items-center gap-1.5 transition cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>+ Post Official News</span>
+                  </button>
                   <span className="px-3 py-1.5 rounded-xl bg-amber-500/20 text-amber-300 font-bold border border-amber-500/30">
                     {newsList.filter(n => n.status === 'pending_approval').length} Pending Review
                   </span>
@@ -4108,18 +4346,33 @@ export default function DedicatedAdminConsole() {
                 <div>
                   <h3 className="text-lg font-bold text-white flex items-center gap-2">
                     <ShoppingBag className="w-5 h-5 text-amber-400" />
-                    <span>Kurnool Bazaar (Community & Business Classifieds)</span>
+                    <span>Kurnool Bazaar (Products &amp; Buy/Sell)</span>
                   </h3>
                   <p className="text-xs text-slate-400 mt-1">
-                    Manage items and classifieds listed by Citizens, Businesses, and Skilled Professionals across Kurnool.
+                    Manage items and store products listed by Citizens, Businesses, and Skilled Professionals across Kurnool.
                   </p>
                 </div>
-                <div className="flex items-center gap-2 text-xs">
+                <div className="flex flex-wrap items-center gap-2 text-xs">
+                  {([
+                    { id: 'all', label: `All (${marketplaceList.length})` },
+                    { id: 'business', label: `🏢 Stores (${marketplaceList.filter((m: any) => m.sourceType === 'business' || !!m.businessName).length})` },
+                    { id: 'professional', label: `🔧 Pros (${marketplaceList.filter((m: any) => m.sourceType === 'professional' || !!m.proName).length})` },
+                    { id: 'citizen', label: `👤 Citizens (${marketplaceList.filter((m: any) => (!m.sourceType || m.sourceType === 'user') && !m.businessName && !m.proName).length})` },
+                  ] as const).map(f => (
+                    <button
+                      key={f.id}
+                      onClick={() => setBazaarSellerFilter(f.id)}
+                      className={`px-3 py-1.5 rounded-xl font-bold border transition ${
+                        bazaarSellerFilter === f.id
+                          ? 'bg-amber-500 text-slate-950 border-amber-400'
+                          : 'bg-slate-800 text-slate-300 border-slate-700 hover:bg-slate-700'
+                      }`}
+                    >
+                      {f.label}
+                    </button>
+                  ))}
                   <span className="px-3 py-1.5 rounded-xl bg-emerald-500/20 text-emerald-300 font-bold border border-emerald-500/30">
                     {marketplaceList.filter(m => m.status === 'active').length} Active
-                  </span>
-                  <span className="px-3 py-1.5 rounded-xl bg-slate-800 text-slate-400 font-bold border border-slate-700">
-                    {marketplaceList.filter(m => m.status === 'sold').length} Sold
                   </span>
                 </div>
               </div>
@@ -4141,14 +4394,23 @@ export default function DedicatedAdminConsole() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-800/60">
-                    {marketplaceList.length === 0 ? (
-                      <tr>
-                        <td colSpan={9} className="text-center py-8 text-slate-500">
-                          No marketplace listings found.
-                        </td>
-                      </tr>
-                    ) : (
-                      marketplaceList.map(item => (
+                    {(() => {
+                      const filteredBazaar = marketplaceList.filter((item: any) => {
+                        if (bazaarSellerFilter === 'business') return item.sourceType === 'business' || !!item.businessName;
+                        if (bazaarSellerFilter === 'professional') return item.sourceType === 'professional' || !!item.proName;
+                        if (bazaarSellerFilter === 'citizen') return (!item.sourceType || item.sourceType === 'user') && !item.businessName && !item.proName;
+                        return true;
+                      });
+                      if (filteredBazaar.length === 0) {
+                        return (
+                          <tr>
+                            <td colSpan={9} className="text-center py-8 text-slate-500">
+                              No marketplace listings found for this filter.
+                            </td>
+                          </tr>
+                        );
+                      }
+                      return filteredBazaar.map(item => (
                         <tr key={item.id} className="hover:bg-slate-800/40 transition">
                           <td className="py-3 px-4 font-bold text-white max-w-[200px] truncate">
                             {item.title_en}
@@ -4199,8 +4461,8 @@ export default function DedicatedAdminConsole() {
                             </button>
                           </td>
                         </tr>
-                      ))
-                    )}
+                      ));
+                    })()}
                   </tbody>
                 </table>
               </div>
@@ -4219,10 +4481,20 @@ export default function DedicatedAdminConsole() {
                   </div>
                   <h2 className="text-xl font-black text-white">Partner Commission & UPI Payouts</h2>
                   <p className="text-xs text-slate-400 mt-1">
-                    Partners earn ₹150 for every Verified Merchant (₹399/₹999) onboarded with their referral code. Transfer via UPI & record UTR below.
+                    Initial Onboarding: ₹150 per paid listing • Renewals: ₹50 (Standard) / ₹150 (Premium 1-Year). Transfer via UPI & record UTR below.
                   </p>
                 </div>
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-3 flex-wrap">
+                  <div className="relative">
+                    <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      placeholder="Search Partner Code (KNL-...), Name, Phone, UPI..."
+                      className="pl-9 pr-4 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white placeholder-slate-500 outline-none focus:border-purple-500 w-64 sm:w-72"
+                    />
+                  </div>
                   <button
                     onClick={loadData}
                     className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold rounded-xl transition flex items-center gap-2"
@@ -4276,14 +4548,31 @@ export default function DedicatedAdminConsole() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-800 text-slate-300">
-                      {partnersList.length === 0 ? (
-                        <tr>
-                          <td colSpan={8} className="py-12 text-center text-slate-500">
-                            No partners registered yet. Citizens join via Partner Program in mobile app.
-                          </td>
-                        </tr>
-                      ) : (
-                        partnersList.map((partner) => {
+                      {(() => {
+                        const q = searchQuery.trim().toLowerCase();
+                        const filteredPartners = q
+                          ? partnersList.filter((p) => {
+                              const code = (p.partnerCode || `KNL-${p.phone?.slice(-4) || ''}`).toLowerCase();
+                              return (
+                                code.includes(q) ||
+                                (p.fullName || '').toLowerCase().includes(q) ||
+                                (p.phone || '').toLowerCase().includes(q) ||
+                                (p.upiId || '').toLowerCase().includes(q)
+                              );
+                            })
+                          : partnersList;
+                        if (filteredPartners.length === 0) {
+                          return (
+                            <tr>
+                              <td colSpan={8} className="py-12 text-center text-slate-500">
+                                {q
+                                  ? `No partners matching "${searchQuery}". Try searching by Partner Code (e.g. KNL-7842), name, or phone.`
+                                  : 'No partners registered yet. Citizens join via Partner Program in mobile app.'}
+                              </td>
+                            </tr>
+                          );
+                        }
+                        return filteredPartners.map((partner) => {
                           const pendingAmt = partner.pendingCommission || 0;
                           return (
                             <tr key={partner.id} className="hover:bg-slate-800/40 transition">
@@ -4318,26 +4607,113 @@ export default function DedicatedAdminConsole() {
                                 </span>
                               </td>
                               <td className="py-3 px-4 text-right">
-                                <button
-                                  onClick={() => {
-                                    setPayoutModalPartner(partner);
-                                    setPayoutUtr('');
-                                  }}
-                                  className="px-3 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs shadow transition active:scale-95"
-                                >
-                                  Process UPI Payout
-                                </button>
+                                <div className="flex items-center justify-end gap-2">
+                                  <button
+                                    onClick={() => setReferralsModalPartner(partner)}
+                                    className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs border border-slate-700 transition"
+                                  >
+                                    View Referrals
+                                  </button>
+                                  <button
+                                    onClick={() => {
+                                      setPayoutModalPartner(partner);
+                                      setPayoutUtr('');
+                                    }}
+                                    className="px-3 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs shadow transition active:scale-95"
+                                  >
+                                    Process UPI Payout
+                                  </button>
+                                </div>
                               </td>
                             </tr>
                           );
-                        })
-                      )}
+                        });
+                      })()}
                     </tbody>
                   </table>
                 </div>
               </div>
             </div>
           )}
+
+      {/* ─── MODAL: VIEW PARTNER REFERRALS (ONBOARDED BUSINESSES & PROS) ─── */}
+      {referralsModalPartner && (() => {
+        const pCode = (referralsModalPartner.partnerCode || `KNL-${referralsModalPartner.phone?.slice(-4) || ''}`).toUpperCase();
+        const refBusinesses = businesses.filter((b: any) => (b.partnerCode || '').toUpperCase() === pCode);
+        const refPros = professionals.filter((p: any) => (p.partnerCode || '').toUpperCase() === pCode);
+        return (
+          <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+            <div className="bg-slate-900 border border-slate-800 w-full max-w-2xl max-h-[85vh] overflow-y-auto rounded-3xl p-6 sm:p-8 shadow-2xl space-y-5">
+              <div className="flex items-center justify-between pb-3 border-b border-slate-800">
+                <div>
+                  <h3 className="text-base font-black text-white">
+                    Referrals by {referralsModalPartner.fullName || referralsModalPartner.phone}
+                  </h3>
+                  <p className="text-xs text-purple-300 font-mono mt-0.5">
+                    Partner Code: {pCode} • {refBusinesses.length} Businesses, {refPros.length} Professionals
+                  </p>
+                </div>
+                <button
+                  onClick={() => setReferralsModalPartner(null)}
+                  className="p-1 rounded-lg text-slate-400 hover:text-white"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              {refBusinesses.length === 0 && refPros.length === 0 ? (
+                <div className="py-10 text-center text-xs text-slate-400">
+                  No businesses or professionals have registered with code <span className="font-mono font-bold text-purple-300">{pCode}</span> yet.
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  {refBusinesses.length > 0 && (
+                    <div className="space-y-2">
+                      <h4 className="text-xs font-black uppercase tracking-wider text-blue-400">
+                        Onboarded Businesses ({refBusinesses.length})
+                      </h4>
+                      <div className="space-y-2">
+                        {refBusinesses.map((b: any) => (
+                          <div key={b.id} className="p-3 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between gap-3 text-xs">
+                            <div>
+                              <span className="font-bold text-white block">{b.name_en}</span>
+                              <span className="text-[11px] text-slate-400">{b.phone} • {b.area || 'Kurnool'}</span>
+                            </div>
+                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${b.paymentStatus === 'paid' ? 'bg-emerald-500/20 text-emerald-300' : 'bg-slate-800 text-slate-400'}`}>
+                              {b.paymentStatus || 'free'} ({b.planId || 'basic'})
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {refPros.length > 0 && (
+                    <div className="space-y-2">
+                      <h4 className="text-xs font-black uppercase tracking-wider text-teal-400">
+                        Onboarded Professionals ({refPros.length})
+                      </h4>
+                      <div className="space-y-2">
+                        {refPros.map((p: any) => (
+                          <div key={p.id} className="p-3 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between gap-3 text-xs">
+                            <div>
+                              <span className="font-bold text-white block">{p.fullName}</span>
+                              <span className="text-[11px] text-slate-400">{p.category} • {p.phone}</span>
+                            </div>
+                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${p.paymentStatus === 'paid' ? 'bg-emerald-500/20 text-emerald-300' : 'bg-slate-800 text-slate-400'}`}>
+                              {p.paymentStatus || 'free'} ({p.planId || 'basic'})
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+        );
+      })()}
 
       {/* ─── MODAL: PROCESS PARTNER PAYOUT ─── */}
       {payoutModalPartner && (
@@ -4423,8 +4799,8 @@ export default function DedicatedAdminConsole() {
                         payoutStatus: 'paid',
                         lastPayoutUtr: payoutUtr.trim(),
                         lastPayoutAt: new Date().toISOString(),
-                        earnedCommission: (payoutModalPartner.earnedCommission || 0) + due,
-                        pendingCommission: 0,
+                        earnedCommission: increment(due),
+                        pendingCommission: increment(-due),
                       });
                       setToast(`₹${due} marked as PAID with UTR ${payoutUtr.trim()}`);
                       await logAdminAction(
@@ -4452,6 +4828,102 @@ export default function DedicatedAdminConsole() {
           </div>
         </div>
       )}
+          {/* ─── TAB: DPDP ACCOUNT DELETION REQUESTS ─── */}
+          {activeTab === 'deletion_requests' && (
+            <div className="space-y-6">
+              <div className="p-6 rounded-2xl bg-gradient-to-r from-rose-900/40 via-red-900/30 to-slate-900 border border-rose-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                  <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-rose-500/20 text-rose-300 text-[11px] font-black uppercase tracking-wider mb-2">
+                    <Trash2 className="w-3.5 h-3.5" />
+                    DPDP Act 2023 &amp; Google Play Erasure
+                  </div>
+                  <h2 className="text-xl font-black text-white">Account Deletion Requests</h2>
+                  <p className="text-xs text-slate-400 mt-1">
+                    Review and fulfill user account &amp; data deletion requests within 7 days.
+                  </p>
+                </div>
+                <button
+                  onClick={loadData}
+                  className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold rounded-xl transition flex items-center gap-2 self-start sm:self-auto"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" />
+                  <span>Refresh</span>
+                </button>
+              </div>
+
+              {deletionRequestsList.length === 0 ? (
+                <div className="bg-slate-900 border border-slate-800 rounded-2xl p-12 text-center">
+                  <p className="text-sm font-bold text-slate-300">No Account Deletion Requests</p>
+                  <p className="text-xs text-slate-500 mt-1">All user data erasure requests will appear here.</p>
+                </div>
+              ) : (
+                <div className="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden">
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-xs">
+                      <thead className="bg-slate-950/70 text-slate-400 uppercase text-[10px] tracking-wider border-b border-slate-800">
+                        <tr>
+                          <th className="p-4">User / Contact</th>
+                          <th className="p-4">Reason</th>
+                          <th className="p-4">Status</th>
+                          <th className="p-4 text-right">Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-800/70">
+                        {deletionRequestsList.map((req: any) => (
+                          <tr key={req.id} className="hover:bg-slate-800/40">
+                            <td className="p-4">
+                              <div className="font-bold text-white">{req.name || req.email || 'User'}</div>
+                              <div className="text-slate-400">{req.phone || req.email || req.userId || '—'}</div>
+                            </td>
+                            <td className="p-4 text-slate-300 max-w-xs">{req.reason || 'User requested account erasure'}</td>
+                            <td className="p-4">
+                              <span
+                                className={`px-2.5 py-1 rounded-full text-[10px] font-black uppercase ${
+                                  req.status === 'completed'
+                                    ? 'bg-emerald-500/20 text-emerald-300'
+                                    : req.status === 'rejected'
+                                    ? 'bg-slate-700 text-slate-300'
+                                    : 'bg-amber-500/20 text-amber-300'
+                                }`}
+                              >
+                                {req.status || 'pending'}
+                              </span>
+                            </td>
+                            <td className="p-4 text-right space-x-2 whitespace-nowrap">
+                              {req.status !== 'completed' && (
+                                <button
+                                  type="button"
+                                  onClick={async () => {
+                                    await updateDoc(doc(db, 'deletion_requests', req.id), {
+                                      status: 'completed',
+                                      processedAt: new Date().toISOString(),
+                                    });
+                                    await logAdminAction(
+                                      'deletion_completed',
+                                      'user',
+                                      req.id,
+                                      `Marked account deletion request completed for ${req.phone || req.email || req.id}`,
+                                      req.name || req.phone || req.email
+                                    );
+                                    setToast('Deletion request marked as Completed');
+                                    await loadData();
+                                  }}
+                                  className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px] transition"
+                                >
+                                  Mark Completed
+                                </button>
+                              )}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
           {/* ─── TAB: ACTIVITY LOGS & AUDIT TRAIL ─── */}
           {activeTab === 'activity_logs' && (
             <div className="space-y-6">
@@ -4585,10 +5057,10 @@ export default function DedicatedAdminConsole() {
                                 <td className="py-3 px-4 font-mono text-slate-400 capitalize">
                                   {log.targetType}
                                 </td>
-                                <td className="py-3 px-4 font-bold text-white max-w-[200px] truncate">
+                                <td className="py-3 px-4 font-bold text-white whitespace-normal break-words max-w-[220px]">
                                   {log.targetName || log.targetId || '-'}
                                 </td>
-                                <td className="py-3 px-4 text-slate-300 max-w-[300px] truncate">
+                                <td className="py-3 px-4 text-slate-300 whitespace-normal break-words min-w-[240px]">
                                   {log.details}
                                 </td>
                               </tr>
@@ -4605,6 +5077,139 @@ export default function DedicatedAdminConsole() {
       </main>
 
 
+
+      {/* ─── MODAL: POST OFFICIAL NEWS (ADMIN) ─────────────────────────────── */}
+      {showPostNewsModal && (
+        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-slate-900 border border-slate-800 w-full max-w-lg rounded-3xl p-6 sm:p-7 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-800">
+              <h3 className="text-base font-black text-white">Post Official City News</h3>
+              <button onClick={() => setShowPostNewsModal(false)} className="p-1 text-slate-400 hover:text-white">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (!adminNewsForm.title_en.trim() || !adminNewsForm.summary_en.trim()) {
+                  alert('Please fill Headline and Summary.');
+                  return;
+                }
+                setPostingAdminNews(true);
+                try {
+                  const res = await addDoc(collection(db, 'news'), {
+                    title_en: adminNewsForm.title_en.trim(),
+                    title_te: adminNewsForm.title_te.trim() || adminNewsForm.title_en.trim(),
+                    summary_en: adminNewsForm.summary_en.trim(),
+                    summary_te: adminNewsForm.summary_en.trim(),
+                    category: adminNewsForm.category,
+                    source: adminNewsForm.source.trim() || 'Kurnool One News Desk',
+                    imageUrl: adminNewsForm.imageUrl.trim() || '',
+                    status: 'published',
+                    isBreaking: true,
+                    createdAt: serverTimestamp(),
+                  });
+                  await logAdminAction('publish_news', 'news', res.id, `Published news: ${adminNewsForm.title_en.trim()}`, adminNewsForm.title_en.trim());
+                  setToast('Official news published live!');
+                  setAdminNewsForm({ title_en: '', title_te: '', summary_en: '', category: 'City Update', source: 'Kurnool One News Desk', imageUrl: '' });
+                  setShowPostNewsModal(false);
+                  loadData();
+                } catch (err: any) {
+                  alert('Failed to publish news: ' + (err?.message || err));
+                } finally {
+                  setPostingAdminNews(false);
+                }
+              }}
+              className="space-y-3 text-xs"
+            >
+              <div>
+                <label className="block text-slate-400 font-bold mb-1">Headline (English) *</label>
+                <input
+                  type="text"
+                  required
+                  value={adminNewsForm.title_en}
+                  onChange={(e) => setAdminNewsForm({ ...adminNewsForm, title_en: e.target.value })}
+                  placeholder="e.g. New Traffic Guidelines at Raj Vihar Center"
+                  className="w-full px-3 py-2.5 bg-slate-950 border border-slate-700 rounded-xl text-white outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-slate-400 font-bold mb-1">Headline (Telugu - Optional)</label>
+                <input
+                  type="text"
+                  value={adminNewsForm.title_te}
+                  onChange={(e) => setAdminNewsForm({ ...adminNewsForm, title_te: e.target.value })}
+                  placeholder="Optional Telugu headline"
+                  className="w-full px-3 py-2.5 bg-slate-950 border border-slate-700 rounded-xl text-white outline-none"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-slate-400 font-bold mb-1">Category</label>
+                  <select
+                    value={adminNewsForm.category}
+                    onChange={(e) => setAdminNewsForm({ ...adminNewsForm, category: e.target.value })}
+                    className="w-full px-3 py-2.5 bg-slate-950 border border-slate-700 rounded-xl text-white outline-none"
+                  >
+                    <option value="City Update">City Update</option>
+                    <option value="Development">Development</option>
+                    <option value="Traffic & Civic">Traffic &amp; Civic</option>
+                    <option value="Business">Business</option>
+                    <option value="Education">Education</option>
+                    <option value="Culture">Culture</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-slate-400 font-bold mb-1">Source</label>
+                  <input
+                    type="text"
+                    value={adminNewsForm.source}
+                    onChange={(e) => setAdminNewsForm({ ...adminNewsForm, source: e.target.value })}
+                    className="w-full px-3 py-2.5 bg-slate-950 border border-slate-700 rounded-xl text-white outline-none"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="block text-slate-400 font-bold mb-1">News Summary / Body *</label>
+                <textarea
+                  rows={4}
+                  required
+                  value={adminNewsForm.summary_en}
+                  onChange={(e) => setAdminNewsForm({ ...adminNewsForm, summary_en: e.target.value })}
+                  placeholder="Write the full Kurnool news update..."
+                  className="w-full px-3 py-2.5 bg-slate-950 border border-slate-700 rounded-xl text-white outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-slate-400 font-bold mb-1">Image URL (Optional)</label>
+                <input
+                  type="url"
+                  value={adminNewsForm.imageUrl}
+                  onChange={(e) => setAdminNewsForm({ ...adminNewsForm, imageUrl: e.target.value })}
+                  placeholder="https://..."
+                  className="w-full px-3 py-2.5 bg-slate-950 border border-slate-700 rounded-xl text-white outline-none"
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setShowPostNewsModal(false)}
+                  className="px-4 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold rounded-xl"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={postingAdminNews}
+                  className="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl disabled:opacity-50"
+                >
+                  {postingAdminNews ? 'Publishing...' : 'Publish Live'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {/* ─── MODAL: HOW TO CREATE ADMIN EMAIL & PASSWORD ─────────────────── */}
       {showAdminHelpModal && (
@@ -4899,6 +5504,19 @@ export default function DedicatedAdminConsole() {
                 />
               </div>
 
+              <div>
+                <label className="block text-slate-400 font-bold mb-1">
+                  Location / Map Link (for Get Directions)
+                </label>
+                <input
+                  type="url"
+                  value={placeForm.mapUrl || ''}
+                  onChange={(e) => setPlaceForm({ ...placeForm, mapUrl: e.target.value })}
+                  placeholder="Paste Google Maps share link (e.g. https://maps.app.goo.gl/...)"
+                  className="w-full px-3 py-2.5 bg-slate-950 border border-slate-700 rounded-xl text-white outline-none"
+                />
+              </div>
+
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-slate-400 font-bold mb-1">Visiting Timings</label>
@@ -5102,7 +5720,7 @@ export default function DedicatedAdminConsole() {
                     }`}
                   >
                     <span className="block font-black text-xs">🛡️ Standard (6 Mo)</span>
-                    <span className="block text-[10px] text-slate-400 mt-0.5">180 Days • Verified Checkmark</span>
+                    <span className="block text-[10px] text-slate-400 mt-0.5">180 Days • Blue Checkmark</span>
                   </button>
                 </div>
               </div>

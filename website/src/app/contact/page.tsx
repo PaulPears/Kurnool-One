@@ -9,7 +9,7 @@ export const metadata = {
 
 export default function ContactPage() {
   return (
-    <div className="min-h-screen bg-slate-50 py-12 px-4 sm:px-6">
+    <div className="min-h-screen bg-slate-100 py-12 px-4 sm:px-6">
       <div className="max-w-4xl mx-auto space-y-6">
         <Link
           href="/"
@@ -44,8 +44,8 @@ export default function ContactPage() {
               <div className="space-y-2.5 text-xs text-slate-700">
                 <div className="flex items-center gap-2.5">
                   <Mail className="w-4 h-4 text-blue-600 shrink-0" />
-                  <a href="mailto:support@kurnoolone.com" className="font-bold hover:underline">
-                    support@kurnoolone.com
+                  <a href="mailto:kurnoolone1@gmail.com" className="font-bold hover:underline">
+                    kurnoolone1@gmail.com
                   </a>
                 </div>
                 <div className="flex items-start gap-2.5">
@@ -89,7 +89,7 @@ export default function ContactPage() {
               <div className="space-y-2 text-xs text-slate-700 bg-white p-3.5 rounded-xl border border-slate-200">
                 <p><strong>Officer:</strong> Resident Grievance Officer</p>
                 <p><strong>Designation:</strong> Compliance & Redressal Lead</p>
-                <p><strong>Email:</strong> <a href="mailto:grievance@kurnoolone.com" className="text-blue-600 font-bold hover:underline">grievance@kurnoolone.com</a></p>
+                <p><strong>Email:</strong> <a href="mailto:kurnoolone1@gmail.com" className="text-blue-600 font-bold hover:underline">kurnoolone1@gmail.com</a></p>
                 <p><strong>Turnaround:</strong> Grievance acknowledged within 24 hours, resolved within 15 days.</p>
               </div>
             </div>

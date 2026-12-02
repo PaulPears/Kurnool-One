@@ -1,8 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   View, Text, ScrollView, TextInput, TouchableOpacity,
   Alert, ActivityIndicator, StyleSheet, StatusBar, Linking, Share, Clipboard, BackHandler,
 } from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useLanguage } from '../context/LanguageContext';
@@ -34,17 +35,7 @@ export default function PartnerProgramScreen({ navigation }: any) {
 
   useEffect(() => {
     loadPartnerData();
-    const onBackPress = () => {
-      if (navigation.canGoBack()) {
-        navigation.goBack();
-      } else {
-        navigation.navigate('Main', { screen: 'Home' });
-      }
-      return true;
-    };
-    const sub = BackHandler.addEventListener('hardwareBackPress', onBackPress);
-    return () => sub.remove();
-  }, [navigation]);
+  }, []);
 
   const loadPartnerData = async () => {
     setLoading(true);
@@ -56,7 +47,7 @@ export default function PartnerProgramScreen({ navigation }: any) {
         try {
           const parsed = JSON.parse(stored);
           if (!uid) uid = parsed.uid || parsed.id;
-          userPhone = parsed.phone || '';
+          userPhone = String(parsed.phone || parsed.phoneNumber || '').replace(/\D/g, '').slice(-10);
           if (parsed.name && !fullName) setFullName(parsed.name);
         } catch { }
       }
@@ -75,8 +66,8 @@ export default function PartnerProgramScreen({ navigation }: any) {
           const data = docSnap.data();
           setIsPartner(true);
           setFullName(data.fullName || '');
-          setPhone(data.phone || userPhone);
-          setWhatsapp(data.whatsapp || userPhone);
+          setPhone(String(data.phone || userPhone || '').replace(/\D/g, '').slice(-10));
+          setWhatsapp(String(data.whatsapp || userPhone || '').replace(/\D/g, '').slice(-10));
           setArea(data.area || '');
           setUpiId(data.upiId || '');
           setPartnerCode(data.partnerCode || '');
@@ -153,39 +144,68 @@ export default function PartnerProgramScreen({ navigation }: any) {
 
     setSaving(true);
     try {
-      const uid = auth.currentUser?.uid || `partner_${phone.replace(/\D/g, '').slice(-10)}`;
-      let code = partnerCode;
-      if (!code || code === 'KNL-PARTNER') {
-        code = await generateUniqueCode();
+      const cleanPhone = phone.replace(/\D/g, '').slice(-10);
+      if (cleanPhone.length !== 10) {
+        Alert.alert(
+          language === 'en' ? 'Invalid Phone Number' : 'చెల్లని ఫోన్ నంబర్',
+          language === 'en' ? 'Please enter a valid 10-digit mobile number.' : 'దయచేసి సరైన 10 అంకెల మొబైల్ నంబర్‌ను నమోదు చేయండి.'
+        );
+        setSaving(false);
+        return;
       }
 
-      const partnerPayload = {
-        uid,
-        fullName: fullName.trim(),
-        phone: phone.trim(),
-        whatsapp: (whatsapp || phone).trim(),
-        area: area.trim() || 'Kurnool City',
-        upiId: upiId.trim(),
-        partnerCode: code,
-        status: 'active',
-        agreedToTerms: true,
-        agreedAt: new Date().toISOString(),
-        onboardedCount: onboardedCount || 0,
-        earnedCommission: earnedCommission || 0,
-        pendingCommission: pendingCommission || 0,
-        updatedAt: new Date().toISOString(),
-      };
+      const uid = auth.currentUser?.uid || `partner_${cleanPhone}`;
+      let code = partnerCode;
 
-      await setDoc(doc(db, 'partners', uid), partnerPayload, { merge: true });
-      setIsPartner(true);
-      setPartnerCode(code);
+      if (isPartner) {
+        // Update only editable partner profile fields (commission & code remain server/admin locked)
+        await setDoc(doc(db, 'partners', uid), {
+          fullName: fullName.trim(),
+          phone: cleanPhone,
+          whatsapp: (whatsapp ? whatsapp.replace(/\D/g, '').slice(-10) : '') || cleanPhone,
+          area: area.trim() || 'Kurnool City',
+          upiId: upiId.trim(),
+          updatedAt: new Date().toISOString(),
+        }, { merge: true });
 
-      Alert.alert(
-        language === 'en' ? 'Partner Profile Activated!' : 'పార్ట్‌నర్ ప్రొఫైల్ యాక్టివేట్ అయ్యింది!',
-        language === 'en'
-          ? `Congratulations! Your Partner Referral Code is: ${code}\nShare this code with local merchants to earn 25% commission on every registration.`
-          : `అభినందనలు! మీ పార్ట్‌నర్ కోడ్: ${code}\nస్థానిక వ్యాపారులతో పంచుకోండి, ప్రతి రిజిస్ట్రేషన్‌పై 25% కమీషన్ పొందండి.`
-      );
+        Alert.alert(
+          language === 'en' ? 'Details Updated!' : 'వివరాలు నవీకరించబడ్డాయి!',
+          language === 'en'
+            ? `Your Partner profile and UPI ID (${upiId.trim()}) have been updated.`
+            : `మీ పార్ట్‌నర్ వివరాలు మరియు UPI ID (${upiId.trim()}) నవీకరించబడ్డాయి.`
+        );
+      } else {
+        if (!code || code === 'KNL-PARTNER') {
+          code = await generateUniqueCode();
+        }
+        const partnerPayload = {
+          uid,
+          fullName: fullName.trim(),
+          phone: cleanPhone,
+          whatsapp: (whatsapp ? whatsapp.replace(/\D/g, '').slice(-10) : '') || cleanPhone,
+          area: area.trim() || 'Kurnool City',
+          upiId: upiId.trim(),
+          partnerCode: code,
+          status: 'active',
+          agreedToTerms: true,
+          agreedAt: new Date().toISOString(),
+          onboardedCount: 0,
+          earnedCommission: 0,
+          pendingCommission: 0,
+          updatedAt: new Date().toISOString(),
+        };
+
+        await setDoc(doc(db, 'partners', uid), partnerPayload, { merge: true });
+        setIsPartner(true);
+        setPartnerCode(code);
+
+        Alert.alert(
+          language === 'en' ? 'Partner Profile Activated!' : 'పార్ట్‌నర్ ప్రొఫైల్ యాక్టివేట్ అయ్యింది!',
+          language === 'en'
+            ? `Congratulations! Your Partner Referral Code is: ${code}\nShare this code with local shops & professionals to earn ₹50–₹250 per paid listing + renewal rewards.`
+            : `అభినందనలు! మీ పార్ట్‌నర్ కోడ్: ${code}\nస్థానిక వ్యాపారులు & నిపుణులతో పంచుకోండి, ప్రతి పెయిడ్ లిస్టింగ్‌పై ₹50–₹250 కమీషన్ పొందండి.`
+        );
+      }
     } catch (e: any) {
       Alert.alert('Error', e.message || 'Failed to save partner details');
     } finally {
@@ -196,8 +216,8 @@ export default function PartnerProgramScreen({ navigation }: any) {
   const handleSharePartnerLink = async () => {
     const code = partnerCode || 'KNL-ONE';
     const message = language === 'en'
-      ? `🚀 Grow your business in Kurnool with Kurnool One App!\nGet your shop or professional services listed to receive calls and customers across the city.\n\n👉 Register with Partner Code: *${code}* to get Instant Verification!\n📲 Download App: https://play.google.com/store/apps/details?id=com.kurnoolone.app`
-      : `🚀 కర్నూలు వన్ యాప్‌లో మీ వ్యాపారం లేదా సర్వీసులను నమోదు చేసుకోండి!\nరోజూ వందలాది కస్టమర్ల కాల్స్ పొందండి.\n\n👉 నా పార్ట్‌నర్ కోడ్: *${code}* తో రిజిస్టర్ చేసుకోండి!\n📲 డౌన్‌లోడ్ చేయండి: https://play.google.com/store/apps/details?id=com.kurnoolone.app`;
+      ? `🚀 Grow your business in Kurnool with Kurnool One App!\nGet your shop or professional services listed to receive calls and customers across the city.\n\n👉 Register with Partner Code: *${code}* to get Instant Verification!\n📲 Download App: https://play.google.com/store/apps/details?id=com.kurnoolone`
+      : `🚀 కర్నూలు వన్ యాప్‌లో మీ వ్యాపారం లేదా సర్వీసులను నమోదు చేసుకోండి!\nరోజూ వందలాది కస్టమర్ల కాల్స్ పొందండి.\n\n👉 నా పార్ట్‌నర్ కోడ్: *${code}* తో రిజిస్టర్ చేసుకోండి!\n📲 డౌన్‌లోడ్ చేయండి: https://play.google.com/store/apps/details?id=com.kurnoolone`;
 
     try {
       await Share.share({ message });
@@ -248,12 +268,12 @@ export default function PartnerProgramScreen({ navigation }: any) {
             <Text style={styles.badgePillText}>OFFICIAL PARTNER PROGRAM</Text>
           </View>
           <Text style={styles.heroTitle}>
-            {language === 'en' ? 'Earn 25% – 30% Commission' : 'ప్రతి షాపుపై 25% – 30% కమీషన్'}
+            {language === 'en' ? 'Earn Up to ₹250 Per Listing' : 'ప్రతి లిస్టింగ్‌పై ₹250 వరకు కమీషన్'}
           </Text>
           <Text style={styles.heroDesc}>
             {language === 'en'
-              ? 'Onboard local shops, supermarkets, restaurants, doctors, plumbers & electricians in your area. Commission is paid directly to your UPI ID.'
-              : 'కర్నూలులోని మీ ఏరియా షాపులు, డాక్టర్లు, ప్లంబర్లు, ఎలక్ట్రీషియన్లను యాప్‌లో చేర్పించి నేరుగా మీ UPI ఖాతాలోకి నగదు అందుకోండి.'}
+              ? 'Onboard local shops, supermarkets, restaurants, doctors, plumbers & electricians in your area. Earn ₹50–₹250 per new paid listing + renewal rewards, paid monthly to your UPI ID.'
+              : 'కర్నూలులోని మీ ఏరియా షాపులు, డాక్టర్లు, ప్లంబర్లు, ఎలక్ట్రీషియన్లను యాప్‌లో చేర్పించి ప్రతి పెయిడ్ లిస్టింగ్‌పై ₹50–₹250 + రెన్యూవల్ బోనస్ నెలవారీ UPI ద్వారా పొందండి.'}
           </Text>
         </View>
 
@@ -472,7 +492,7 @@ export default function PartnerProgramScreen({ navigation }: any) {
           <View style={styles.tableRow}>
             <View style={{ flex: 1 }}>
               <Text style={styles.planName}>Standard Business (6 Months)</Text>
-              <Text style={styles.planSub}>₹399 subscription</Text>
+              <Text style={styles.planSub}>₹399 subscription • ₹50 on renewal</Text>
             </View>
             <Text style={styles.commissionAmt}>₹100</Text>
           </View>
@@ -480,7 +500,7 @@ export default function PartnerProgramScreen({ navigation }: any) {
           <View style={[styles.tableRow, { backgroundColor: '#ECFDF5', borderRadius: 8, paddingHorizontal: 8 }]}>
             <View style={{ flex: 1 }}>
               <Text style={[styles.planName, { color: '#065F46' }]}>👑 Yearly Featured Business</Text>
-              <Text style={styles.planSub}>₹999 / 1 Year subscription</Text>
+              <Text style={styles.planSub}>₹999 / 1 Year • ₹150 on renewal</Text>
             </View>
             <Text style={[styles.commissionAmt, { color: '#059669', fontSize: 16 }]}>₹250</Text>
           </View>
@@ -488,7 +508,7 @@ export default function PartnerProgramScreen({ navigation }: any) {
           <View style={styles.tableRow}>
             <View style={{ flex: 1 }}>
               <Text style={styles.planName}>Standard Professional (6 Months)</Text>
-              <Text style={styles.planSub}>₹199 subscription</Text>
+              <Text style={styles.planSub}>₹199 subscription • ₹25 on renewal</Text>
             </View>
             <Text style={styles.commissionAmt}>₹50</Text>
           </View>
@@ -496,7 +516,7 @@ export default function PartnerProgramScreen({ navigation }: any) {
           <View style={styles.tableRow}>
             <View style={{ flex: 1 }}>
               <Text style={styles.planName}>Professional Elite (1 Year)</Text>
-              <Text style={styles.planSub}>₹499 subscription</Text>
+              <Text style={styles.planSub}>₹499 subscription • ₹75 on renewal</Text>
             </View>
             <Text style={styles.commissionAmt}>₹150</Text>
           </View>
@@ -599,6 +619,7 @@ export default function PartnerProgramScreen({ navigation }: any) {
           <TextInput
             style={styles.input}
             placeholder="e.g. Suresh Kumar"
+            maxLength={60}
             value={fullName}
             onChangeText={setFullName}
           />
@@ -617,6 +638,7 @@ export default function PartnerProgramScreen({ navigation }: any) {
           <TextInput
             style={styles.input}
             placeholder="e.g. B Camp, NR Peta, Joharapuram"
+            maxLength={80}
             value={area}
             onChangeText={setArea}
           />
@@ -626,6 +648,7 @@ export default function PartnerProgramScreen({ navigation }: any) {
             style={styles.input}
             placeholder="e.g. yourname@oksbi or 9848012345@ybl"
             autoCapitalize="none"
+            maxLength={80}
             value={upiId}
             onChangeText={setUpiId}
           />
@@ -657,9 +680,17 @@ export default function PartnerProgramScreen({ navigation }: any) {
             <View style={{ flex: 1 }}>
               <Text style={{ fontSize: 12, color: '#92400E', fontWeight: '700', lineHeight: 17 }}>
                 {language === 'en'
-                  ? 'I agree to the Kurnool One Partner Terms, Commission Model (25% on first paid listings, 10% on renewals) and Monthly Bank Settlement Policy.'
-                  : 'నేను కర్నూలు వన్ పార్ట్‌నర్ నిబంధనలు, కమీషన్ విధానం (మొదటి చెల్లింపుపై 25%, పునరుద్ధరణలపై 10%) మరియు నెలవారీ బ్యాంక్ చెల్లింపు నిబంధనలను అంగీకరిస్తున్నాను.'}
+                  ? 'I agree to the Kurnool One Partner Terms, Tiered Commission Model (₹50–₹250 on new paid listings, ₹25–₹150 on renewals) and Monthly UPI Settlement Policy.'
+                  : 'నేను కర్నూలు వన్ పార్ట్‌నర్ నిబంధనలు, కమీషన్ విధానం (కొత్త పెయిడ్ లిస్టింగ్‌లపై ₹50–₹250, రెన్యూవల్‌లపై ₹25–₹150) మరియు నెలవారీ UPI చెల్లింపు నిబంధనలను అంగీకరిస్తున్నాను.'}
               </Text>
+              <TouchableOpacity
+                onPress={() => Linking.openURL('https://kurnoolone.com/partner-terms').catch(() => {})}
+                style={{ marginTop: 6 }}
+              >
+                <Text style={{ fontSize: 12, color: '#2563EB', fontWeight: '800', textDecorationLine: 'underline' }}>
+                  {language === 'en' ? 'Read Kurnool One Partner Terms & Conditions ↗' : 'కర్నూలు వన్ పార్ట్‌నర్ నిబంధనలు చదవండి ↗'}
+                </Text>
+              </TouchableOpacity>
             </View>
           </TouchableOpacity>
 
@@ -680,16 +711,34 @@ export default function PartnerProgramScreen({ navigation }: any) {
           </TouchableOpacity>
         </View>
 
+        {/* Cash Collection Disclaimer */}
+        <View style={{ backgroundColor: '#FEF2F2', borderWidth: 1, borderColor: '#FECACA', borderRadius: 14, padding: 12, marginBottom: 14 }}>
+          <Text style={{ fontSize: 12, fontWeight: '800', color: '#991B1B', marginBottom: 4 }}>
+            ⚠️ Important Payment & Cash Policy
+          </Text>
+          <Text style={{ fontSize: 11, color: '#7F1D1D', lineHeight: 16 }}>
+            All Kurnool One listing payments must be made ONLY inside the official Kurnool One App or Website via Razorpay. Kurnool One is NOT responsible if any Partner or individual collects cash or direct UPI transfers in our name.
+          </Text>
+        </View>
+
         {/* FAQ Section */}
         <View style={styles.faqCard}>
           <Text style={styles.faqTitle}>Frequently Asked Questions</Text>
+          <Text style={styles.faqQ}>How much commission do I earn on new listings and renewals?</Text>
+          <Text style={styles.faqA}>
+            You earn ₹100 on Standard Business (₹399), ₹250 on Yearly Featured Business (₹999), ₹50 on Standard Professional (₹199), and ₹150 on Professional Elite (₹499). On renewals, you earn ₹50 (Biz Standard), ₹150 (Biz Featured), ₹25 (Pro Standard), and ₹75 (Pro Elite).
+          </Text>
           <Text style={styles.faqQ}>When will I receive my commission payout?</Text>
           <Text style={styles.faqA}>
-            Commissions are transferred directly to your registered UPI ID within 24 hours after the merchant's subscription is verified by the admin desk.
+            Commission payouts are settled monthly (after 1 month) directly to your registered UPI ID once the merchant's paid subscription is verified by the Kurnool One admin desk.
           </Text>
           <Text style={styles.faqQ}>Who can become a Kurnool One Partner?</Text>
           <Text style={styles.faqA}>
-            Any citizen, student, local entrepreneur, or marketing executive living in Kurnool who wants to earn part-time or full-time income onboarding local shops.
+            Any citizen, student, homemaker (housewife), local entrepreneur, or marketing executive in Kurnool who wants to earn part-time or full-time income by helping local businesses and skilled professionals go digital.
+          </Text>
+          <Text style={styles.faqQ}>Can I update my UPI ID later?</Text>
+          <Text style={styles.faqA}>
+            Yes, you can update your UPI ID anytime from this screen. All future payouts will be sent to your updated UPI ID.
           </Text>
         </View>
       </ScrollView>

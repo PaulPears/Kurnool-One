@@ -92,6 +92,14 @@ frontend/*.png
 .DS_Store
 Thumbs.db
 
+# Keystores, signing secrets & Firebase Admin credentials
+*.keystore
+*.jks
+keystore.properties
+frontend/android/keystore.properties
+*serviceAccount*.json
+*firebase-adminsdk*.json
+
 # Temporary user archives
 DELETE LATER/
 

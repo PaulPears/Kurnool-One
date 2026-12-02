@@ -23,22 +23,75 @@ import {
   Video,
   DollarSign,
   Award,
+  Tag,
+  ShoppingBag,
+  Trash2,
+  Upload,
+  Lock,
 } from 'lucide-react';
 import {
-  fetchMyProfessionalProfile,
+  fetchMyProfessionalProfiles,
   updateProfessionalProfile,
   uploadProfessionalAvatar,
+  createBusinessOffer,
+  deleteBusinessOffer,
+  fetchOffersByEntity,
+  fetchMyLeads,
+  fetchMarketplaceByEntity,
+  createMarketplaceItem,
+  deleteMarketplaceItem,
+  deleteProfessional,
+  uploadMediaFile,
   ProfessionalItem,
+  OfferItem,
+  LeadItem,
+  MarketplaceItem,
   PROFESSIONAL_CATEGORIES,
 } from '@/services/directoryService';
 import { useAuth } from '@/context/AuthContext';
+import { launchWebRazorpayUpgrade } from '@/utils/webRazorpay';
 
-type ProTab = 'overview' | 'rates' | 'plan';
+type ProTab = 'overview' | 'rates' | 'offers' | 'products' | 'plan';
+
+const PRO_DISCOUNT_CHIPS = [
+  'FREE INSPECTION',
+  'FREE VISIT',
+  'FLAT 20% OFF',
+  'FLAT 10% OFF',
+  '₹100 OFF',
+  'FIRST SERVICE DEAL',
+  'FREE CONSULTATION',
+  'FESTIVAL SPECIAL',
+];
+
+const PRO_BAZAAR_CATEGORIES = [
+  'Tools & Equipment',
+  'Electronics',
+  'Appliances',
+  'Mobiles & Tablets',
+  'Furniture & Home',
+  'Other',
+];
+
+function formatProDateLabel(dateStr: string): string {
+  if (!dateStr) return '';
+  const d = new Date(`${dateStr}T23:59:59`);
+  if (Number.isNaN(d.getTime())) return dateStr;
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  return `Valid till ${d.getDate()} ${months[d.getMonth()]}, ${d.getFullYear()}`;
+}
+
+function getProIsoDateDaysFromNow(days: number): string {
+  const d = new Date();
+  d.setDate(d.getDate() + days);
+  return d.toISOString().split('T')[0];
+}
 
 export default function ProfessionalDashboardPage() {
   const router = useRouter();
   const { user, loading: authLoading, logout } = useAuth();
   const [activeTab, setActiveTab] = useState<ProTab>('overview');
+  const [profiles, setProfiles] = useState<ProfessionalItem[]>([]);
   const [profile, setProfile] = useState<ProfessionalItem | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -61,6 +114,200 @@ export default function ProfessionalDashboardPage() {
   const [saving, setSaving] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
+
+  // Paid plan state, Offers, Leads & Bazaar Products
+  const [myOffers, setMyOffers] = useState<OfferItem[]>([]);
+  const [myLeads, setMyLeads] = useState<LeadItem[]>([]);
+  const [myProducts, setMyProducts] = useState<MarketplaceItem[]>([]);
+  const [offerTitle, setOfferTitle] = useState('');
+  const [discountTag, setDiscountTag] = useState('FREE INSPECTION');
+  const [offerPrice, setOfferPrice] = useState('');
+  const [validUntilDateStr, setValidUntilDateStr] = useState('');
+  const [offerBannerFile, setOfferBannerFile] = useState<File | null>(null);
+  const [savingOffer, setSavingOffer] = useState(false);
+  const [upgradingPlan, setUpgradingPlan] = useState<string | null>(null);
+  const [uploadingPortfolio, setUploadingPortfolio] = useState(false);
+  const [operatingHours, setOperatingHours] = useState<Record<string, { open: string; close: string; closed: boolean }>>({
+    monday: { open: '09:00', close: '20:00', closed: false },
+    tuesday: { open: '09:00', close: '20:00', closed: false },
+    wednesday: { open: '09:00', close: '20:00', closed: false },
+    thursday: { open: '09:00', close: '20:00', closed: false },
+    friday: { open: '09:00', close: '20:00', closed: false },
+    saturday: { open: '09:00', close: '20:00', closed: false },
+    sunday: { open: '10:00', close: '18:00', closed: true },
+  });
+  const [offerSuccess, setOfferSuccess] = useState(false);
+  const [prodTitle, setProdTitle] = useState('');
+  const [prodPrice, setProdPrice] = useState('');
+  const [prodCategory, setProdCategory] = useState('Tools & Equipment');
+  const [prodDesc, setProdDesc] = useState('');
+  const [prodFile, setProdFile] = useState<File | null>(null);
+  const [savingProd, setSavingProd] = useState(false);
+
+  const isProExpired = profile?.planExpiresAt ? new Date(profile.planExpiresAt).getTime() < Date.now() : false;
+  const isProElite = Boolean(
+    profile && !isProExpired && (
+      profile.tier === 'featured' ||
+      profile.tier === 'premium' ||
+      profile.planId === 'pro_elite' ||
+      profile.planId === 'pro_premium' ||
+      profile.planId === 'yearly'
+    )
+  );
+  const isProPaidActive = Boolean(
+    profile && !isProExpired && (
+      isProElite ||
+      profile.tier === 'standard' ||
+      profile.paymentStatus === 'paid' ||
+      profile.planId === 'pro_standard'
+    )
+  );
+  const proBazaarLimit = isProElite ? 50 : isProPaidActive ? 15 : 0;
+
+  useEffect(() => {
+    if (profile?.id) {
+      Promise.all([
+        fetchOffersByEntity(profile.id),
+        fetchMyLeads(user?.uid, profile.id),
+        fetchMarketplaceByEntity('proId', profile.id),
+      ]).then(([offs, lds, prods]) => {
+        setMyOffers(offs || []);
+        setMyLeads(lds || []);
+        setMyProducts(prods || []);
+      }).catch(() => {});
+    }
+  }, [profile?.id, user?.uid]);
+
+  const handleCreateProOffer = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!profile || !offerTitle.trim()) return;
+    if (!isProPaidActive) {
+      alert('Upgrade to Standard Pro (₹199) or Elite Pro (₹499) to post service offers.');
+      return;
+    }
+    if (!validUntilDateStr) {
+      alert('Please select an Offer Expiry Date using the Calendar or quick presets.');
+      return;
+    }
+    setSavingOffer(true);
+    setOfferSuccess(false);
+    try {
+      let bannerUrl = profile.avatarUrl || '';
+      if (offerBannerFile) {
+        bannerUrl = await uploadMediaFile(offerBannerFile, 'offers');
+      }
+      const expIso = new Date(`${validUntilDateStr}T23:59:59`).toISOString();
+      await createBusinessOffer({
+        businessId: profile.id,
+        businessName: profile.fullName,
+        ownerUid: user?.uid || '',
+        title_en: offerTitle.trim(),
+        description_en: `Special service offer by ${profile.fullName} (${profile.category}). Call to book service.`,
+        discountText: discountTag.trim(),
+        offerPrice: offerPrice.trim() ? (offerPrice.trim().startsWith('₹') ? offerPrice.trim() : `₹${offerPrice.trim()}`) : '',
+        validUntil: formatProDateLabel(validUntilDateStr),
+        expiresAt: expIso,
+        bannerUrl,
+        images: bannerUrl ? [bannerUrl] : [],
+        phone: profile.phone,
+        category: profile.category,
+      });
+      setOfferTitle('');
+      setOfferPrice('');
+      setValidUntilDateStr('');
+      setOfferBannerFile(null);
+      setOfferSuccess(true);
+      const refreshed = await fetchOffersByEntity(profile.id);
+      setMyOffers(refreshed);
+      setTimeout(() => setOfferSuccess(false), 4000);
+    } catch {
+      alert('Failed to publish service offer.');
+    } finally {
+      setSavingOffer(false);
+    }
+  };
+
+  const handleDeleteProOffer = async (offerId: string) => {
+    if (!confirm('Delete this offer?')) return;
+    try {
+      await deleteBusinessOffer(offerId);
+      setMyOffers((prev) => prev.filter((o) => o.id !== offerId));
+    } catch {
+      alert('Failed to delete offer.');
+    }
+  };
+
+  const handleCreateProProduct = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!profile || !prodTitle.trim() || !prodPrice.trim()) return;
+    if (!isProPaidActive) {
+      alert('Upgrade to Standard Pro or Elite Pro to list items on Kurnool Bazaar.');
+      return;
+    }
+    if (myProducts.length >= proBazaarLimit) {
+      alert(`Plan limit reached (${proBazaarLimit} items).`);
+      return;
+    }
+    setSavingProd(true);
+    try {
+      let imageUrl = '';
+      if (prodFile) {
+        imageUrl = await uploadMediaFile(prodFile, 'marketplace');
+      }
+      await createMarketplaceItem({
+        title_en: prodTitle.trim(),
+        title_te: prodTitle.trim(),
+        price: prodPrice.trim().startsWith('₹') ? prodPrice.trim() : `₹${prodPrice.trim()}`,
+        category: prodCategory,
+        sellerName: profile.fullName,
+        sellerUid: user?.uid || '',
+        sellerPhone: profile.phone,
+        sellerWhatsapp: profile.whatsapp || profile.phone,
+        area: profile.serviceAreas?.[0] || 'Kurnool',
+        condition: 'Service / Tool Item',
+        postedDate: 'Just now',
+        imageUrl,
+        images: imageUrl ? [imageUrl] : [],
+        description: prodDesc.trim() || `Listed by ${profile.fullName} (${profile.category}).`,
+        status: 'active',
+        sourceType: 'professional',
+        proId: profile.id,
+        proName: profile.fullName,
+      });
+      setProdTitle('');
+      setProdPrice('');
+      setProdDesc('');
+      setProdFile(null);
+      const refreshed = await fetchMarketplaceByEntity('proId', profile.id);
+      setMyProducts(refreshed);
+    } catch {
+      alert('Failed to post item.');
+    } finally {
+      setSavingProd(false);
+    }
+  };
+
+  const handleDeleteProProduct = async (itemId: string) => {
+    if (!confirm('Remove this item from Kurnool Bazaar?')) return;
+    try {
+      await deleteMarketplaceItem(itemId);
+      setMyProducts((prev) => prev.filter((p) => p.id !== itemId));
+    } catch {
+      alert('Failed to remove item.');
+    }
+  };
+
+  const handleDeleteProListing = async () => {
+    if (!profile) return;
+    if (!confirm(`Permanently delete your professional profile "${profile.fullName}"?`)) return;
+    try {
+      await deleteProfessional(profile.id);
+      setProfile(null);
+      alert('Professional profile deleted.');
+    } catch {
+      alert('Failed to delete profile.');
+    }
+  };
 
   const handleAvatarFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -85,27 +332,35 @@ export default function ProfessionalDashboardPage() {
     }
   }, [user, authLoading]);
 
+  const applyProfileToForm = (p: ProfessionalItem) => {
+    setProfile(p);
+    setFullName(p.fullName || '');
+    setPhone(p.phone || '');
+    setWhatsapp(p.whatsapp || '');
+    setExperienceYears(p.experienceYears || 3);
+    setServiceAreas(Array.isArray(p.serviceAreas) ? p.serviceAreas.join(', ') : 'All Kurnool');
+    setVisitingCharges(p.visitingCharges || '₹150');
+    setHourlyRate(p.hourlyRate || '');
+    setAvatarUrl(p.avatarUrl || '');
+    setInstagramUrl(p.instagramUrl || '');
+    setYoutubeUrl(p.youtubeUrl || '');
+    setLinkedinUrl(p.linkedinUrl || '');
+    setTwitterUrl(p.twitterUrl || '');
+    setFacebookUrl(p.facebookUrl || '');
+    setWebsiteUrl(p.websiteUrl || '');
+    setDescription(p.description || '');
+    if ((p as any).operatingHours) {
+      setOperatingHours((p as any).operatingHours);
+    }
+  };
+
   const loadProfile = async (uid: string) => {
     setLoading(true);
     try {
-      const p = await fetchMyProfessionalProfile(uid);
-      if (p) {
-        setProfile(p);
-        setFullName(p.fullName || '');
-        setPhone(p.phone || '');
-        setWhatsapp(p.whatsapp || '');
-        setExperienceYears(p.experienceYears || 3);
-        setServiceAreas(Array.isArray(p.serviceAreas) ? p.serviceAreas.join(', ') : 'All Kurnool');
-        setVisitingCharges(p.visitingCharges || '₹150');
-        setHourlyRate(p.hourlyRate || '');
-        setAvatarUrl(p.avatarUrl || '');
-        setInstagramUrl(p.instagramUrl || '');
-        setYoutubeUrl(p.youtubeUrl || '');
-        setLinkedinUrl(p.linkedinUrl || '');
-        setTwitterUrl(p.twitterUrl || '');
-        setFacebookUrl(p.facebookUrl || '');
-        setWebsiteUrl(p.websiteUrl || '');
-        setDescription(p.description || '');
+      const list = await fetchMyProfessionalProfiles(uid);
+      setProfiles(list);
+      if (list.length > 0) {
+        applyProfileToForm(list[0]);
       }
     } catch (err) {
       console.error(err);
@@ -137,7 +392,8 @@ export default function ProfessionalDashboardPage() {
         facebookUrl: facebookUrl.trim() || undefined,
         websiteUrl: websiteUrl.trim() || undefined,
         description: description.trim(),
-      });
+        operatingHours,
+      } as any);
       setSaveSuccess(true);
       setTimeout(() => setSaveSuccess(false), 4000);
     } catch (err) {
@@ -157,7 +413,7 @@ export default function ProfessionalDashboardPage() {
             <Briefcase className="w-8 h-8" />
           </div>
           <div>
-            <h2 className="text-2xl font-black text-slate-900 tracking-tight">Professional Portal Access</h2>
+            <h2 className="text-2xl font-black text-slate-900 tracking-tight">Manage Professional Profile</h2>
             <p className="text-slate-600 text-sm mt-1">
               Please sign in with your professional account to manage your profile, rates, and client leads.
             </p>
@@ -167,7 +423,7 @@ export default function ProfessionalDashboardPage() {
               href="/professional/login"
               className="w-full flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-sm shadow-md transition-all"
             >
-              Sign In to Professional Portal
+              Sign In to Manage Professional
             </Link>
 
           </div>
@@ -188,8 +444,41 @@ export default function ProfessionalDashboardPage() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 py-8 px-4 sm:px-6">
+    <div className="min-h-screen bg-slate-100 py-8 px-4 sm:px-6">
       <div className="max-w-7xl mx-auto space-y-6">
+
+        {/* Multi-Professional Switcher Bar (App Parity) */}
+        <div className="bg-teal-700 text-white rounded-3xl p-4 sm:p-5 shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-[11px] font-black uppercase tracking-wider text-teal-200 mr-1 whitespace-nowrap">
+              My Pro Profiles ({profiles.length}):
+            </span>
+            {profiles.map((p) => {
+              const isSelected = profile?.id === p.id;
+              return (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => applyProfileToForm(p)}
+                  className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer whitespace-nowrap ${
+                    isSelected
+                      ? 'bg-white text-teal-800 shadow-sm'
+                      : 'bg-teal-600/70 hover:bg-teal-600 text-teal-100 border border-teal-400/40'
+                  }`}
+                >
+                  {p.fullName} ({p.category})
+                </button>
+              );
+            })}
+          </div>
+          <Link
+            href="/register-professional"
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs transition shrink-0 whitespace-nowrap self-start sm:self-auto"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>Add Another Pro Profile</span>
+          </Link>
+        </div>
         
         {/* Top Profile Header Card */}
         <div className="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -200,7 +489,7 @@ export default function ProfessionalDashboardPage() {
             <div>
               <div className="flex items-center gap-2">
                 <span className="text-[11px] font-black uppercase tracking-wider text-teal-700 bg-teal-50 px-2.5 py-0.5 rounded-full border border-teal-100">
-                  Professional Portal
+                  Manage Professional
                 </span>
                 <span className="text-xs text-slate-400 font-medium">• {user?.email}</span>
               </div>
@@ -214,23 +503,28 @@ export default function ProfessionalDashboardPage() {
           </div>
 
           <div className="flex items-center gap-3 flex-wrap">
-            <Link
-              href="/register-professional"
-              className="inline-flex items-center gap-2 py-2 px-3.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-all"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              {profile ? 'Update Listing' : 'Create Profile'}
-            </Link>
-            <Link
-              href="/directory?tab=professionals"
-              className="inline-flex items-center gap-2 py-2 px-3.5 rounded-xl bg-teal-50 hover:bg-teal-100 text-teal-800 text-xs font-bold transition-all"
-            >
-              <ExternalLink className="w-3.5 h-3.5" />
-              Browse Professionals
-            </Link>
+            {profile?.planExpiresAt && (
+              <span className={`px-3 py-1.5 rounded-xl text-xs font-bold border whitespace-nowrap ${
+                isProExpired
+                  ? 'bg-rose-50 text-rose-700 border-rose-200'
+                  : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+              }`}>
+                {isProExpired ? `Expired: ${profile.planExpiresAt}` : `Valid till: ${profile.planExpiresAt}`}
+              </span>
+            )}
+            {profile && (
+              <Link
+                href={`/professional/${profile.id}`}
+                target="_blank"
+                className="inline-flex items-center gap-2 py-2 px-3.5 rounded-xl bg-teal-50 hover:bg-teal-100 text-teal-800 text-xs font-bold transition-all whitespace-nowrap"
+              >
+                <ExternalLink className="w-3.5 h-3.5" />
+                View Public Profile
+              </Link>
+            )}
             <button
               onClick={logout}
-              className="inline-flex items-center gap-2 py-2 px-3.5 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 text-xs font-bold transition-all"
+              className="inline-flex items-center gap-2 py-2 px-3.5 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 text-xs font-bold transition-all cursor-pointer whitespace-nowrap"
             >
               <LogOut className="w-3.5 h-3.5" />
               Sign Out
@@ -259,6 +553,8 @@ export default function ProfessionalDashboardPage() {
           {[
             { id: 'overview', label: 'Leads & Performance', icon: Eye },
             { id: 'rates', label: 'Profile, Rates & Links', icon: Edit3 },
+            { id: 'offers', label: `Offers (${myOffers.length})`, icon: Tag },
+            { id: 'products', label: `Bazaar Items (${myProducts.length})`, icon: ShoppingBag },
             { id: 'plan', label: 'Subscription Plan', icon: Award },
           ].map((tab) => (
             <button
@@ -285,7 +581,7 @@ export default function ProfessionalDashboardPage() {
                   <span className="text-xs font-bold uppercase tracking-wider">Profile Views</span>
                   <Eye className="w-4 h-4 text-teal-600" />
                 </div>
-                <div className="text-2xl font-black text-slate-900">86</div>
+                <div className="text-2xl font-black text-slate-900">{(profile as any)?.viewCount || 0}</div>
                 <p className="text-[11px] text-teal-600 font-semibold mt-1">Direct search appearances</p>
               </div>
 
@@ -294,7 +590,7 @@ export default function ProfessionalDashboardPage() {
                   <span className="text-xs font-bold uppercase tracking-wider">Phone Inquiries</span>
                   <Phone className="w-4 h-4 text-emerald-600" />
                 </div>
-                <div className="text-2xl font-black text-slate-900">14</div>
+                <div className="text-2xl font-black text-slate-900">{(profile as any)?.callCount || 0}</div>
                 <p className="text-[11px] text-slate-500 font-medium mt-1">Client phone taps</p>
               </div>
 
@@ -303,7 +599,7 @@ export default function ProfessionalDashboardPage() {
                   <span className="text-xs font-bold uppercase tracking-wider">WhatsApp Consults</span>
                   <MessageCircle className="w-4 h-4 text-teal-600" />
                 </div>
-                <div className="text-2xl font-black text-slate-900">11</div>
+                <div className="text-2xl font-black text-slate-900">{(profile as any)?.whatsappCount || 0}</div>
                 <p className="text-[11px] text-slate-500 font-medium mt-1">Bookings initiated</p>
               </div>
 
@@ -313,28 +609,84 @@ export default function ProfessionalDashboardPage() {
                   <Star className="w-4 h-4 text-amber-500 fill-amber-500" />
                 </div>
                 <div className="text-2xl font-black text-slate-900 flex items-center gap-1.5">
-                  {profile?.ratingAvg || 5.0}
-                  <span className="text-xs font-medium text-slate-400">({profile?.ratingCount || 1} review)</span>
+                  {profile?.ratingCount ? Number(profile.ratingAvg || 0).toFixed(1) : '—'}
+                  <span className="text-xs font-medium text-slate-400">({profile?.ratingCount || 0} reviews)</span>
                 </div>
                 <p className="text-[11px] text-emerald-600 font-semibold mt-1">Top rated expert</p>
               </div>
             </div>
 
-            {/* Category Banner */}
-            <div className="bg-teal-50/70 border border-teal-100 rounded-3xl p-6">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-teal-600 text-white flex items-center justify-center font-bold">
-                  <ShieldCheck className="w-5 h-5" />
-                </div>
-                <div>
-                  <h3 className="text-sm font-bold text-teal-950">
-                    Listed on Kurnool One Professionals
-                  </h3>
-                  <p className="text-xs text-teal-700 mt-0.5">
-                    Your services are discoverable by residents across all Kurnool mandals and localities.
-                  </p>
-                </div>
+            {/* Live Client Leads (Gated to Paid Plans) */}
+            <div className="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm space-y-4">
+              <div className="flex items-center justify-between">
+                <h3 className="text-base font-black text-slate-900">Live Client Leads ({myLeads.length})</h3>
+                <span className={`text-[11px] font-black px-2.5 py-1 rounded-full ${isProPaidActive ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-amber-50 text-amber-700 border border-amber-200'}`}>
+                  {isProPaidActive ? 'ACTIVE PAID' : 'LOCKED (FREE PLAN)'}
+                </span>
               </div>
+              {!isProPaidActive ? (
+                <div className="p-5 rounded-2xl bg-amber-50/70 border border-amber-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                  <div className="flex items-start gap-3">
+                    <Lock className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+                    <p className="text-xs text-amber-900 font-semibold">
+                      Upgrade to Standard Pro (₹199 / 6mo) or Elite Pro (₹499 / 1yr) to unlock Live Client Leads.
+                    </p>
+                  </div>
+                  <button onClick={() => setActiveTab('plan')} className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs shrink-0 cursor-pointer">
+                    View Plans →
+                  </button>
+                </div>
+              ) : myLeads.length === 0 ? (
+                <p className="text-xs text-slate-500 py-4 text-center">No client leads recorded yet.</p>
+              ) : (
+                <div className="divide-y divide-slate-100">
+                  {[...myLeads]
+                    .sort((a: any, b: any) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0))
+                    .slice(0, 20)
+                    .map((lead) => {
+                      const leadName = lead.citizenName || lead.userName || 'Kurnool Client';
+                      const leadPhone = lead.citizenPhone || lead.userPhone || '';
+                      const cleanDigits = String(leadPhone).replace(/\D/g, '').slice(-10);
+                      return (
+                        <div key={lead.id} className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                          <div>
+                            <span className="font-bold text-slate-900">{leadName}</span>
+                            <span className="ml-2 px-2 py-0.5 rounded-full bg-teal-50 text-teal-700 font-bold uppercase text-[10px]">
+                              {lead.actionType || 'inquiry'}
+                            </span>
+                            {lead.citizenArea && (
+                              <span className="ml-2 text-slate-400">• {lead.citizenArea}</span>
+                            )}
+                          </div>
+                          <div className="flex items-center gap-2">
+                            {leadPhone ? (
+                              <>
+                                <a
+                                  href={`tel:${leadPhone}`}
+                                  className="px-2.5 py-1 rounded-lg bg-teal-600 hover:bg-teal-700 text-white font-bold text-[11px] whitespace-nowrap"
+                                >
+                                  Call {leadPhone}
+                                </a>
+                                {cleanDigits.length === 10 && (
+                                  <a
+                                    href={`https://wa.me/91${cleanDigits}?text=${encodeURIComponent(`Hi ${leadName}, thank you for contacting ${profile?.fullName || 'me'} on Kurnool One!`)}`}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] whitespace-nowrap"
+                                  >
+                                    WhatsApp
+                                  </a>
+                                )}
+                              </>
+                            ) : (
+                              <span className="text-slate-400 font-mono">—</span>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                </div>
+              )}
             </div>
           </div>
         )}
@@ -632,6 +984,154 @@ export default function ProfessionalDashboardPage() {
                 />
               </div>
 
+              {/* Multi-Photo Work Portfolio Uploader (Paid Plan Gate + 4-Photo Cap — App Parity) */}
+              <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider">
+                      Work &amp; Portfolio Photos ({profile?.portfolioPhotos?.length || 0}/4)
+                    </h4>
+                    <p className="text-[11px] text-slate-500">
+                      {isProPaidActive
+                        ? 'Upload up to 4 photos of your completed work or certificates.'
+                        : 'Upgrade to Standard Pro (₹199) or Elite Pro (₹499) to unlock up to 4 portfolio photos.'}
+                    </p>
+                  </div>
+                  {isProPaidActive ? (
+                    <label className="inline-flex items-center gap-1.5 py-2 px-3.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold cursor-pointer transition whitespace-nowrap">
+                      {uploadingPortfolio ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Plus className="w-3.5 h-3.5" />}
+                      <span>{uploadingPortfolio ? 'Uploading...' : '+ Add Work Photo'}</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        disabled={uploadingPortfolio}
+                        className="hidden"
+                        onChange={async (e) => {
+                          const file = e.target.files?.[0];
+                          if (!file || !profile) return;
+                          if ((profile.portfolioPhotos || []).length >= 4) {
+                            alert('Maximum 4 portfolio work photos allowed.');
+                            return;
+                          }
+                          setUploadingPortfolio(true);
+                          try {
+                            const url = await uploadProfessionalAvatar(file);
+                            const nextPhotos = Array.from(new Set([...(profile.portfolioPhotos || []), url]));
+                            await updateProfessionalProfile(profile.id, { portfolioPhotos: nextPhotos });
+                            setProfile({ ...profile, portfolioPhotos: nextPhotos });
+                          } catch (err: any) {
+                            alert(err?.message || 'Failed to upload portfolio photo');
+                          } finally {
+                            setUploadingPortfolio(false);
+                            e.target.value = '';
+                          }
+                        }}
+                      />
+                    </label>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('plan')}
+                      className="inline-flex items-center gap-1.5 py-2 px-3.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold cursor-pointer transition whitespace-nowrap"
+                    >
+                      <Lock className="w-3.5 h-3.5" />
+                      <span>Unlock Portfolio</span>
+                    </button>
+                  )}
+                </div>
+
+                {profile?.portfolioPhotos && profile.portfolioPhotos.length > 0 ? (
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    {profile.portfolioPhotos.map((imgUrl, idx) => (
+                      <div key={idx} className="relative group aspect-[4/3] rounded-xl overflow-hidden border border-slate-200 bg-white">
+                        <img src={imgUrl} alt={`Work ${idx + 1}`} className="w-full h-full object-cover" />
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            if (!profile) return;
+                            const nextPhotos = (profile.portfolioPhotos || []).filter((_, i) => i !== idx);
+                            await updateProfessionalProfile(profile.id, { portfolioPhotos: nextPhotos });
+                            setProfile({ ...profile, portfolioPhotos: nextPhotos });
+                          }}
+                          className="absolute top-1.5 right-1.5 p-1 rounded-lg bg-rose-600 text-white opacity-90 hover:opacity-100 cursor-pointer"
+                          title="Remove photo"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-xs text-slate-400">No work portfolio photos uploaded yet.</p>
+                )}
+              </div>
+
+              {/* Mon-Sun Working Hours Editor (App Parity) */}
+              <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+                <div className="flex items-center justify-between">
+                  <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider">Weekly Working Hours (Mon–Sun)</h4>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      if (!profile) return;
+                      try {
+                        await updateProfessionalProfile(profile.id, { operatingHours } as any);
+                        alert('Working hours saved!');
+                      } catch (err: any) {
+                        alert(err?.message || 'Could not save working hours');
+                      }
+                    }}
+                    className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold cursor-pointer"
+                  >
+                    Save Hours
+                  </button>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {(['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'] as const).map((day) => {
+                    const row = operatingHours[day] || { open: '09:00', close: '20:00', closed: false };
+                    return (
+                      <div key={day} className="flex items-center justify-between gap-2 bg-white px-3 py-2 rounded-xl border border-slate-200 text-xs">
+                        <span className="font-bold capitalize text-slate-700 w-20">{day.slice(0, 3)}</span>
+                        <label className="flex items-center gap-1 text-[11px] text-slate-500 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={!row.closed}
+                            onChange={(e) =>
+                              setOperatingHours({
+                                ...operatingHours,
+                                [day]: { ...row, closed: !e.target.checked },
+                              })
+                            }
+                          />
+                          <span>{row.closed ? 'Off' : 'Open'}</span>
+                        </label>
+                        {!row.closed && (
+                          <div className="flex items-center gap-1">
+                            <input
+                              type="time"
+                              value={row.open}
+                              onChange={(e) =>
+                                setOperatingHours({ ...operatingHours, [day]: { ...row, open: e.target.value } })
+                              }
+                              className="px-1.5 py-0.5 rounded border border-slate-200 text-[11px]"
+                            />
+                            <span>-</span>
+                            <input
+                              type="time"
+                              value={row.close}
+                              onChange={(e) =>
+                                setOperatingHours({ ...operatingHours, [day]: { ...row, close: e.target.value } })
+                              }
+                              className="px-1.5 py-0.5 rounded border border-slate-200 text-[11px]"
+                            />
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
               <button
                 type="submit"
                 disabled={saving}
@@ -643,33 +1143,260 @@ export default function ProfessionalDashboardPage() {
           </div>
         )}
 
-        {/* Tab 3: Subscription Plan */}
+        {/* Tab 3: Service Offers (Calendar Date Picker + Quick Discount Chips) */}
+        {activeTab === 'offers' && (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <div className="lg:col-span-6 bg-white rounded-3xl border border-slate-200 p-6 shadow-sm space-y-4">
+              <h2 className="text-lg font-black text-slate-900">Post Special Service Offer</h2>
+              {!isProPaidActive ? (
+                <div className="p-5 rounded-2xl bg-amber-50 border border-amber-200 space-y-3">
+                  <p className="text-xs font-bold text-amber-900">Upgrade to Standard Pro (₹199) or Elite Pro (₹499) to post Service Offers.</p>
+                  <button onClick={() => setActiveTab('plan')} className="px-4 py-2 rounded-xl bg-amber-600 text-white font-bold text-xs cursor-pointer">View Plans →</button>
+                </div>
+              ) : (
+                <form onSubmit={handleCreateProOffer} className="space-y-4">
+                  {offerSuccess && (
+                    <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-bold text-emerald-800">Offer published live!</div>
+                  )}
+                  <input
+                    type="text"
+                    required
+                    maxLength={100}
+                    value={offerTitle}
+                    onChange={(e) => setOfferTitle(e.target.value)}
+                    placeholder="Offer Headline * (e.g. Free AC Inspection)"
+                    className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm outline-none focus:border-teal-600"
+                  />
+                  <div>
+                    <input
+                      type="text"
+                      required
+                      maxLength={40}
+                      value={discountTag}
+                      onChange={(e) => setDiscountTag(e.target.value)}
+                      placeholder="Discount Tag *"
+                      className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm outline-none focus:border-teal-600"
+                    />
+                    <div className="flex flex-wrap gap-1.5 mt-2">
+                      {PRO_DISCOUNT_CHIPS.map((chip) => (
+                        <button
+                          key={chip}
+                          type="button"
+                          onClick={() => setDiscountTag(chip)}
+                          className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border cursor-pointer ${
+                            discountTag === chip ? 'bg-teal-600 text-white border-teal-600' : 'bg-teal-50 text-teal-700 border-teal-200'
+                          }`}
+                        >
+                          {chip}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <input
+                    type="text"
+                    maxLength={30}
+                    value={offerPrice}
+                    onChange={(e) => setOfferPrice(e.target.value)}
+                    placeholder="Offer Price (Optional, e.g. ₹299)"
+                    className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm outline-none focus:border-teal-600"
+                  />
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">Offer Expiry Date (Calendar) *</label>
+                    <div className="flex gap-2 mb-2">
+                      {[7, 15, 30].map((d) => (
+                        <button
+                          key={d}
+                          type="button"
+                          onClick={() => setValidUntilDateStr(getProIsoDateDaysFromNow(d))}
+                          className="flex-1 py-1.5 rounded-lg bg-slate-100 hover:bg-teal-50 text-slate-700 hover:text-teal-700 border border-slate-200 text-xs font-bold cursor-pointer"
+                        >
+                          {d} Days
+                        </button>
+                      ))}
+                    </div>
+                    <input
+                      type="date"
+                      required
+                      min={new Date().toISOString().split('T')[0]}
+                      value={validUntilDateStr}
+                      onChange={(e) => setValidUntilDateStr(e.target.value)}
+                      className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm outline-none focus:border-teal-600"
+                    />
+                    {validUntilDateStr && <p className="text-[11px] font-bold text-teal-700 mt-1">{formatProDateLabel(validUntilDateStr)}</p>}
+                  </div>
+                  <label className="flex items-center justify-center gap-2 w-full py-2.5 px-4 rounded-xl border-2 border-dashed border-slate-200 text-xs font-bold text-slate-600 cursor-pointer">
+                    <Upload className="w-4 h-4 text-teal-600" />
+                    <span>{offerBannerFile ? offerBannerFile.name : 'Upload Offer Photo (Optional)'}</span>
+                    <input type="file" accept="image/*" onChange={(e) => setOfferBannerFile(e.target.files?.[0] || null)} className="hidden" />
+                  </label>
+                  <button type="submit" disabled={savingOffer} className="w-full py-3 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-sm cursor-pointer disabled:opacity-50">
+                    {savingOffer ? 'Publishing...' : 'Publish Service Offer'}
+                  </button>
+                </form>
+              )}
+            </div>
+            <div className="lg:col-span-6 bg-white rounded-3xl border border-slate-200 p-6 shadow-sm space-y-4">
+              <h3 className="text-base font-black text-slate-900">Your Active Offers ({myOffers.length})</h3>
+              {myOffers.length === 0 ? (
+                <p className="text-xs text-slate-500 py-8 text-center">No active offers yet.</p>
+              ) : (
+                <div className="space-y-3">
+                  {myOffers.map((o) => (
+                    <div key={o.id} className="p-4 rounded-2xl border border-slate-200 flex items-start justify-between gap-3">
+                      <div>
+                        <span className="px-2 py-0.5 rounded-full bg-teal-100 text-teal-800 text-[10px] font-black">{o.discountText}</span>
+                        {o.offerPrice && <span className="ml-2 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-black">{o.offerPrice}</span>}
+                        <p className="font-bold text-sm text-slate-900 mt-1">{o.title_en}</p>
+                        <p className="text-[11px] text-slate-500">{o.validUntil}</p>
+                      </div>
+                      <button onClick={() => handleDeleteProOffer(o.id)} className="p-2 rounded-xl bg-rose-50 text-rose-600 cursor-pointer">
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Tab 4: Kurnool Bazaar Items (15 Standard Pro / 50 Elite Pro) */}
+        {activeTab === 'products' && (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <div className="lg:col-span-5 bg-white rounded-3xl border border-slate-200 p-6 shadow-sm space-y-4">
+              <div className="flex items-center justify-between">
+                <h2 className="text-lg font-black text-slate-900">Sell on Kurnool Bazaar</h2>
+                <span className="text-xs font-bold text-teal-700 bg-teal-50 px-2.5 py-1 rounded-full">{myProducts.length} / {proBazaarLimit}</span>
+              </div>
+              {!isProPaidActive ? (
+                <div className="p-5 rounded-2xl bg-amber-50 border border-amber-200 space-y-3">
+                  <p className="text-xs font-bold text-amber-900">Upgrade to Standard Pro (15 items) or Elite Pro (50 items) to sell tools/products on Kurnool Bazaar.</p>
+                  <button onClick={() => setActiveTab('plan')} className="px-4 py-2 rounded-xl bg-amber-600 text-white font-bold text-xs cursor-pointer">View Plans →</button>
+                </div>
+              ) : (
+                <form onSubmit={handleCreateProProduct} className="space-y-3">
+                  <input type="text" required maxLength={80} value={prodTitle} onChange={(e) => setProdTitle(e.target.value)} placeholder="Item Name *" className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm" />
+                  <div className="grid grid-cols-2 gap-2">
+                    <input type="text" required maxLength={20} value={prodPrice} onChange={(e) => setProdPrice(e.target.value)} placeholder="Price (₹) *" className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm" />
+                    <input type="text" required maxLength={50} value={prodCategory} onChange={(e) => setProdCategory(e.target.value)} placeholder="Category (e.g. AC Service, Photography) *" className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm outline-none focus:border-teal-600" />
+                  </div>
+                  <label className="flex items-center justify-center gap-2 w-full py-2.5 px-4 rounded-xl border-2 border-dashed border-teal-200 text-xs font-bold text-teal-700 cursor-pointer">
+                    <Upload className="w-4 h-4" />
+                    <span>{prodFile ? prodFile.name : 'Upload Photo'}</span>
+                    <input type="file" accept="image/*" onChange={(e) => setProdFile(e.target.files?.[0] || null)} className="hidden" />
+                  </label>
+                  <textarea rows={2} maxLength={300} value={prodDesc} onChange={(e) => setProdDesc(e.target.value)} placeholder="Short item details..." className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm" />
+                  <button type="submit" disabled={savingProd} className="w-full py-3 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-sm cursor-pointer disabled:opacity-50">
+                    {savingProd ? 'Posting...' : '+ Post Item to Bazaar'}
+                  </button>
+                </form>
+              )}
+            </div>
+            <div className="lg:col-span-7 bg-white rounded-3xl border border-slate-200 p-6 shadow-sm space-y-4">
+              <h3 className="text-base font-black text-slate-900">Your Bazaar Items ({myProducts.length})</h3>
+              {myProducts.length === 0 ? (
+                <p className="text-xs text-slate-500 py-8 text-center">No items listed yet.</p>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {myProducts.map((p) => (
+                    <div key={p.id} className="p-3.5 rounded-2xl border border-slate-200 flex items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="font-bold text-sm text-slate-900 truncate">{p.title_en}</p>
+                        <p className="text-xs font-black text-teal-700">{p.price}</p>
+                      </div>
+                      <button onClick={() => handleDeleteProProduct(p.id)} className="p-2 rounded-xl bg-rose-50 text-rose-600 shrink-0 cursor-pointer">
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Tab 5: Subscription Plan */}
         {activeTab === 'plan' && (
           <div className="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-sm space-y-6">
             <h2 className="text-lg font-black text-slate-900">Personal Profile Plan</h2>
             
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               {[
-                { name: 'Monthly', price: '₹99 / mo', desc: 'Standard professional profile in city directory' },
-                { name: '6 Months', price: '₹500 / 6mo', desc: 'Most popular option for freelancers & creators', active: true },
-                { name: 'Yearly', price: '₹900 / yr', desc: 'Best value listing with priority client leads' },
-              ].map((tier, idx) => (
+                {
+                  id: 'pro_free' as const,
+                  name: 'Free Basic',
+                  price: '₹0',
+                  desc: 'Basic professional listing in Kurnool directory (Call-only)',
+                  active: !isProPaidActive,
+                },
+                {
+                  id: 'pro_standard' as const,
+                  name: 'Standard Pro',
+                  price: '₹199 / 6mo',
+                  desc: 'Standard Pro badge, WhatsApp, live leads, Offers & 15 Bazaar items',
+                  active: isProPaidActive && !isProElite,
+                },
+                {
+                  id: 'pro_elite' as const,
+                  name: 'Elite Pro',
+                  price: '₹499 / yr',
+                  desc: 'Gold Crown, Homepage spotlight, Unlimited Offers & 50 Bazaar items',
+                  active: isProElite,
+                },
+              ].map((tier) => (
                 <div
-                  key={idx}
-                  className={`p-5 rounded-2xl border transition-all ${
+                  key={tier.id}
+                  className={`p-5 rounded-2xl border flex flex-col justify-between gap-4 transition-all ${
                     tier.active ? 'border-teal-600 bg-teal-50/40 ring-2 ring-teal-600/20' : 'border-slate-200 bg-white'
                   }`}
                 >
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="text-xs font-black text-slate-900 uppercase tracking-wider">{tier.name}</span>
-                    {tier.active && (
-                      <span className="text-[10px] bg-teal-600 text-white font-bold px-2 py-0.5 rounded-full">
-                        ACTIVE
-                      </span>
-                    )}
+                  <div>
+                    <div className="flex items-center justify-between mb-2">
+                      <span className="text-xs font-black text-slate-900 uppercase tracking-wider">{tier.name}</span>
+                      {tier.active && (
+                        <span className="text-[10px] bg-teal-600 text-white font-bold px-2 py-0.5 rounded-full">
+                          ACTIVE
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-xl font-black text-slate-900 mb-1">{tier.price}</div>
+                    <p className="text-xs text-slate-500 leading-relaxed">{tier.desc}</p>
                   </div>
-                  <div className="text-xl font-black text-slate-900 mb-1">{tier.price}</div>
-                  <p className="text-xs text-slate-500 leading-relaxed">{tier.desc}</p>
+
+                  {tier.id !== 'pro_free' && user && profile && (
+                    <button
+                      type="button"
+                      disabled={upgradingPlan !== null}
+                      onClick={() => {
+                        setUpgradingPlan(tier.id);
+                        launchWebRazorpayUpgrade({
+                          user,
+                          planId: tier.id,
+                          entityType: 'professional',
+                          entityId: profile.id,
+                          entityName: profile.fullName,
+                          phone: profile.phone,
+                          email: user.email || '',
+                          onSuccess: () => {
+                            setUpgradingPlan(null);
+                            alert(`Upgrade to ${tier.name} successful!`);
+                            window.location.reload();
+                          },
+                          onError: (msg) => {
+                            setUpgradingPlan(null);
+                            alert(msg);
+                          },
+                        });
+                      }}
+                      className="w-full py-2.5 px-4 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs transition cursor-pointer disabled:opacity-50"
+                    >
+                      {upgradingPlan === tier.id
+                        ? 'Opening Razorpay...'
+                        : tier.active
+                        ? `Renew ${tier.name} (${tier.price})`
+                        : `Upgrade to ${tier.name}`}
+                    </button>
+                  )}
                 </div>
               ))}
             </div>
@@ -677,10 +1404,25 @@ export default function ProfessionalDashboardPage() {
             <div className="p-4 rounded-2xl bg-teal-50 border border-teal-200 flex items-center gap-3">
               <ShieldCheck className="w-5 h-5 text-teal-600 shrink-0" />
               <div className="text-xs text-teal-900">
-                <span className="font-bold">Verified Professional Badge: </span>
+                <span className="font-bold">Pro Priority Badge: </span>
                 Your profile displays the verified pro badge, giving Kurnool clients confidence in your credentials.
               </div>
             </div>
+            {profile && (
+              <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                <div className="text-xs text-rose-900">
+                  <span className="font-bold">Danger Zone: </span>
+                  Permanently delete your professional profile from Kurnool One.
+                </div>
+                <button
+                  onClick={handleDeleteProListing}
+                  className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs shrink-0 cursor-pointer flex items-center gap-1.5"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>Delete Profile</span>
+                </button>
+              </div>
+            )}
           </div>
         )}
 

@@ -1,70 +1,129 @@
 rules_version = '2';
 service firebase.storage {
   match /b/{bucket}/o {
-    
+
     function isAuthenticated() {
       return request.auth != null;
     }
 
-    function isImageOrVideo() {
-      return request.resource.contentType.matches('image/.*') || 
-             request.resource.contentType.matches('video/.*');
+    function isAdmin() {
+      return isAuthenticated() && request.auth.token.email in [
+        'kurnoolone1@gmail.com',
+        'pearsrobert174@gmail.com',
+        'ananthashayana592@gmail.com',
+        'chiyan150304@gmail.com',
+        'admin@kurnoolone.com'
+      ];
+    }
+
+    // Strict raster image & video MIME allowlist (blocks SVG XSS / HTML uploads)
+    function isSafeMedia() {
+      return request.resource != null && (
+        request.resource.contentType in [
+          'image/jpeg',
+          'image/jpg',
+          'image/png',
+          'image/webp',
+          'image/gif',
+          'image/heic',
+          'image/heif',
+          'video/mp4',
+          'video/webm'
+        ]
+      );
     }
 
     function isValidSize() {
-      return request.resource.size < 10 * 1024 * 1024; // 10MB limit
+      return request.resource != null && request.resource.size < 10 * 1024 * 1024; // 10MB limit
     }
 
-    // Public read for all media
+    // Public read for all published media
     match /{allPaths=**} {
       allow read: if true;
     }
 
-    // User avatars
+    // User avatars (UID-scoped)
     match /avatars/{userId}/{fileName} {
-      allow write: if isImageOrVideo() && isValidSize();
+      allow create, update: if isAuthenticated() && request.auth.uid == userId && isSafeMedia() && isValidSize();
+      allow delete: if isAuthenticated() && (request.auth.uid == userId || isAdmin());
     }
 
-    // Business media uploads (both 1-level and 2-level paths)
+    // Business media uploads (create-only prevents cross-user overwrite; update/delete Admin only)
     match /businesses/{fileName} {
-      allow write: if isImageOrVideo() && isValidSize();
+      allow create: if isAuthenticated() && isSafeMedia() && isValidSize();
+      allow update, delete: if isAdmin();
     }
     match /businesses/{businessId}/{fileName} {
-      allow write: if isImageOrVideo() && isValidSize();
+      allow create: if isAuthenticated() && isSafeMedia() && isValidSize();
+      allow update, delete: if isAdmin();
     }
 
     // Professional media uploads
     match /professionals/{fileName} {
-      allow write: if isImageOrVideo() && isValidSize();
+      allow create: if isAuthenticated() && isSafeMedia() && isValidSize();
+      allow update, delete: if isAdmin();
     }
     match /professionals/{proId}/{fileName} {
-      allow write: if isImageOrVideo() && isValidSize();
+      allow create: if isAuthenticated() && isSafeMedia() && isValidSize();
+      allow update, delete: if isAdmin();
     }
 
     // Offers & hot deals
     match /offers/{fileName} {
-      allow write: if isImageOrVideo() && isValidSize();
+      allow create: if isAuthenticated() && isSafeMedia() && isValidSize();
+      allow update, delete: if isAdmin();
     }
     match /offers/{offerId}/{fileName} {
-      allow write: if isImageOrVideo() && isValidSize();
+      allow create: if isAuthenticated() && isSafeMedia() && isValidSize();
+      allow update, delete: if isAdmin();
     }
 
     // Marketplace / Bazaar items
     match /marketplace/{fileName} {
-      allow write: if isImageOrVideo() && isValidSize();
+      allow create: if isAuthenticated() && isSafeMedia() && isValidSize();
+      allow update, delete: if isAdmin();
     }
     match /marketplace/{itemId}/{fileName} {
-      allow write: if isImageOrVideo() && isValidSize();
+      allow create: if isAuthenticated() && isSafeMedia() && isValidSize();
+      allow update, delete: if isAdmin();
     }
 
-    // Posts & general media
-    match /posts/{userId}/{fileName} {
-      allow write: if isImageOrVideo() && isValidSize();
+    // House Rentals (To-Let) photos
+    match /rentals/{fileName} {
+      allow create: if isAuthenticated() && isSafeMedia() && isValidSize();
+      allow update, delete: if isAdmin();
+    }
+    match /rentals/{rentalId}/{fileName} {
+      allow create: if isAuthenticated() && isSafeMedia() && isValidSize();
+      allow update, delete: if isAdmin();
     }
 
-    // Admin banners
-    match /banners/{fileName} {
-      allow write: if isAuthenticated() && isImageOrVideo() && isValidSize();
+    // Citizen journalism news photos
+    match /news/{fileName} {
+      allow create: if isAuthenticated() && isSafeMedia() && isValidSize();
+      allow update, delete: if isAdmin();
+    }
+
+    // Admin-only folders
+    match /places/{allPaths=**} {
+      allow create, update: if isAdmin() && isSafeMedia() && isValidSize();
+      allow delete: if isAdmin();
+    }
+    match /worship/{allPaths=**} {
+      allow create, update: if isAdmin() && isSafeMedia() && isValidSize();
+      allow delete: if isAdmin();
+    }
+    match /deals/{allPaths=**} {
+      allow create, update: if isAdmin() && isSafeMedia() && isValidSize();
+      allow delete: if isAdmin();
+    }
+    match /notifications/{allPaths=**} {
+      allow create, update: if isAdmin() && isSafeMedia() && isValidSize();
+      allow delete: if isAdmin();
+    }
+    match /media/{allPaths=**} {
+      allow create, update: if isAdmin() && isSafeMedia() && isValidSize();
+      allow delete: if isAdmin();
     }
   }
 }

@@ -98,7 +98,7 @@ export default function SettingsScreen({ navigation }: any) {
               // Clear cache keys while preserving login & language
               const keys = await AsyncStorage.getAllKeys();
               const cacheKeys = keys.filter(
-                k => k !== 'user' && k !== 'app_language' && !k.startsWith('@firebase') && !k.startsWith('auth')
+                k => k !== 'user' && k !== 'user_language' && k !== 'app_language' && !k.startsWith('@firebase') && !k.startsWith('auth')
               );
               if (cacheKeys.length > 0) {
                 await AsyncStorage.multiRemove(cacheKeys);
@@ -134,8 +134,8 @@ export default function SettingsScreen({ navigation }: any) {
     Alert.alert(
       language === 'en' ? '⚠️ Delete Account & Erase Data' : '⚠️ ఖాతా మరియు డేటా తొలగింపు',
       language === 'en'
-        ? 'This will permanently erase your profile, saved listings, and all account data in compliance with the DPDP Act 2023 and Google Play Store policies. This action CANNOT be undone. Are you sure?'
-        : 'ఇది మీ ప్రొఫైల్, లిస్టింగులు మరియు మొత్తం డేటాను శాశ్వతంగా తొలగిస్తుంది. ఈ చర్యను రద్దు చేయలేము. మీరు ఖచ్చితంగా కొనసాగించాలనుకుంటున్నారా?',
+        ? 'This will permanently erase your profile, business/professional listings, Partner Account (including any unpaid pending commission), and all personal data in compliance with the DPDP Act 2023 and Google Play Store policies. This action CANNOT be undone. Are you sure?'
+        : 'ఇది మీ ప్రొఫైల్, వ్యాపార/వృత్తి లిస్టింగులు, పార్ట్‌నర్ ఖాతా (పెండింగ్ కమీషన్‌తో సహా) మరియు మొత్తం డేటాను శాశ్వతంగా తొలగిస్తుంది. ఈ చర్యను రద్దు చేయలేము. మీరు ఖచ్చితంగా కొనసాగించాలనుకుంటున్నారా?',
       [
         { text: language === 'en' ? 'Cancel' : 'రద్దు', style: 'cancel' },
         {
@@ -308,7 +308,7 @@ export default function SettingsScreen({ navigation }: any) {
             resizeMode="contain"
           />
           <Text style={styles.footerAppName}>KURNOOL ONE • కర్నూలు వన్</Text>
-          <Text style={styles.footerVersion}>Version 2.4.0 (Official Build)</Text>
+          <Text style={styles.footerVersion}>Version 1.0.2 (Build 3)</Text>
           <Text style={styles.footerSub}>Proudly Made for the Citizens of Historic Kurnool</Text>
         </View>
       </ScrollView>

@@ -9,7 +9,7 @@ export const metadata = {
 
 export default function DisclaimerPage() {
   return (
-    <div className="min-h-screen bg-slate-50 py-12 px-4 sm:px-6">
+    <div className="min-h-screen bg-slate-100 py-12 px-4 sm:px-6">
       <div className="max-w-4xl mx-auto space-y-6">
         <Link
           href="/"
@@ -77,7 +77,7 @@ export default function DisclaimerPage() {
             </p>
             <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 text-xs text-slate-700 space-y-1">
               <p className="font-bold text-slate-900">Grievance Redressal Officer, Kurnool One</p>
-              <p>Email: <a href="mailto:grievance@kurnoolone.com" className="text-blue-600 font-bold hover:underline">grievance@kurnoolone.com</a></p>
+              <p>Email: <a href="mailto:kurnoolone1@gmail.com" className="text-blue-600 font-bold hover:underline">kurnoolone1@gmail.com</a></p>
               <p>Physical Address: Kurnool One Technology Desk, Kurnool, Andhra Pradesh 518001</p>
             </div>
           </section>

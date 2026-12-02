@@ -1,7 +1,7 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    
+
     function isAuthenticated() {
       return request.auth != null;
     }
@@ -20,99 +20,144 @@ service cloud.firestore {
           get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'super_admin'))
       );
     }
-    
+
+    function isValidPublicMetricUpdate() {
+      let affected = request.resource.data.diff(resource.data).affectedKeys();
+      let onlyMetrics = affected.hasOnly(['viewCount', 'views', 'callCount', 'whatsappCount', 'ratingAvg', 'ratingCount']);
+      let ratingOk = !affected.hasAny(['ratingAvg']) || (request.resource.data.ratingAvg >= 1 && request.resource.data.ratingAvg <= 5);
+      let countOk = !affected.hasAny(['ratingCount']) || (request.resource.data.ratingCount >= 0);
+      return onlyMetrics && ratingOk && countOk;
+    }
+
     // User accounts
     match /users/{userId} {
-      allow read: if true;
-      allow create: if isAuthenticated() && request.auth.uid == userId && 
+      allow read: if isAuthenticated() && (request.auth.uid == userId || isAdmin());
+      allow create: if isAuthenticated() && request.auth.uid == userId &&
         (!request.resource.data.keys().hasAny(['role']) || request.resource.data.role in ['user', 'business', 'professional', 'merchant']);
       allow update: if isAuthenticated() && (
-        isAdmin() || 
-        (request.auth.uid == userId && 
-          (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['role']) || 
+        isAdmin() ||
+        (request.auth.uid == userId &&
+          (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['role']) ||
            request.resource.data.role in ['user', 'business', 'professional', 'merchant']) &&
           !request.resource.data.diff(resource.data).affectedKeys().hasAny(['isBanned'])
         )
       );
       allow delete: if isAuthenticated() && (request.auth.uid == userId || isAdmin());
-      
-      match /{subcollection=**} {
-        allow read: if true;
-        allow write: if isAuthenticated() && (request.auth.uid == userId || isAdmin());
+
+      match /notifications/{notifId} {
+        allow read, update, delete: if isAuthenticated() && (request.auth.uid == userId || isAdmin());
+        allow create: if isAuthenticated();
+      }
+
+      match /{subcollection}/{docId} {
+        allow read, write: if isAuthenticated() && (request.auth.uid == userId || isAdmin());
       }
     }
 
-    // Registered phone role exclusivity
+    // Registered phone role tracking (scoped to owner or admin)
     match /registered_phones/{phone} {
-      allow read, create, update, delete: if true;
+      allow read: if isAuthenticated() && (resource == null || resource.data.uid == request.auth.uid || isAdmin());
+      allow create: if isAuthenticated() && (request.resource.data.uid == request.auth.uid || isAdmin());
+      allow update, delete: if isAuthenticated() && (resource.data.uid == request.auth.uid || isAdmin());
     }
 
-    // Payments audit records
+    // Payments audit records (Server Admin SDK writes only; owner/admin read)
     match /payments/{paymentId} {
       allow read: if isAuthenticated() && (resource.data.userId == request.auth.uid || isAdmin());
-      allow create: if isAuthenticated() && (request.resource.data.userId == request.auth.uid || isAdmin());
-      allow update, delete: if isAdmin();
+      allow create, update, delete: if isAdmin();
     }
 
-    // Customer Leads (Direct inquiries & callback requests)
+    // Customer Leads (citizens can log inquiries; strictly owner or admin can read/delete)
     match /leads/{leadId} {
-      allow read, create, update, delete: if true;
+      allow create: if true;
+      allow read: if isAuthenticated() && (resource.data.targetOwnerUid == request.auth.uid || isAdmin());
+      allow update: if isAdmin();
+      allow delete: if isAuthenticated() && (resource.data.targetOwnerUid == request.auth.uid || isAdmin());
     }
-    
-    // Businesses directory
+
+    // Businesses directory (protected billing/badge/tier fields locked to Admin / Server SDK only)
     match /businesses/{businessId} {
-      allow read, create: if true;
-      allow update: if 
-        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['viewCount', 'views', 'callCount', 'whatsappCount']) ||
-        (isAuthenticated() && (
-          isAdmin() || 
-          (resource.data.ownerUid == request.auth.uid && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['tier', 'verificationBadge', 'status', 'paymentStatus']))
-        )) ||
+      allow read: if true;
+      allow create: if isAuthenticated() && (
         isAdmin() ||
-        true;
-      allow delete: if true;
+        (
+          (!request.resource.data.keys().hasAny(['paymentStatus']) || request.resource.data.paymentStatus in ['free', 'unpaid']) &&
+          (!request.resource.data.keys().hasAny(['tier']) || request.resource.data.tier == 'free') &&
+          (!request.resource.data.keys().hasAny(['verificationBadge']) || request.resource.data.verificationBadge == 'none') &&
+          !request.resource.data.keys().hasAny(['planExpiresAt', 'paymentId', 'orderId', 'paidAt'])
+        )
+      );
+      allow update: if
+        isValidPublicMetricUpdate() ||
+        (isAuthenticated() && (
+          isAdmin() ||
+          (resource.data.ownerUid == request.auth.uid &&
+            !request.resource.data.diff(resource.data).affectedKeys().hasAny([
+              'tier', 'planId', 'paymentStatus', 'planExpiresAt', 'verificationBadge',
+              'paymentId', 'orderId', 'paidAt', 'creditedOrderIds', 'partnerCommissionCredited'
+            ]))
+        ));
+      allow delete: if isAuthenticated() && (resource.data.ownerUid == request.auth.uid || isAdmin());
 
       match /reviews/{reviewId} {
         allow read: if true;
-        allow create: if isAuthenticated();
+        allow create: if isAuthenticated() && request.resource.data.userId == request.auth.uid;
         allow update, delete: if isAuthenticated() && (resource.data.userId == request.auth.uid || isAdmin());
       }
     }
 
-    // Skilled professionals
+    // Professionals (protected billing/badge/tier fields locked to Admin / Server SDK only)
     match /professionals/{proId} {
-      allow read, create: if true;
-      allow update: if 
-        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['viewCount', 'views', 'callCount', 'whatsappCount']) ||
-        (isAuthenticated() && (
-          isAdmin() || 
-          (resource.data.userId == request.auth.uid && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['verifiedProfessional', 'status', 'paymentStatus']))
-        )) ||
+      allow read: if true;
+      allow create: if isAuthenticated() && (
         isAdmin() ||
-        true;
-      allow delete: if true;
+        (
+          (!request.resource.data.keys().hasAny(['paymentStatus']) || request.resource.data.paymentStatus in ['free', 'unpaid']) &&
+          (!request.resource.data.keys().hasAny(['tier']) || request.resource.data.tier == 'free') &&
+          (!request.resource.data.keys().hasAny(['verifiedProfessional']) || request.resource.data.verifiedProfessional == false) &&
+          !request.resource.data.keys().hasAny(['planExpiresAt', 'paymentId', 'orderId', 'paidAt'])
+        )
+      );
+      allow update: if
+        isValidPublicMetricUpdate() ||
+        (isAuthenticated() && (
+          isAdmin() ||
+          ((resource.data.userId == request.auth.uid || resource.data.ownerUid == request.auth.uid) &&
+            !request.resource.data.diff(resource.data).affectedKeys().hasAny([
+              'tier', 'planId', 'paymentStatus', 'planExpiresAt', 'verifiedProfessional',
+              'paymentId', 'orderId', 'paidAt', 'creditedOrderIds', 'partnerCommissionCredited'
+            ]))
+        ));
+      allow delete: if isAuthenticated() && (resource.data.userId == request.auth.uid || resource.data.ownerUid == request.auth.uid || isAdmin());
+
+      match /reviews/{reviewId} {
+        allow read: if true;
+        allow create: if isAuthenticated() && request.resource.data.userId == request.auth.uid;
+        allow update, delete: if isAuthenticated() && (resource.data.userId == request.auth.uid || isAdmin());
+      }
     }
 
     // Marketplace items (buy & sell - Kurnool Bazaar)
     match /marketplace/{itemId} {
-      allow read, create: if true;
-      allow update: if 
+      allow read: if true;
+      allow create: if isAuthenticated();
+      allow update: if
         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['viewCount', 'views', 'callCount', 'whatsappCount']) ||
-        (isAuthenticated() && (resource.data.sellerUid == request.auth.uid || isAdmin())) ||
-        isAdmin() ||
-        true;
-      allow delete: if true;
+        (isAuthenticated() && (resource.data.sellerUid == request.auth.uid || isAdmin()));
+      allow delete: if isAuthenticated() && (resource.data.sellerUid == request.auth.uid || isAdmin());
     }
 
     // Blood Donors directory
     match /blood_donors/{donorId} {
-      allow read, create: if true;
+      allow read: if true;
+      allow create: if isAuthenticated();
       allow update, delete: if isAuthenticated() && (resource.data.userId == request.auth.uid || isAdmin());
     }
 
     // House Rentals (To-Let)
     match /house_rentals/{rentalId} {
-      allow read, create: if true;
+      allow read: if true;
+      allow create: if isAuthenticated();
       allow update, delete: if isAuthenticated() && (resource.data.ownerUid == request.auth.uid || isAdmin());
     }
 
@@ -130,20 +175,18 @@ service cloud.firestore {
 
     // Offers and promotions (Hot Deals)
     match /promotions/{promoId} {
-      allow read, create: if true;
-      allow update: if 
-        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['viewCount', 'views', 'callCount', 'whatsappCount', 'isFeatured', 'status']) ||
-        (isAuthenticated() && (resource.data.ownerUid == request.auth.uid || isAdmin())) ||
-        isAdmin() ||
-        true;
-      allow delete: if true;
+      allow read: if true;
+      allow create: if isAuthenticated();
+      allow update: if
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['viewCount', 'views', 'callCount', 'whatsappCount']) ||
+        (isAuthenticated() && (resource.data.ownerUid == request.auth.uid || isAdmin()));
+      allow delete: if isAuthenticated() && (resource.data.ownerUid == request.auth.uid || isAdmin());
     }
 
-    // Subscriptions and payments ledger
+    // Subscriptions and payments ledger (Server Admin SDK writes only)
     match /subscriptions/{subId} {
       allow read: if isAuthenticated() && (resource.data.userId == request.auth.uid || isAdmin());
-      allow create: if isAuthenticated();
-      allow update, delete: if isAdmin();
+      allow create, update, delete: if isAdmin();
     }
 
     // Verification claims
@@ -170,9 +213,10 @@ service cloud.firestore {
       allow read, update, delete: if isAdmin();
     }
 
-    // Marketplace items alias
+    // Legacy marketplace alias (locked to admin)
     match /marketplace_items/{itemId} {
-      allow read, create, update, delete: if true;
+      allow read: if true;
+      allow write: if isAdmin();
     }
 
     // Existing social posts (backwards compatibility)
@@ -180,7 +224,7 @@ service cloud.firestore {
       allow read: if true;
       allow create: if isAuthenticated();
       allow update, delete: if isAuthenticated() && (resource.data.userId == request.auth.uid || isAdmin());
-      
+
       match /likes/{userId} {
         allow read: if true;
         allow write: if isAuthenticated() && request.auth.uid == userId;
@@ -197,13 +241,13 @@ service cloud.firestore {
         allow read, update, delete: if isAdmin();
       }
     }
-    
+
     // Categories master list
     match /categories/{document=**} {
       allow read: if true;
       allow write: if isAdmin();
     }
-    
+
     // Banners
     match /promotionBanners/{document=**} {
       allow read: if true;
@@ -222,15 +266,28 @@ service cloud.firestore {
       allow read, write: if isAdmin();
     }
 
-    // Broadcast Notifications & Push Campaigns
+    // Broadcast Notifications (Admins can post anything; merchants can only post category == 'deal')
     match /broadcast_notifications/{notifId} {
-      allow read, write: if true;
+      allow read: if true;
+      allow create: if isAdmin() || (isAuthenticated() && request.resource.data.category == 'deal');
+      allow update, delete: if isAdmin();
     }
 
     // Kurnool One Partner Program profiles & referral codes
     match /partners/{partnerId} {
-      allow read: if true;
-      allow create, update: if isAuthenticated() && (request.auth.uid == partnerId || isAdmin());
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && (
+        isAdmin() ||
+        (request.auth.uid == partnerId &&
+          (!request.resource.data.keys().hasAny(['pendingCommission']) || request.resource.data.pendingCommission == 0) &&
+          (!request.resource.data.keys().hasAny(['earnedCommission']) || request.resource.data.earnedCommission == 0) &&
+          (!request.resource.data.keys().hasAny(['onboardedCount']) || request.resource.data.onboardedCount == 0))
+      );
+      allow update: if isAuthenticated() && (
+        isAdmin() ||
+        (request.auth.uid == partnerId &&
+          !request.resource.data.diff(resource.data).affectedKeys().hasAny(['pendingCommission', 'earnedCommission', 'onboardedCount', 'payoutStatus', 'partnerCode', 'status']))
+      );
       allow delete: if isAdmin();
 
       match /audit_history/{historyId} {
@@ -240,22 +297,22 @@ service cloud.firestore {
       }
     }
 
-    // Partner Commission Ledger
+    // Partner Commission Ledger (Admin-only writes; partners can read their own ledger)
     match /partner_ledger/{ledgerId} {
       allow read: if isAuthenticated() && (resource.data.partnerUid == request.auth.uid || isAdmin());
-      allow create: if isAuthenticated();
-      allow update, delete: if isAdmin();
+      allow create, update, delete: if isAdmin();
     }
 
-    // Admin action audit logs (full accountability trail)
+    // Admin action audit logs (strictly append-only immutable trail)
     match /admin_audit_logs/{logId} {
-      allow read, write: if true; // Allows web admin console & authorized services to record audit entries
+      allow read, create: if isAdmin();
+      allow update, delete: if false;
     }
 
-    // User activity logs (full civic platform activity stream)
+    // User activity logs
     match /activity_logs/{logId} {
-      allow read, write: if true;
+      allow create: if isAuthenticated();
+      allow read, update, delete: if isAdmin();
     }
   }
 }
-

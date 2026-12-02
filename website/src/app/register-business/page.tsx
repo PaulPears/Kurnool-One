@@ -44,6 +44,8 @@ import {
 } from '@/services/directoryService';
 import { useAuth } from '@/context/AuthContext';
 import { User as UserIcon, LogIn } from 'lucide-react';
+import { db } from '@/config/firebase';
+import { collection, query, where, getDocs } from 'firebase/firestore';
 
 declare global {
   interface Window {
@@ -81,6 +83,9 @@ export default function RegisterBusinessPage() {
   const [selectedPlanId, setSelectedPlanId] = useState<string>('biz_standard');
 
   // ─── BASIC INFO ────────────────────────────────────────────────────────────
+  const [partnerCode, setPartnerCode] = useState('');
+  const [partnerVerifiedName, setPartnerVerifiedName] = useState<string | null>(null);
+  const [checkingPartner, setCheckingPartner] = useState(false);
   const [nameEn, setNameEn] = useState('');
   const [nameTe, setNameTe] = useState('');
   const [slug, setSlug] = useState('');
@@ -93,6 +98,28 @@ export default function RegisterBusinessPage() {
   const [description, setDescription] = useState('');
 
   // Auto-slugify when name changes (unless user typed a custom slug)
+  useEffect(() => {
+    const code = partnerCode.trim().toUpperCase();
+    if (code.length >= 4) {
+      setCheckingPartner(true);
+      const q = query(collection(db, 'partners'), where('partnerCode', '==', code));
+      getDocs(q).then((snap) => {
+        if (!snap.empty) {
+          const p = snap.docs[0].data();
+          setPartnerVerifiedName(`${p.fullName || 'Registered Partner'} (${p.area || 'Kurnool'})`);
+        } else {
+          setPartnerVerifiedName(null);
+        }
+      }).catch(() => {
+        setPartnerVerifiedName(null);
+      }).finally(() => {
+        setCheckingPartner(false);
+      });
+    } else {
+      setPartnerVerifiedName(null);
+    }
+  }, [partnerCode]);
+
   useEffect(() => {
     if (!slugManuallyEdited && nameEn) {
       setSlug(
@@ -318,11 +345,13 @@ export default function RegisterBusinessPage() {
         tagline: tagline.trim(),
         description_en: description.trim() || `${nameEn} is located in ${area}, Kurnool, offering quality service.`,
         description_te: nameTe ? `${nameTe} కర్నూలులో ప్రముఖ వ్యాపార సంస్థ.` : '',
+        partnerCode: partnerCode.trim().toUpperCase() || undefined,
         address: address.trim(),
         phone: phone.trim(),
         whatsapp: whatsapp.trim() || phone.trim(),
         email: email.trim(),
         website: website.trim(),
+        googleMapsUrl: googleMapsLocation.trim(),
         googleMapsLocation: googleMapsLocation.trim(),
         googleMapsEmbed: googleMapsLocation.trim(),
         operatingHours: operatingHours as any,
@@ -340,16 +369,16 @@ export default function RegisterBusinessPage() {
         galleryUrls: galleryUploadedUrls,
         youtubeVideoUrl: youtubeVideoUrl.trim(),
         seoTitle: metaTitle.trim() || `${nameEn} - Best in ${area}, Kurnool | Kurnool One`,
-        seoDescription: metaDescription.trim() || `Visit ${nameEn} in ${area}, Kurnool. Phone: ${phone}. Verified city business on Kurnool One.`,
+        seoDescription: metaDescription.trim() || `Visit ${nameEn} in ${area}, Kurnool. Phone: ${phone}. Listed on Kurnool One.`,
         images: [thumbUrl, ...galleryUploadedUrls],
         coverImage: bannerUploadedUrl || thumbUrl,
         amenities: [...selectedAmenities, ...customFeatures],
         customFeatures,
         planId: selectedPlanId === 'biz_premium' ? 'yearly' : selectedPlanId === 'biz_standard' ? 'half_yearly' : 'free',
-        paymentStatus: 'unpaid',
-        status: 'published',
-        tier: selectedPlanId === 'biz_premium' ? 'premium' : selectedPlanId === 'biz_standard' ? 'standard' : 'free',
-        verificationBadge: 'verified_business',
+        paymentStatus: selectedPlanId === 'biz_free' ? 'free' : 'unpaid',
+        status: selectedPlanId === 'biz_free' ? 'published' : 'pending_approval',
+        tier: 'free',
+        verificationBadge: 'none',
         ownerUid: user?.uid,
         claimStatus: 'verified',
       };
@@ -364,24 +393,34 @@ export default function RegisterBusinessPage() {
         });
       }
 
-      // 3. Initiate Razorpay Checkout
-      const scriptLoaded = await loadRazorpayScript();
-
-      if (!scriptLoaded) {
-        // Fallback: Success without immediate modal
+      // Free plan completes immediately without payment gateway
+      if (selectedPlanId === 'biz_free') {
         setPaymentDetails({
           planName: activePlan.name,
-          amount: activePlan.price,
+          amount: 0,
         });
         setSuccess(true);
         setLoading(false);
         return;
       }
 
-      // Create Order via server API
+      // 3. Initiate Razorpay Checkout for paid plans
+      const scriptLoaded = await loadRazorpayScript();
+
+      if (!scriptLoaded) {
+        setErrorMsg('Payment gateway could not be loaded. Your listing is saved as pending payment — please retry from your dashboard.');
+        setLoading(false);
+        return;
+      }
+
+      // Create Order via server API (authenticated)
+      const idToken = user ? await user.getIdToken() : '';
       const orderRes = await fetch('/api/payments/create-order', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...(idToken ? { Authorization: `Bearer ${idToken}` } : {}),
+        },
         body: JSON.stringify({
           planId: selectedPlanId,
           businessId: docId,
@@ -394,28 +433,22 @@ export default function RegisterBusinessPage() {
       const orderData = await orderRes.json();
 
       if (!orderData.success) {
-        // In local test/demo environment, complete gracefully
-        setPaymentDetails({
-          planName: activePlan.name,
-          amount: activePlan.price,
-        });
-        setSuccess(true);
+        setErrorMsg(orderData.error || 'Could not initialize payment order. Your listing is saved as pending payment.');
         setLoading(false);
         return;
       }
 
       const options = {
-        key: orderData.keyId || process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || 'rzp_test_Tj21FRIRtpaQcO',
+        key: orderData.keyId || process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || '',
         amount: orderData.amount,
         currency: 'INR',
         name: 'Kurnool One',
         description: `${activePlan.name} Subscription`,
-        image: 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?w=200',
         order_id: orderData.orderId,
         handler: async function (response: any) {
-          // Verify payment on server
+          // Verify payment on server before activating paid plan
           try {
-            await fetch('/api/payments/verify', {
+            const verifyRes = await fetch('/api/payments/verify', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({
@@ -426,8 +459,17 @@ export default function RegisterBusinessPage() {
                 planId: selectedPlanId,
               }),
             });
+            const verifyData = await verifyRes.json().catch(() => ({}));
+            if (!verifyRes.ok || !verifyData.success) {
+              setErrorMsg(verifyData.error || 'Payment verification failed. If money was deducted, please contact kurnoolone1@gmail.com with your Payment ID.');
+              setLoading(false);
+              return;
+            }
           } catch (e) {
             console.error('Verify call error:', e);
+            setErrorMsg('Could not verify payment with server. Please contact kurnoolone1@gmail.com with your Payment ID.');
+            setLoading(false);
+            return;
           }
 
           setPaymentDetails({
@@ -440,7 +482,7 @@ export default function RegisterBusinessPage() {
         },
         prefill: {
           name: nameEn,
-          email: email || 'merchant@kurnoolone.in',
+          email: email || 'kurnoolone1@gmail.com',
           contact: phone,
         },
         theme: {
@@ -448,11 +490,7 @@ export default function RegisterBusinessPage() {
         },
         modal: {
           ondismiss: function () {
-            setPaymentDetails({
-              planName: activePlan.name,
-              amount: activePlan.price,
-            });
-            setSuccess(true);
+            setErrorMsg('Payment was cancelled. Your business draft is saved as pending payment — you can complete checkout anytime from your dashboard.');
             setLoading(false);
           },
         },
@@ -478,7 +516,7 @@ export default function RegisterBusinessPage() {
 
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 text-blue-700 text-xs font-black uppercase">
             <Sparkles className="w-3.5 h-3.5 text-blue-600" />
-            <span>Active Listing • Verified Merchant</span>
+            <span>Active Listing • Merchant</span>
           </div>
 
           <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
@@ -555,7 +593,7 @@ export default function RegisterBusinessPage() {
               Log In to Register Your Business
             </h1>
             <p className="text-slate-600 text-xs sm:text-sm leading-relaxed max-w-md mx-auto">
-              Please sign in to your profile before registering a business listing. This links your store to your Merchant Portal to edit timings and view customer calls.
+              Please sign in to your profile before registering a business listing. This links your store to Manage Business to edit timings and view customer calls.
             </p>
           </div>
 
@@ -596,7 +634,7 @@ export default function RegisterBusinessPage() {
             Add Your Business in Kurnool
           </h1>
           <p className="text-slate-600 text-sm sm:text-base leading-relaxed font-normal">
-            Join Kurnool's verified city network. Reach 100,000+ local residents, receive direct customer phone calls, WhatsApp inquiries, and showcase your storefront with 7-day operating hours.
+            Join Kurnool&apos;s official city network. Reach 100,000+ local residents, receive direct customer phone calls, WhatsApp inquiries, and showcase your storefront with 7-day operating hours.
           </p>
         </div>
       </div>
@@ -619,11 +657,10 @@ export default function RegisterBusinessPage() {
                 <div
                   key={plan.id}
                   onClick={() => setSelectedPlanId(plan.id as any)}
-                  className={`p-6 rounded-2xl border-2 transition cursor-pointer flex flex-col justify-between relative ${
-                    isSelected
+                  className={`p-6 rounded-2xl border-2 transition cursor-pointer flex flex-col justify-between relative ${isSelected
                       ? 'border-blue-600 bg-blue-50/40 shadow-lg ring-2 ring-blue-500/20'
                       : 'border-slate-200 hover:border-slate-300 bg-slate-50/50'
-                  }`}
+                    }`}
                 >
                   {plan.badge && (
                     <div className="absolute -top-3 right-4 bg-gradient-to-r from-amber-500 to-rose-500 text-white text-[10px] font-black px-3 py-0.5 rounded-full uppercase tracking-wider shadow-sm">
@@ -635,9 +672,8 @@ export default function RegisterBusinessPage() {
                     <div className="flex items-center justify-between mb-2">
                       <h3 className="font-extrabold text-slate-900 text-base">{plan.name}</h3>
                       <div
-                        className={`w-5 h-5 rounded-full border-2 flex items-center justify-center ${
-                          isSelected ? 'border-blue-600 bg-blue-600' : 'border-slate-300'
-                        }`}
+                        className={`w-5 h-5 rounded-full border-2 flex items-center justify-center ${isSelected ? 'border-blue-600 bg-blue-600' : 'border-slate-300'
+                          }`}
                       >
                         {isSelected && <Check className="w-3 h-3 text-white" />}
                       </div>
@@ -660,11 +696,10 @@ export default function RegisterBusinessPage() {
 
                   <button
                     type="button"
-                    className={`w-full py-2.5 rounded-xl font-extrabold text-xs transition ${
-                      isSelected
+                    className={`w-full py-2.5 rounded-xl font-extrabold text-xs transition ${isSelected
                         ? 'bg-blue-600 text-white shadow-md'
                         : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-100'
-                    }`}
+                      }`}
                   >
                     {isSelected ? 'Selected Plan' : 'Choose Plan'}
                   </button>
@@ -780,11 +815,10 @@ export default function RegisterBusinessPage() {
                   type="button"
                   key={cat.id}
                   onClick={() => setCategoryId(cat.id)}
-                  className={`py-2 px-3 rounded-xl border text-left text-xs font-bold transition flex flex-col justify-center ${
-                    categoryId === cat.id
+                  className={`py-2 px-3 rounded-xl border text-left text-xs font-bold transition flex flex-col justify-center ${categoryId === cat.id
                       ? 'border-blue-600 bg-blue-50 text-blue-700 shadow-xs ring-1 ring-blue-500'
                       : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-                  }`}
+                    }`}
                 >
                   <div className="flex items-center gap-1.5">
                     <div className={`w-2 h-2 rounded-full shrink-0 ${categoryId === cat.id ? 'bg-blue-600' : 'bg-slate-300'}`} />
@@ -813,19 +847,6 @@ export default function RegisterBusinessPage() {
                 </p>
               </div>
             )}
-          </div>
-
-          <div>
-            <label className="block text-xs font-extrabold text-slate-800 uppercase tracking-wider mb-2">
-              Tagline (Short Punchy Slogan)
-            </label>
-            <input
-              type="text"
-              placeholder="e.g. Authentic Rayalaseema Delicacies & Family Dining Since 1995"
-              value={tagline}
-              onChange={(e) => setTagline(e.target.value)}
-              className="w-full px-4 py-3 rounded-xl border border-slate-200 text-sm font-medium focus:ring-2 focus:ring-blue-500 outline-none"
-            />
           </div>
 
           <div>
@@ -969,11 +990,10 @@ export default function RegisterBusinessPage() {
               return (
                 <div
                   key={key}
-                  className={`p-3.5 rounded-2xl border transition flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
-                    dayConfig.closed
+                  className={`p-3.5 rounded-2xl border transition flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${dayConfig.closed
                       ? 'bg-slate-50 border-slate-200/70 opacity-70'
                       : 'bg-white border-slate-200 hover:border-blue-300'
-                  }`}
+                    }`}
                 >
                   <div className="flex items-center gap-3 w-36">
                     <span className="font-extrabold text-slate-900 text-sm">{label}</span>
@@ -1231,50 +1251,16 @@ export default function RegisterBusinessPage() {
           </div>
         </div>
 
-        {/* ─── SECTION 6: SEO & DETAILS + AMENITIES ──────────────────────── */}
+        {/* ─── SECTION 6: FEATURES & AMENITIES ──────────────────────── */}
         <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-sm space-y-6">
           <div className="border-b border-slate-100 pb-3">
             <span className="text-blue-600 font-black text-xs uppercase tracking-wider">Step 6 of 6</span>
-            <h2 className="text-xl font-black text-slate-900">SEO & Features & Amenities</h2>
-            <p className="text-xs text-slate-500">Add search engine metadata and customer convenience amenities</p>
-          </div>
-
-          {/* SEO Inputs */}
-          <div className="space-y-4">
-            <h3 className="font-extrabold text-slate-900 text-sm">SEO & Details</h3>
-            <div>
-              <div className="flex items-center justify-between mb-1">
-                <label className="text-xs font-bold text-slate-700">Meta Title (SEO)</label>
-                <span className="text-[11px] text-slate-400">{metaTitle.length}/60 characters</span>
-              </div>
-              <input
-                type="text"
-                placeholder={`e.g. Best Restaurant in ${area}, Kurnool | Royal Dining`}
-                value={metaTitle}
-                onChange={(e) => setMetaTitle(e.target.value)}
-                maxLength={60}
-                className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-xs font-medium focus:ring-2 focus:ring-blue-500 outline-none"
-              />
-            </div>
-
-            <div>
-              <div className="flex items-center justify-between mb-1">
-                <label className="text-xs font-bold text-slate-700">Meta Description (SEO)</label>
-                <span className="text-[11px] text-slate-400">{metaDescription.length}/160 characters</span>
-              </div>
-              <textarea
-                rows={2}
-                placeholder={`e.g. Discover ${nameEn || 'our business'} located in ${area}, Kurnool. Book tables, call directly, or get directions on Kurnool One.`}
-                value={metaDescription}
-                onChange={(e) => setMetaDescription(e.target.value)}
-                maxLength={160}
-                className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-xs font-medium focus:ring-2 focus:ring-blue-500 outline-none"
-              />
-            </div>
+            <h2 className="text-xl font-black text-slate-900">Features &amp; Amenities</h2>
+            <p className="text-xs text-slate-500">Select customer convenience features available at your business</p>
           </div>
 
           {/* Common Amenities Checklist */}
-          <div className="pt-4 border-t border-slate-100 space-y-3">
+          <div className="space-y-3">
             <h3 className="font-extrabold text-slate-900 text-sm">Common Features & Amenities</h3>
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2.5">
               {COMMON_AMENITIES.map((amenity) => {
@@ -1284,11 +1270,10 @@ export default function RegisterBusinessPage() {
                     type="button"
                     key={amenity.id}
                     onClick={() => toggleAmenity(amenity.label)}
-                    className={`py-2.5 px-3 rounded-xl border text-xs font-bold transition flex items-center gap-2 text-left ${
-                      isChecked
+                    className={`py-2.5 px-3 rounded-xl border text-xs font-bold transition flex items-center gap-2 text-left ${isChecked
                         ? 'border-blue-600 bg-blue-50 text-blue-700 ring-1 ring-blue-500'
                         : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-                    }`}
+                      }`}
                   >
                     <span>{amenity.icon}</span>
                     <span className="truncate">{amenity.label}</span>
@@ -1344,6 +1329,35 @@ export default function RegisterBusinessPage() {
               </div>
             )}
           </div>
+        </div>
+
+        {/* ─── PARTNER REFERRAL CODE (OPTIONAL) ────────────────────────── */}
+        <div className="bg-white border border-slate-200 rounded-3xl p-6 sm:p-8 space-y-4 shadow-sm">
+          <div className="flex items-center gap-2.5">
+            <Sparkles className="w-5 h-5 text-purple-600" />
+            <h3 className="text-base font-bold text-slate-900">Partner Referral Code (Optional)</h3>
+          </div>
+          <p className="text-xs text-slate-500">
+            Were you introduced to Kurnool One by an authorized Citizen Partner? Enter their referral code below to link your store.
+          </p>
+          <div className="max-w-xs space-y-1.5">
+            <input
+              type="text"
+              value={partnerCode}
+              onChange={(e) => setPartnerCode(e.target.value.toUpperCase())}
+              placeholder="e.g. KNL-7842"
+              className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl font-mono text-sm uppercase text-slate-800 outline-none focus:border-purple-600"
+            />
+            {checkingPartner && <p className="text-[11px] text-slate-400">Verifying partner code...</p>}
+            {partnerVerifiedName && (
+              <p className="text-xs text-emerald-600 font-bold flex items-center gap-1.5">
+                <span>✓ Referred by: {partnerVerifiedName}</span>
+              </p>
+            )}
+          </div>
+          <p className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3.5 py-2.5 leading-relaxed">
+            <strong>Important Notice:</strong> All Kurnool One listing payments must be made ONLY inside the official Kurnool One App or Website via Razorpay. Kurnool One is NOT responsible if any Partner or individual collects cash or direct UPI transfers in our name.
+          </p>
         </div>
 
         {/* ─── ERROR MESSAGE & SUBMISSION BAR ────────────────────────────── */}

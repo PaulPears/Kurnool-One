@@ -203,9 +203,7 @@ export default function DirectoryScreen({ route, navigation }: any) {
             color={activeTab === 'businesses' ? '#2563EB' : '#6B7280'}
           />
           <Text style={[styles.typeTabText, activeTab === 'businesses' && styles.typeTabTextActive]}>
-            {language === 'en'
-              ? `Shops & Businesses (${selectedCategory === 'all' && !searchQuery ? (totalBizCount ?? businesses.length) : businesses.length})`
-              : `వ్యాపారాలు (${selectedCategory === 'all' && !searchQuery ? (totalBizCount ?? businesses.length) : businesses.length})`}
+            {language === 'en' ? 'Shops & Businesses' : 'వ్యాపారాలు'}
           </Text>
         </TouchableOpacity>
 
@@ -219,9 +217,7 @@ export default function DirectoryScreen({ route, navigation }: any) {
             color={activeTab === 'professionals' ? '#2563EB' : '#6B7280'}
           />
           <Text style={[styles.typeTabText, activeTab === 'professionals' && styles.typeTabTextActive]}>
-            {language === 'en'
-              ? `Skilled Pros (${selectedCategory === 'all' && !searchQuery ? (totalProCount ?? professionals.length) : professionals.length})`
-              : `నైపుణ్య నిపుణులు (${selectedCategory === 'all' && !searchQuery ? (totalProCount ?? professionals.length) : professionals.length})`}
+            {language === 'en' ? 'Professionals' : 'వృత్తి నిపుణులు'}
           </Text>
         </TouchableOpacity>
       </View>
@@ -303,8 +299,9 @@ export default function DirectoryScreen({ route, navigation }: any) {
             const catBg = bizCat?.bgLight || '#EFF6FF';
             const catIcon = (bizCat?.icon as any) || 'storefront';
             
-            const isFeatured = item.tier === 'featured' || item.planId === 'yearly' || item.planId === 'premium';
-            const isVerified = !isFeatured && (item.verificationBadge === 'verified_business' || item.paymentStatus === 'paid' || (item as any).tier === 'standard');
+            const isBizExpired = item.planExpiresAt ? new Date(item.planExpiresAt).getTime() < Date.now() : false;
+            const isFeatured = !isBizExpired && (item.tier === 'featured' || item.tier === 'premium' || item.planId === 'yearly' || item.planId === 'premium' || (item.planId as any) === 'biz_premium');
+            const isVerified = !isBizExpired && !isFeatured && (item.verificationBadge === 'verified_business' || item.paymentStatus === 'paid' || (item as any).tier === 'standard');
 
             return (
               <TouchableOpacity
@@ -327,10 +324,6 @@ export default function DirectoryScreen({ route, navigation }: any) {
                   {isFeatured ? (
                     <View style={styles.featuredBadgePill}>
                       <Text style={styles.featuredBadgePillText}>👑 FEATURED</Text>
-                    </View>
-                  ) : isVerified ? (
-                    <View style={styles.verifiedBadgePill}>
-                      <Text style={styles.verifiedBadgePillText}>🛡️ VERIFIED</Text>
                     </View>
                   ) : null}
                 </View>
@@ -378,7 +371,7 @@ export default function DirectoryScreen({ route, navigation }: any) {
                       <Text style={styles.compactCallBtnText}>Call</Text>
                     </TouchableOpacity>
 
-                    {item.whatsapp && (
+                    {(isFeatured || isVerified) && item.whatsapp && (
                       <TouchableOpacity
                         onPress={() => handleWhatsApp(item.whatsapp!)}
                         style={styles.compactWaBtn}
@@ -424,8 +417,9 @@ export default function DirectoryScreen({ route, navigation }: any) {
             const catBg = proCat?.bgLight || '#F0FDFA';
             const catIcon = (proCat?.icon as any) || 'briefcase';
 
-            const isFeatured = item.planId === 'yearly' || item.planId === 'elite' || item.planId === 'premium';
-            const isVerified = !isFeatured && (item.verifiedProfessional || item.planId === 'standard');
+            const isProExpired = (item as any).planExpiresAt ? new Date((item as any).planExpiresAt).getTime() < Date.now() : false;
+            const isFeatured = !isProExpired && (item.tier === 'featured' || item.planId === 'yearly' || item.planId === 'elite' || item.planId === 'premium' || item.planId === 'pro_elite' || item.planId === 'pro_premium');
+            const isVerified = !isProExpired && !isFeatured && ((item as any).paymentStatus === 'paid' || item.tier === 'standard' || item.planId === 'standard' || item.planId === 'pro_standard');
 
             return (
               <TouchableOpacity
@@ -449,10 +443,6 @@ export default function DirectoryScreen({ route, navigation }: any) {
                     <View style={styles.featuredBadgePill}>
                       <Text style={styles.featuredBadgePillText}>👑 TOP PRO</Text>
                     </View>
-                  ) : isVerified ? (
-                    <View style={styles.verifiedBadgePill}>
-                      <Text style={styles.verifiedBadgePillText}>🛡️ VERIFIED</Text>
-                    </View>
                   ) : null}
                 </View>
 
@@ -466,7 +456,7 @@ export default function DirectoryScreen({ route, navigation }: any) {
                     {isFeatured ? (
                       <Ionicons name="sparkles" size={15} color="#D97706" />
                     ) : isVerified ? (
-                      <Ionicons name="checkmark-circle" size={15} color="#16A34A" />
+                      <Ionicons name="checkmark-circle" size={15} color="#2563EB" />
                     ) : null}
                   </View>
 
@@ -499,7 +489,7 @@ export default function DirectoryScreen({ route, navigation }: any) {
                       <Text style={styles.compactCallBtnText}>Call</Text>
                     </TouchableOpacity>
 
-                    {item.whatsapp && (
+                    {(isFeatured || isVerified) && item.whatsapp && (
                       <TouchableOpacity
                         onPress={() => handleWhatsApp(item.whatsapp!)}
                         style={styles.compactWaBtn}
