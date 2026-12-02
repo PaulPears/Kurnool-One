@@ -16,7 +16,7 @@ import {
   uploadBusinessLogo,
   uploadBusinessCover,
   uploadOfferImage,
-  fetchMyLeads,
+  fetchMyLeadsPage,
   deleteBusiness,
   createMarketplaceItem,
   fetchMyMarketplaceItems,
@@ -145,6 +145,9 @@ export default function ManageBusinessScreen({ navigation, route }: any) {
   const [showUpgradeModal, setShowUpgradeModal] = useState(false);
   const [selectedUpgradePlan, setSelectedUpgradePlan] = useState<'biz_standard' | 'biz_premium'>('biz_standard');
   const [leads, setLeads] = useState<LeadItem[]>([]);
+  const [leadsCursor, setLeadsCursor] = useState<any>(null);
+  const [leadsHasMore, setLeadsHasMore] = useState(false);
+  const [loadingMoreLeads, setLoadingMoreLeads] = useState(false);
   const [showAllLeadsModal, setShowAllLeadsModal] = useState(false);
 
   // Edit fields
@@ -341,12 +344,39 @@ export default function ManageBusinessScreen({ navigation, route }: any) {
     setGalleryPhotos(allImgs);
     setSelectedAmenities(Array.isArray(b.amenities) ? b.amenities : []);
 
-    const leadsList = await fetchMyLeads(b.ownerUid || uid, b.id);
-    setLeads(leadsList);
+    const isExpired = b.planExpiresAt ? new Date(b.planExpiresAt).getTime() < Date.now() : false;
+    const isPaid = !isExpired && (
+      b.tier === 'featured' || b.tier === 'standard' ||
+      b.paymentStatus === 'paid' ||
+      b.planId === 'yearly' || b.planId === 'premium' || (b.planId as string) === 'biz_premium' || (b.planId as string) === 'biz_standard'
+    );
+    if (isPaid) {
+      const leadsRes = await fetchMyLeadsPage(b.ownerUid || uid, b.id, 10, null);
+      setLeads(leadsRes.leads);
+      setLeadsCursor(leadsRes.lastDoc);
+      setLeadsHasMore(leadsRes.hasMore);
+    } else {
+      setLeads([]);
+      setLeadsCursor(null);
+      setLeadsHasMore(false);
+    }
     try {
       const mkt = await fetchMyMarketplaceItems(b.ownerUid || uid || '', b.id);
       setMyBazaarItems(mkt);
     } catch {}
+  };
+
+  const handleLoadMoreLeads = async () => {
+    if (!business?.id || !leadsCursor || loadingMoreLeads) return;
+    setLoadingMoreLeads(true);
+    try {
+      const res = await fetchMyLeadsPage(business.ownerUid || auth.currentUser?.uid, business.id, 10, leadsCursor);
+      setLeads((prev) => [...prev, ...res.leads]);
+      setLeadsCursor(res.lastDoc);
+      setLeadsHasMore(res.hasMore);
+    } finally {
+      setLoadingMoreLeads(false);
+    }
   };
 
   const handlePickBazaarImage = async () => {
@@ -921,11 +951,11 @@ export default function ManageBusinessScreen({ navigation, route }: any) {
           </View>
         </View>
 
-        {/* ─── LIVE CUSTOMER LEADS SECTION (STANDARD & PREMIUM FEATURED ONLY) ─────────────── */}
+        {/* ─── CUSTOMER LEADS SECTION (STANDARD & PREMIUM FEATURED ONLY) ─────────────── */}
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 18, marginBottom: 10 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
             <Text style={styles.sectionHeader}>
-              {language === 'en' ? 'Live Customer Leads' : 'కస్టమర్ లీడ్స్'} ({leads.length})
+              {language === 'en' ? 'Customer Leads' : 'కస్టమర్ లీడ్స్'} ({leads.length})
             </Text>
             {!planMeta.isPaidActive && (
               <View style={{ backgroundColor: '#FEF3C7', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6 }}>
@@ -947,7 +977,7 @@ export default function ManageBusinessScreen({ navigation, route }: any) {
             <Text style={[styles.emptyLeadsTitle, { color: '#92400E' }]}>
               {leads.length > 0
                 ? `${leads.length} Customer Lead${leads.length > 1 ? 's' : ''} Waiting!`
-                : 'Live Customer Leads Locked'}
+                : 'Customer Leads Locked'}
             </Text>
             <Text style={[styles.emptyLeadsSub, { color: '#78350F' }]}>
               Upgrade to Standard Listing (₹399) or Premium Featured (₹999) to unlock live customer phone numbers, Call & WhatsApp inquiry details, and 1-tap callback.
@@ -970,14 +1000,7 @@ export default function ManageBusinessScreen({ navigation, route }: any) {
           </View>
         ) : (
           <View style={{ gap: 10, marginBottom: 16 }}>
-            {[...leads]
-              .sort((a, b) => {
-                const tA = (a as any).createdAt?.toMillis ? (a as any).createdAt.toMillis() : new Date((a as any).createdAt || 0).getTime();
-                const tB = (b as any).createdAt?.toMillis ? (b as any).createdAt.toMillis() : new Date((b as any).createdAt || 0).getTime();
-                return tB - tA;
-              })
-              .slice(0, 5)
-              .map((item, idx) => (
+            {leads.map((item, idx) => (
                 <View key={item.id || idx} style={styles.leadCard}>
                   <View style={[
                     styles.leadIconWrap,
@@ -1030,9 +1053,10 @@ export default function ManageBusinessScreen({ navigation, route }: any) {
                 </View>
               ))}
 
-            {leads.length > 5 && (
+            {leadsHasMore && (
               <TouchableOpacity
-                onPress={() => setShowAllLeadsModal(true)}
+                onPress={handleLoadMoreLeads}
+                disabled={loadingMoreLeads}
                 style={{
                   flexDirection: 'row',
                   alignItems: 'center',
@@ -1044,10 +1068,13 @@ export default function ManageBusinessScreen({ navigation, route }: any) {
                   borderWidth: 1,
                   borderColor: '#BFDBFE',
                   marginTop: 4,
+                  opacity: loadingMoreLeads ? 0.6 : 1,
                 }}
               >
                 <Text style={{ fontSize: 13, fontWeight: '700', color: '#2563EB' }}>
-                  {language === 'en' ? `Show More Leads (${leads.length - 5} More) →` : `మరిన్ని లీడ్స్ చూడండి (${leads.length - 5}) →`}
+                  {loadingMoreLeads
+                    ? (language === 'en' ? 'Loading more...' : 'లోడ్ అవుతోంది...')
+                    : (language === 'en' ? 'Load More Leads →' : 'మరిన్ని లీడ్స్ లోడ్ చేయండి →')}
                 </Text>
               </TouchableOpacity>
             )}

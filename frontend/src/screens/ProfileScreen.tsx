@@ -19,7 +19,7 @@ import { useLanguage } from '../context/LanguageContext';
 import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { auth, db } from '../config/firebase';
-import { collection, getDocs } from 'firebase/firestore';
+import { collection, getCountFromServer } from 'firebase/firestore';
 import { getUser } from '../services/firestoreService';
 import {
   fetchMyBusinesses,
@@ -91,16 +91,16 @@ export default function ProfileScreen({ route, navigation }: any) {
         }
       }
 
-      // Load real live counts from Firestore
+      // Load real counts using getCountFromServer (1 read per 1,000 docs instead of full collection scans!)
       try {
-        const [bizSnap, proSnap, placeSnap] = await Promise.all([
-          getDocs(collection(db, 'businesses')),
-          getDocs(collection(db, 'professionals')),
-          getDocs(collection(db, 'places')),
+        const [bizCountSnap, proCountSnap, placeCountSnap] = await Promise.all([
+          getCountFromServer(collection(db, 'businesses')),
+          getCountFromServer(collection(db, 'professionals')),
+          getCountFromServer(collection(db, 'places')),
         ]);
-        setBizCount(bizSnap.size);
-        setProCount(proSnap.size);
-        setPlaceCount(placeSnap.size);
+        setBizCount(bizCountSnap.data().count);
+        setProCount(proCountSnap.data().count);
+        setPlaceCount(placeCountSnap.data().count);
       } catch (countErr) {
         console.warn('Count fetch non-fatal:', countErr);
       }

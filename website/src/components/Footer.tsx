@@ -105,7 +105,7 @@ export default function Footer() {
                 </Link>
               </li>
               <li>
-                <Link href="/profile" className="text-amber-700 hover:text-amber-900 font-semibold transition">
+                <Link href="/partner" className="text-amber-700 hover:text-amber-900 font-semibold transition">
                   Kurnool One Partner Program
                 </Link>
               </li>

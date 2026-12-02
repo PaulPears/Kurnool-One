@@ -16,7 +16,7 @@ import {
   uploadProfessionalAvatar,
   createBusinessOffer,
   uploadOfferImage,
-  fetchMyLeads,
+  fetchMyLeadsPage,
   deleteProfessional,
   recordSubscriptionPayment,
   createMarketplaceItem,
@@ -136,6 +136,9 @@ export default function ManageProfessionalScreen({ navigation, route }: any) {
   const [allProfiles, setAllProfiles] = useState<ProfessionalItem[]>([]);
   const [showProfilePicker, setShowProfilePicker] = useState(false);
   const [leads, setLeads] = useState<LeadItem[]>([]);
+  const [leadsCursor, setLeadsCursor] = useState<any>(null);
+  const [leadsHasMore, setLeadsHasMore] = useState(false);
+  const [loadingMoreLeads, setLoadingMoreLeads] = useState(false);
   const [showAllLeadsModal, setShowAllLeadsModal] = useState(false);
   const [showRazorpayModal, setShowRazorpayModal] = useState(false);
   const [showUpgradeModal, setShowUpgradeModal] = useState(false);
@@ -282,12 +285,40 @@ export default function ManageProfessionalScreen({ navigation, route }: any) {
     setDescription(p.description || '');
 
     const effectiveUid = p.userId || uid || auth.currentUser?.uid || '';
-    const proLeads = await fetchMyLeads(effectiveUid, p.id);
-    setLeads(proLeads);
+    const isExpired = (p as any).planExpiresAt ? new Date((p as any).planExpiresAt).getTime() < Date.now() : false;
+    const isPaid = !isExpired && (
+      p.tier === 'featured' || p.tier === 'standard' ||
+      (p as any).paymentStatus === 'paid' ||
+      p.planId === 'yearly' || p.planId === 'elite' || p.planId === 'premium' || p.planId === 'pro_elite' || p.planId === 'pro_premium' || p.planId === 'pro_standard'
+    );
+    if (isPaid) {
+      const leadsRes = await fetchMyLeadsPage(effectiveUid, p.id, 10, null);
+      setLeads(leadsRes.leads);
+      setLeadsCursor(leadsRes.lastDoc);
+      setLeadsHasMore(leadsRes.hasMore);
+    } else {
+      setLeads([]);
+      setLeadsCursor(null);
+      setLeadsHasMore(false);
+    }
     try {
       const mkt = await fetchMyMarketplaceItems(effectiveUid, undefined, p.id);
       setMyBazaarItems(mkt);
     } catch {}
+  };
+
+  const handleLoadMoreLeads = async () => {
+    if (!profile?.id || !leadsCursor || loadingMoreLeads) return;
+    setLoadingMoreLeads(true);
+    try {
+      const effectiveUid = profile.userId || auth.currentUser?.uid || '';
+      const res = await fetchMyLeadsPage(effectiveUid, profile.id, 10, leadsCursor);
+      setLeads((prev) => [...prev, ...res.leads]);
+      setLeadsCursor(res.lastDoc);
+      setLeadsHasMore(res.hasMore);
+    } finally {
+      setLoadingMoreLeads(false);
+    }
   };
 
   const loadData = async () => {
@@ -1075,11 +1106,11 @@ export default function ManageProfessionalScreen({ navigation, route }: any) {
           </SafeAreaView>
         </Modal>
 
-        {/* ─── LIVE CLIENT LEADS SECTION (STANDARD PRO & ELITE PRO ONLY) ─────────────── */}
+        {/* ─── CLIENT LEADS SECTION (STANDARD PRO & ELITE PRO ONLY) ─────────────── */}
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 18, marginBottom: 10 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
             <Text style={styles.sectionHeader}>
-              {language === 'en' ? 'Live Client Leads' : 'క్లయింట్ లీడ్స్'} ({leads.length})
+              {language === 'en' ? 'Client Leads' : 'క్లయింట్ లీడ్స్'} ({leads.length})
             </Text>
             {!planMeta.isPaidActive && (
               <View style={{ backgroundColor: '#FEF3C7', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6 }}>
@@ -1101,10 +1132,10 @@ export default function ManageProfessionalScreen({ navigation, route }: any) {
             <Text style={[styles.emptyLeadsTitle, { color: '#92400E' }]}>
               {leads.length > 0
                 ? `${leads.length} Client Lead${leads.length > 1 ? 's' : ''} Waiting!`
-                : 'Live Client Leads Locked'}
+                : 'Client Leads Locked'}
             </Text>
             <Text style={[styles.emptyLeadsSub, { color: '#78350F' }]}>
-              Upgrade to Standard Pro (₹199) or Elite Pro (₹499) to unlock live client phone numbers, Call & WhatsApp inquiry details, and 1-tap callback.
+              Upgrade to Standard Pro (₹199) or Elite Pro (₹499) to unlock client phone numbers, Call & WhatsApp inquiry details, and 1-tap callback.
             </Text>
             <TouchableOpacity
               onPress={() => setShowUpgradeModal(true)}
@@ -1124,14 +1155,7 @@ export default function ManageProfessionalScreen({ navigation, route }: any) {
           </View>
         ) : (
           <View style={{ gap: 10, marginBottom: 16 }}>
-            {[...leads]
-              .sort((a, b) => {
-                const tA = (a as any).createdAt?.toMillis ? (a as any).createdAt.toMillis() : new Date((a as any).createdAt || 0).getTime();
-                const tB = (b as any).createdAt?.toMillis ? (b as any).createdAt.toMillis() : new Date((b as any).createdAt || 0).getTime();
-                return tB - tA;
-              })
-              .slice(0, 5)
-              .map((item, idx) => (
+            {leads.map((item, idx) => (
                 <View key={item.id || idx} style={styles.leadCard}>
                   <View style={[
                     styles.leadIconWrap,
@@ -1184,9 +1208,10 @@ export default function ManageProfessionalScreen({ navigation, route }: any) {
                 </View>
               ))}
 
-            {leads.length > 5 && (
+            {leadsHasMore && (
               <TouchableOpacity
-                onPress={() => setShowAllLeadsModal(true)}
+                onPress={handleLoadMoreLeads}
+                disabled={loadingMoreLeads}
                 style={{
                   flexDirection: 'row',
                   alignItems: 'center',
@@ -1198,10 +1223,13 @@ export default function ManageProfessionalScreen({ navigation, route }: any) {
                   borderWidth: 1,
                   borderColor: '#99F6E4',
                   marginTop: 4,
+                  opacity: loadingMoreLeads ? 0.6 : 1,
                 }}
               >
                 <Text style={{ fontSize: 13, fontWeight: '700', color: '#0D9488' }}>
-                  {language === 'en' ? `Show More Leads (${leads.length - 5} More) →` : `మరిన్ని లీడ్స్ చూడండి (${leads.length - 5}) →`}
+                  {loadingMoreLeads
+                    ? (language === 'en' ? 'Loading more...' : 'లోడ్ అవుతోంది...')
+                    : (language === 'en' ? 'Load More Leads →' : 'మరిన్ని లీడ్స్ లోడ్ చేయండి →')}
                 </Text>
               </TouchableOpacity>
             )}

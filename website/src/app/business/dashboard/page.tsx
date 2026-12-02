@@ -35,7 +35,7 @@ import {
   createBusinessOffer,
   deleteBusinessOffer,
   fetchOffersByEntity,
-  fetchMyLeads,
+  fetchMyLeadsPage,
   fetchMarketplaceByEntity,
   createMarketplaceItem,
   deleteMarketplaceItem,
@@ -142,6 +142,9 @@ export default function BusinessDashboardPage() {
   const [offerSuccess, setOfferSuccess] = useState(false);
   const [myOffers, setMyOffers] = useState<OfferItem[]>([]);
   const [myLeads, setMyLeads] = useState<LeadItem[]>([]);
+  const [leadsCursor, setLeadsCursor] = useState<any>(null);
+  const [leadsHasMore, setLeadsHasMore] = useState(false);
+  const [loadingMoreLeads, setLoadingMoreLeads] = useState(false);
   const [myProducts, setMyProducts] = useState<MarketplaceItem[]>([]);
 
   // Bazaar product form state
@@ -176,15 +179,32 @@ export default function BusinessDashboardPage() {
     if (selectedBiz?.id) {
       Promise.all([
         fetchOffersByEntity(selectedBiz.id),
-        fetchMyLeads(user?.uid, selectedBiz.id),
+        isBizPaidActive
+          ? fetchMyLeadsPage(user?.uid, selectedBiz.id, 10, null)
+          : Promise.resolve({ leads: [], lastDoc: null, hasMore: false }),
         fetchMarketplaceByEntity('businessId', selectedBiz.id),
-      ]).then(([offs, lds, prods]) => {
+      ]).then(([offs, leadsRes, prods]) => {
         setMyOffers(offs || []);
-        setMyLeads(lds || []);
+        setMyLeads(leadsRes.leads || []);
+        setLeadsCursor(leadsRes.lastDoc);
+        setLeadsHasMore(leadsRes.hasMore);
         setMyProducts(prods || []);
       }).catch(() => {});
     }
-  }, [selectedBiz?.id, user?.uid]);
+  }, [selectedBiz?.id, user?.uid, isBizPaidActive]);
+
+  const handleLoadMoreLeads = async () => {
+    if (!selectedBiz?.id || !user?.uid || !leadsCursor || loadingMoreLeads) return;
+    setLoadingMoreLeads(true);
+    try {
+      const res = await fetchMyLeadsPage(user.uid, selectedBiz.id, 10, leadsCursor);
+      setMyLeads((prev) => [...prev, ...res.leads]);
+      setLeadsCursor(res.lastDoc);
+      setLeadsHasMore(res.hasMore);
+    } finally {
+      setLoadingMoreLeads(false);
+    }
+  };
 
   useEffect(() => {
     if (user) {
@@ -668,10 +688,10 @@ export default function BusinessDashboardPage() {
               </div>
             </div>
 
-            {/* Live Customer Leads (Strictly Gated to Active Paid Plans) */}
+            {/* Customer Leads (Strictly Gated to Active Paid Plans) */}
             <div className="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm space-y-4">
               <div className="flex items-center justify-between">
-                <h3 className="text-base font-black text-slate-900">Live Customer Leads ({myLeads.length})</h3>
+                <h3 className="text-base font-black text-slate-900">Customer Leads ({myLeads.length})</h3>
                 <span className={`text-[11px] font-black px-2.5 py-1 rounded-full ${isBizPaidActive ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-amber-50 text-amber-700 border border-amber-200'}`}>
                   {isBizPaidActive ? 'ACTIVE PAID' : 'LOCKED (FREE PLAN)'}
                 </span>
@@ -697,10 +717,7 @@ export default function BusinessDashboardPage() {
                 <p className="text-xs text-slate-500 py-4 text-center">No customer leads recorded yet. Leads appear automatically when citizens tap Call or WhatsApp.</p>
               ) : (
                 <div className="divide-y divide-slate-100">
-                  {[...myLeads]
-                    .sort((a: any, b: any) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0))
-                    .slice(0, 20)
-                    .map((lead) => {
+                  {myLeads.map((lead) => {
                       const leadName = lead.citizenName || lead.userName || 'Kurnool Citizen';
                       const leadPhone = lead.citizenPhone || lead.userPhone || '';
                       const cleanDigits = String(leadPhone).replace(/\D/g, '').slice(-10);
@@ -742,6 +759,18 @@ export default function BusinessDashboardPage() {
                         </div>
                       );
                     })}
+                  {leadsHasMore && (
+                    <div className="pt-4 text-center">
+                      <button
+                        type="button"
+                        onClick={handleLoadMoreLeads}
+                        disabled={loadingMoreLeads}
+                        className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-blue-50 text-blue-700 font-bold text-xs border border-slate-200 transition cursor-pointer disabled:opacity-50"
+                      >
+                        {loadingMoreLeads ? 'Loading more...' : 'Load More Leads'}
+                      </button>
+                    </div>
+                  )}
                 </div>
               )}
             </div>

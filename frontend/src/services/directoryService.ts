@@ -1,6 +1,6 @@
 import {
   collection, doc, getDoc, getDocs, addDoc, setDoc,
-  updateDoc, deleteDoc, query, where, orderBy, limit,
+  updateDoc, deleteDoc, query, where, orderBy, limit, startAfter, QueryDocumentSnapshot, DocumentData,
   serverTimestamp, increment,
 } from 'firebase/firestore';
 import { ref, uploadBytesResumable, getDownloadURL } from 'firebase/storage';
@@ -1679,38 +1679,55 @@ export const recordCustomerLead = async (lead: Omit<LeadItem, 'createdAt' | 'id'
   }
 };
 
-export const fetchMyLeads = async (targetOwnerUid?: string, targetId?: string): Promise<LeadItem[]> => {
+export interface PaginatedLeadsResult {
+  leads: LeadItem[];
+  lastDoc: QueryDocumentSnapshot<DocumentData> | null;
+  hasMore: boolean;
+}
+
+export const fetchMyLeadsPage = async (
+  targetOwnerUid?: string,
+  targetId?: string,
+  pageSize = 10,
+  cursorDoc?: QueryDocumentSnapshot<DocumentData> | null
+): Promise<PaginatedLeadsResult> => {
+  if (!targetOwnerUid) return { leads: [], lastDoc: null, hasMore: false };
+  const coll = collection(db, 'leads');
+  const fetchLimit = pageSize + 1;
   try {
-    const coll = collection(db, 'leads');
-    const leads: LeadItem[] = [];
+    const constraints: any[] = [where('targetOwnerUid', '==', targetOwnerUid)];
+    if (targetId) constraints.push(where('targetId', '==', targetId));
+    constraints.push(orderBy('createdAt', 'desc'));
+    if (cursorDoc) constraints.push(startAfter(cursorDoc));
+    constraints.push(limit(fetchLimit));
 
-    // Always scope by targetOwnerUid (required by firestore.rules) and optionally filter by targetId
-    if (targetOwnerUid && targetId) {
-      const q = query(coll, where('targetOwnerUid', '==', targetOwnerUid), limit(100));
-      const snap = await getDocs(q);
-      snap.forEach(d => {
-        const data = d.data();
-        if (!targetId || data.targetId === targetId) {
-          leads.push({ id: d.id, ...data } as LeadItem);
-        }
-      });
-    } else if (targetOwnerUid) {
-      const q = query(coll, where('targetOwnerUid', '==', targetOwnerUid), limit(50));
-      const snap = await getDocs(q);
-      snap.forEach(d => {
-        leads.push({ id: d.id, ...d.data() } as LeadItem);
-      });
-    }
-
-    return leads.sort((a, b) => {
-      const timeA = a.createdAt?.seconds || 0;
-      const timeB = b.createdAt?.seconds || 0;
-      return timeB - timeA;
-    });
+    const snap = await getDocs(query(coll, ...constraints));
+    const hasMore = snap.docs.length > pageSize;
+    const pageDocs = hasMore ? snap.docs.slice(0, pageSize) : snap.docs;
+    const leads = pageDocs.map(d => ({ id: d.id, ...d.data() } as LeadItem));
+    const lastDoc = pageDocs.length > 0 ? pageDocs[pageDocs.length - 1] : null;
+    return { leads, lastDoc, hasMore };
   } catch (err) {
-    console.error('Error fetching leads:', err);
-    return [];
+    console.warn('fetchMyLeadsPage indexed query fallback:', err);
+    if (cursorDoc) return { leads: [], lastDoc: null, hasMore: false };
+    try {
+      const fbConstraints: any[] = [where('targetOwnerUid', '==', targetOwnerUid)];
+      if (targetId) fbConstraints.push(where('targetId', '==', targetId));
+      fbConstraints.push(limit(pageSize));
+      const snap = await getDocs(query(coll, ...fbConstraints));
+      const leads = snap.docs
+        .map(d => ({ id: d.id, ...d.data() } as LeadItem))
+        .sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+      return { leads, lastDoc: null, hasMore: false };
+    } catch {
+      return { leads: [], lastDoc: null, hasMore: false };
+    }
   }
+};
+
+export const fetchMyLeads = async (targetOwnerUid?: string, targetId?: string): Promise<LeadItem[]> => {
+  const res = await fetchMyLeadsPage(targetOwnerUid, targetId, 10, null);
+  return res.leads;
 };
 
 export const uploadBusinessLogo = async (uri: string): Promise<string> => {

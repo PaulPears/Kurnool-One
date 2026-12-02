@@ -1,5 +1,5 @@
 import {
-  collection, doc, getDoc, getDocs, addDoc, setDoc, updateDoc, deleteDoc, increment, query, where, limit, orderBy, serverTimestamp,
+  collection, doc, getDoc, getDocs, addDoc, setDoc, updateDoc, deleteDoc, increment, query, where, limit, orderBy, startAfter, QueryDocumentSnapshot, DocumentData, serverTimestamp,
 } from 'firebase/firestore';
 import { ref, uploadBytesResumable, getDownloadURL } from 'firebase/storage';
 import { db, storage } from '../config/firebase';
@@ -1661,25 +1661,56 @@ export const fetchPlatformLeads = async (maxCount = 100): Promise<LeadItem[]> =>
   }
 };
 
-export const fetchMyLeads = async (ownerId?: string, businessId?: string): Promise<LeadItem[]> => {
+export interface PaginatedLeadsResult {
+  leads: LeadItem[];
+  lastDoc: QueryDocumentSnapshot<DocumentData> | null;
+  hasMore: boolean;
+}
+
+export const fetchMyLeadsPage = async (
+  ownerId?: string,
+  entityId?: string,
+  pageSize = 10,
+  cursorDoc?: QueryDocumentSnapshot<DocumentData> | null
+): Promise<PaginatedLeadsResult> => {
+  if (!ownerId) return { leads: [], lastDoc: null, hasMore: false };
+  const coll = collection(db, 'leads');
+  const fetchLimit = pageSize + 1; // fetch 1 extra to accurately detect hasMore without extra count read
   try {
-    const coll = collection(db, 'leads');
-    let q;
-    if (ownerId && businessId) {
-      q = query(coll, where('targetOwnerUid', '==', ownerId), where('targetId', '==', businessId), limit(100));
-    } else if (ownerId) {
-      q = query(coll, where('targetOwnerUid', '==', ownerId), limit(100));
-    } else {
-      return [];
-    }
-    const snap = await getDocs(q);
-    return snap.docs
-      .map(d => ({ id: d.id, ...d.data() } as LeadItem))
-      .sort((a: any, b: any) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+    const constraints: any[] = [where('targetOwnerUid', '==', ownerId)];
+    if (entityId) constraints.push(where('targetId', '==', entityId));
+    constraints.push(orderBy('createdAt', 'desc'));
+    if (cursorDoc) constraints.push(startAfter(cursorDoc));
+    constraints.push(limit(fetchLimit));
+
+    const snap = await getDocs(query(coll, ...constraints));
+    const hasMore = snap.docs.length > pageSize;
+    const pageDocs = hasMore ? snap.docs.slice(0, pageSize) : snap.docs;
+    const leads = pageDocs.map(d => ({ id: d.id, ...d.data() } as LeadItem));
+    const lastDoc = pageDocs.length > 0 ? pageDocs[pageDocs.length - 1] : null;
+    return { leads, lastDoc, hasMore };
   } catch (err) {
-    console.error('fetchMyLeads error:', err);
-    return [];
+    // Graceful fallback if composite index is still building
+    console.warn('fetchMyLeadsPage indexed query fallback:', err);
+    if (cursorDoc) return { leads: [], lastDoc: null, hasMore: false };
+    try {
+      const fbConstraints: any[] = [where('targetOwnerUid', '==', ownerId)];
+      if (entityId) fbConstraints.push(where('targetId', '==', entityId));
+      fbConstraints.push(limit(pageSize));
+      const snap = await getDocs(query(coll, ...fbConstraints));
+      const leads = snap.docs
+        .map(d => ({ id: d.id, ...d.data() } as LeadItem))
+        .sort((a: any, b: any) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+      return { leads, lastDoc: null, hasMore: false };
+    } catch {
+      return { leads: [], lastDoc: null, hasMore: false };
+    }
   }
+};
+
+export const fetchMyLeads = async (ownerId?: string, businessId?: string): Promise<LeadItem[]> => {
+  const res = await fetchMyLeadsPage(ownerId, businessId, 10, null);
+  return res.leads;
 };
 
 export const syncMasterCategoriesToFirestore = async (): Promise<{ count: number }> => {

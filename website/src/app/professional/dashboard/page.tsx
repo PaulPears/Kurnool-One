@@ -36,7 +36,7 @@ import {
   createBusinessOffer,
   deleteBusinessOffer,
   fetchOffersByEntity,
-  fetchMyLeads,
+  fetchMyLeadsPage,
   fetchMarketplaceByEntity,
   createMarketplaceItem,
   deleteMarketplaceItem,
@@ -118,6 +118,9 @@ export default function ProfessionalDashboardPage() {
   // Paid plan state, Offers, Leads & Bazaar Products
   const [myOffers, setMyOffers] = useState<OfferItem[]>([]);
   const [myLeads, setMyLeads] = useState<LeadItem[]>([]);
+  const [leadsCursor, setLeadsCursor] = useState<any>(null);
+  const [leadsHasMore, setLeadsHasMore] = useState(false);
+  const [loadingMoreLeads, setLoadingMoreLeads] = useState(false);
   const [myProducts, setMyProducts] = useState<MarketplaceItem[]>([]);
   const [offerTitle, setOfferTitle] = useState('');
   const [discountTag, setDiscountTag] = useState('FREE INSPECTION');
@@ -168,15 +171,32 @@ export default function ProfessionalDashboardPage() {
     if (profile?.id) {
       Promise.all([
         fetchOffersByEntity(profile.id),
-        fetchMyLeads(user?.uid, profile.id),
+        isProPaidActive
+          ? fetchMyLeadsPage(user?.uid, profile.id, 10, null)
+          : Promise.resolve({ leads: [], lastDoc: null, hasMore: false }),
         fetchMarketplaceByEntity('proId', profile.id),
-      ]).then(([offs, lds, prods]) => {
+      ]).then(([offs, leadsRes, prods]) => {
         setMyOffers(offs || []);
-        setMyLeads(lds || []);
+        setMyLeads(leadsRes.leads || []);
+        setLeadsCursor(leadsRes.lastDoc);
+        setLeadsHasMore(leadsRes.hasMore);
         setMyProducts(prods || []);
       }).catch(() => {});
     }
-  }, [profile?.id, user?.uid]);
+  }, [profile?.id, user?.uid, isProPaidActive]);
+
+  const handleLoadMoreLeads = async () => {
+    if (!profile?.id || !user?.uid || !leadsCursor || loadingMoreLeads) return;
+    setLoadingMoreLeads(true);
+    try {
+      const res = await fetchMyLeadsPage(user.uid, profile.id, 10, leadsCursor);
+      setMyLeads((prev) => [...prev, ...res.leads]);
+      setLeadsCursor(res.lastDoc);
+      setLeadsHasMore(res.hasMore);
+    } finally {
+      setLoadingMoreLeads(false);
+    }
+  };
 
   const handleCreateProOffer = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -616,10 +636,10 @@ export default function ProfessionalDashboardPage() {
               </div>
             </div>
 
-            {/* Live Client Leads (Gated to Paid Plans) */}
+            {/* Client Leads (Gated to Paid Plans) */}
             <div className="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm space-y-4">
               <div className="flex items-center justify-between">
-                <h3 className="text-base font-black text-slate-900">Live Client Leads ({myLeads.length})</h3>
+                <h3 className="text-base font-black text-slate-900">Client Leads ({myLeads.length})</h3>
                 <span className={`text-[11px] font-black px-2.5 py-1 rounded-full ${isProPaidActive ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-amber-50 text-amber-700 border border-amber-200'}`}>
                   {isProPaidActive ? 'ACTIVE PAID' : 'LOCKED (FREE PLAN)'}
                 </span>
@@ -629,7 +649,7 @@ export default function ProfessionalDashboardPage() {
                   <div className="flex items-start gap-3">
                     <Lock className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
                     <p className="text-xs text-amber-900 font-semibold">
-                      Upgrade to Standard Pro (₹199 / 6mo) or Elite Pro (₹499 / 1yr) to unlock Live Client Leads.
+                      Upgrade to Standard Pro (₹199 / 6mo) or Elite Pro (₹499 / 1yr) to unlock Client Leads.
                     </p>
                   </div>
                   <button onClick={() => setActiveTab('plan')} className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs shrink-0 cursor-pointer">
@@ -640,10 +660,7 @@ export default function ProfessionalDashboardPage() {
                 <p className="text-xs text-slate-500 py-4 text-center">No client leads recorded yet.</p>
               ) : (
                 <div className="divide-y divide-slate-100">
-                  {[...myLeads]
-                    .sort((a: any, b: any) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0))
-                    .slice(0, 20)
-                    .map((lead) => {
+                  {myLeads.map((lead) => {
                       const leadName = lead.citizenName || lead.userName || 'Kurnool Client';
                       const leadPhone = lead.citizenPhone || lead.userPhone || '';
                       const cleanDigits = String(leadPhone).replace(/\D/g, '').slice(-10);
@@ -685,6 +702,18 @@ export default function ProfessionalDashboardPage() {
                         </div>
                       );
                     })}
+                  {leadsHasMore && (
+                    <div className="pt-4 text-center">
+                      <button
+                        type="button"
+                        onClick={handleLoadMoreLeads}
+                        disabled={loadingMoreLeads}
+                        className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-teal-50 text-teal-700 font-bold text-xs border border-slate-200 transition cursor-pointer disabled:opacity-50"
+                      >
+                        {loadingMoreLeads ? 'Loading more...' : 'Load More Leads'}
+                      </button>
+                    </div>
+                  )}
                 </div>
               )}
             </div>
