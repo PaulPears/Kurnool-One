@@ -4,7 +4,7 @@ import {
   View, Text, FlatList, TouchableOpacity,
   TextInput, Image, ActivityIndicator, StatusBar, Linking, StyleSheet, Modal, ScrollView, RefreshControl, BackHandler,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useLanguage } from '../context/LanguageContext';
 import { SafeBannerAd } from '../components/SafeBannerAd';
@@ -19,6 +19,7 @@ const BANNER_AD_UNIT = getAdUnitId('BANNER_DIRECTORY');
 export default function DirectoryScreen({ route, navigation }: any) {
   const { initialCategory, initialTab } = route.params || {};
   const { language } = useLanguage();
+  const insets = useSafeAreaInsets();
 
   const [selectedCategory, setSelectedCategory] = useState<string>(initialCategory || 'all');
   const [selectedSubcategory, setSelectedSubcategory] = useState<string>('all');
@@ -135,7 +136,7 @@ export default function DirectoryScreen({ route, navigation }: any) {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView edges={['left', 'right']} style={[styles.container, { paddingTop: Math.max(insets.top, StatusBar.currentHeight || 0) }]}>
       <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" />
 
       {/* Header */}
