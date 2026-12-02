@@ -8,7 +8,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useLanguage } from '../context/LanguageContext';
 import { auth, db } from '../config/firebase';
-import { collection, query, where, getDocs, setDoc, doc, getDoc, addDoc, updateDoc, serverTimestamp } from 'firebase/firestore';
+import { collection, query, where, getDocs, setDoc, doc, getDoc, updateDoc, limit } from 'firebase/firestore';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 export default function PartnerProgramScreen({ navigation }: any) {
@@ -31,6 +31,7 @@ export default function PartnerProgramScreen({ navigation }: any) {
   const [onboardedCount, setOnboardedCount] = useState(0);
   const [earnedCommission, setEarnedCommission] = useState(0);
   const [pendingCommission, setPendingCommission] = useState(0);
+  const [partnerLedger, setPartnerLedger] = useState<any[]>([]);
   const [agreedTerms, setAgreedTerms] = useState(false);
 
   useEffect(() => {
@@ -60,8 +61,10 @@ export default function PartnerProgramScreen({ navigation }: any) {
       }
 
       if (uid) {
-        const docRef = doc(db, 'partners', uid);
-        const docSnap = await getDoc(docRef);
+        const [docSnap, ledgerSnap] = await Promise.all([
+          getDoc(doc(db, 'partners', uid)),
+          getDocs(query(collection(db, 'partner_ledger'), where('partnerUid', '==', uid), limit(20))).catch(() => null),
+        ]);
         if (docSnap.exists()) {
           const data = docSnap.data();
           setIsPartner(true);
@@ -77,6 +80,12 @@ export default function PartnerProgramScreen({ navigation }: any) {
         } else {
           setIsPartner(false);
           setPartnerCode('');
+        }
+        if (ledgerSnap) {
+          const rows = ledgerSnap.docs
+            .map((d) => ({ id: d.id, ...d.data() }))
+            .sort((a: any, b: any) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+          setPartnerLedger(rows);
         }
       }
     } catch (e) {
@@ -154,7 +163,17 @@ export default function PartnerProgramScreen({ navigation }: any) {
         return;
       }
 
-      const uid = auth.currentUser?.uid || `partner_${cleanPhone}`;
+      const uid = auth.currentUser?.uid;
+      if (!uid) {
+        Alert.alert(
+          language === 'en' ? 'Sign In Required' : 'లాగిన్ అవసరం',
+          language === 'en'
+            ? 'Please sign in to your Kurnool One account before activating your Partner Profile.'
+            : 'పార్ట్‌నర్ ప్రొఫైల్ యాక్టివేట్ చేయడానికి దయచేసి ముందుగా లాగిన్ అవ్వండి.'
+        );
+        setSaving(false);
+        return;
+      }
       let code = partnerCode;
 
       if (isPartner) {
@@ -216,8 +235,8 @@ export default function PartnerProgramScreen({ navigation }: any) {
   const handleSharePartnerLink = async () => {
     const code = partnerCode || 'KNL-ONE';
     const message = language === 'en'
-      ? `🚀 Grow your business in Kurnool with Kurnool One App!\nGet your shop or professional services listed to receive calls and customers across the city.\n\n👉 Register with Partner Code: *${code}* to get Instant Verification!\n📲 Download App: https://play.google.com/store/apps/details?id=com.kurnoolone`
-      : `🚀 కర్నూలు వన్ యాప్‌లో మీ వ్యాపారం లేదా సర్వీసులను నమోదు చేసుకోండి!\nరోజూ వందలాది కస్టమర్ల కాల్స్ పొందండి.\n\n👉 నా పార్ట్‌నర్ కోడ్: *${code}* తో రిజిస్టర్ చేసుకోండి!\n📲 డౌన్‌లోడ్ చేయండి: https://play.google.com/store/apps/details?id=com.kurnoolone`;
+      ? `🚀 Grow your business in Kurnool with Kurnool One!\nGet your shop or professional services listed to receive calls and customers across the city.\n\n👉 Register with Partner Code: *${code}* to get Instant Verification!\n🌐 Website: https://kurnoolone.com/register-business\n📲 App: https://play.google.com/store/apps/details?id=com.kurnoolone`
+      : `🚀 కర్నూలు వన్ ద్వారా మీ వ్యాపారం లేదా సర్వీసులను నమోదు చేసుకోండి!\nరోజూ కస్టమర్ల కాల్స్ పొందండి.\n\n👉 నా పార్ట్‌నర్ కోడ్: *${code}* తో రిజిస్టర్ చేసుకోండి!\n🌐 వెబ్‌సైట్: https://kurnoolone.com/register-business\n📲 యాప్: https://play.google.com/store/apps/details?id=com.kurnoolone`;
 
     try {
       await Share.share({ message });
@@ -291,7 +310,7 @@ export default function PartnerProgramScreen({ navigation }: any) {
             <Ionicons name="wallet" size={22} color="#059669" />
             <Text style={[styles.statNumber, { color: '#059669' }]}>₹{earnedCommission}</Text>
             <Text style={styles.statLabel}>
-              {language === 'en' ? 'Earned' : 'సంపాదించినవి'}
+              {language === 'en' ? 'Total Paid' : 'చెల్లించినవి'}
             </Text>
           </View>
 
@@ -299,7 +318,7 @@ export default function PartnerProgramScreen({ navigation }: any) {
             <Ionicons name="time" size={22} color="#D97706" />
             <Text style={[styles.statNumber, { color: '#D97706' }]}>₹{pendingCommission}</Text>
             <Text style={styles.statLabel}>
-              {language === 'en' ? 'Pending' : 'రావలసినవి'}
+              {language === 'en' ? 'Pending Payout' : 'రావలసినవి'}
             </Text>
           </View>
         </View>
@@ -385,18 +404,10 @@ export default function PartnerProgramScreen({ navigation }: any) {
                                   } catch { }
                                 }
                                 if (uid) {
-                                  try {
-                                    await addDoc(collection(db, 'partners', uid, 'audit_history'), {
-                                      action: 'delete_upi',
-                                      previousUpi: upiId,
-                                      newUpi: '',
-                                      timestamp: serverTimestamp(),
-                                    });
-                                  } catch { }
-                                  await setDoc(doc(db, 'partners', uid), {
+                                  await updateDoc(doc(db, 'partners', uid), {
                                     upiId: '',
                                     updatedAt: new Date().toISOString(),
-                                  }, { merge: true });
+                                  });
                                 }
                                 setUpiId('');
                                 setTempUpi('');
@@ -439,13 +450,10 @@ export default function PartnerProgramScreen({ navigation }: any) {
                         setSaving(true);
                         const uid = auth.currentUser?.uid;
                         if (uid) {
-                          await addDoc(collection(db, 'partners', uid, 'audit_history'), {
-                            action: 'update_upi',
-                            previousUpi: upiId,
-                            newUpi: tempUpi.trim(),
-                            timestamp: serverTimestamp(),
+                          await updateDoc(doc(db, 'partners', uid), {
+                            upiId: tempUpi.trim(),
+                            updatedAt: new Date().toISOString(),
                           });
-                          await setDoc(doc(db, 'partners', uid), { upiId: tempUpi.trim(), updatedAt: new Date().toISOString() }, { merge: true });
                         }
                         setUpiId(tempUpi.trim());
                         setIsEditingUpi(false);
@@ -472,6 +480,48 @@ export default function PartnerProgramScreen({ navigation }: any) {
                 {language === 'en' ? 'Share Invite on WhatsApp' : 'వాట్సాప్‌లో షేర్ చేయండి'}
               </Text>
             </TouchableOpacity>
+          </View>
+        )}
+
+        {/* Recent Commission History (Partner Ledger) */}
+        {isPartner && (
+          <View style={styles.tableCard}>
+            <Text style={styles.tableTitle}>
+              {language === 'en' ? 'Recent Commission History' : 'ఇటీవలి కమీషన్ చరిత్ర'}
+            </Text>
+            {partnerLedger.length === 0 ? (
+              <Text style={{ fontSize: 12, color: '#64748B', textAlign: 'center', paddingVertical: 10 }}>
+                {language === 'en'
+                  ? `No commissions recorded yet. Share your code ${partnerCode} with local shops & pros!`
+                  : `ఇంకా కమీషన్లు నమోదు కాలేదు. మీ కోడ్ ${partnerCode} ను స్థానిక వ్యాపారులతో పంచుకోండి!`}
+              </Text>
+            ) : (
+              partnerLedger.map((entry: any) => (
+                <View key={entry.id} style={styles.tableRow}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.planName}>{entry.entityName || 'Paid Listing'}</Text>
+                    <Text style={styles.planSub}>
+                      {(entry.commissionType || 'initial').toUpperCase()} • {entry.entityType || 'listing'}
+                    </Text>
+                  </View>
+                  <View style={{ alignItems: 'flex-end' }}>
+                    <Text style={[styles.commissionAmt, { color: '#059669' }]}>
+                      +₹{entry.commissionAmount || 0}
+                    </Text>
+                    <Text
+                      style={{
+                        fontSize: 10,
+                        fontWeight: '800',
+                        color: entry.status === 'paid' ? '#059669' : '#D97706',
+                        marginTop: 2,
+                      }}
+                    >
+                      {entry.status === 'paid' ? 'PAID' : 'PENDING'}
+                    </Text>
+                  </View>
+                </View>
+              ))
+            )}
           </View>
         )}
 

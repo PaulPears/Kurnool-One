@@ -424,8 +424,8 @@ export default function DedicatedAdminConsole() {
   const loadData = async () => {
     setRefreshing(true);
     try {
-      // 1. Businesses
-      const bizSnap = await getDocs(collection(db, 'businesses'));
+      // 1. Businesses (capped for Firestore quota safety)
+      const bizSnap = await getDocs(query(collection(db, 'businesses'), limit(300)));
       const bizList: BusinessItem[] = [];
       bizSnap.forEach((d) => {
         bizList.push({ id: d.id, ...d.data() } as BusinessItem);
@@ -433,7 +433,7 @@ export default function DedicatedAdminConsole() {
       setBusinesses(bizList);
 
       // 2. Professionals
-      const proSnap = await getDocs(collection(db, 'professionals'));
+      const proSnap = await getDocs(query(collection(db, 'professionals'), limit(300)));
       const proList: ProfessionalItem[] = [];
       proSnap.forEach((d) => {
         proList.push({ id: d.id, ...d.data() } as ProfessionalItem);
@@ -441,7 +441,7 @@ export default function DedicatedAdminConsole() {
       setProfessionals(proList);
 
       // 3. Places
-      const placeSnap = await getDocs(collection(db, 'places'));
+      const placeSnap = await getDocs(query(collection(db, 'places'), limit(300)));
       const placeList: PlaceItem[] = [];
       placeSnap.forEach((d) => {
         placeList.push({ id: d.id, ...d.data() } as PlaceItem);
@@ -449,7 +449,7 @@ export default function DedicatedAdminConsole() {
       setPlaces(placeList);
 
       // 4. Worship Places
-      const worshipSnap = await getDocs(collection(db, 'places_of_worship'));
+      const worshipSnap = await getDocs(query(collection(db, 'places_of_worship'), limit(300)));
       const worshipList: PlaceItem[] = [];
       worshipSnap.forEach((d) => {
         worshipList.push({ id: d.id, ...d.data() } as PlaceItem);
@@ -513,7 +513,7 @@ export default function DedicatedAdminConsole() {
 
       // 13. Partner Program & Payouts
       try {
-        const partnerSnap = await getDocs(collection(db, 'partners'));
+        const partnerSnap = await getDocs(query(collection(db, 'partners'), limit(300)));
         const pItems = partnerSnap.docs.map(d => ({ id: d.id, ...d.data() }));
         setPartnersList(pItems);
       } catch (e) { console.warn('Could not load partners:', e); }
@@ -1147,17 +1147,22 @@ export default function DedicatedAdminConsole() {
     if (!manualSubModal) return;
     setGrantingSub(true);
     const { entityType, entityId, entityName, phone } = manualSubModal;
-    const expiryDate = new Date(Date.now() + subExpiryDays * 86400000).toISOString().split('T')[0];
     const targetColl = entityType === 'business' ? 'businesses' : 'professionals';
     const isTopPlan = subPlanChoice === 'premium' || subPlanChoice === 'elite';
     const amount = entityType === 'business' ? (isTopPlan ? 999 : 399) : (isTopPlan ? 499 : 199);
     const grantPaymentId = `admin_grant_${Date.now()}`;
 
     try {
-      // 1. Update listing document
+      // 1. Read existing expiry for early-renewal stacking & update listing document
       const entityRef = doc(db, targetColl, entityId);
+      const existingSnap = await getDoc(entityRef);
+      const existingExpRaw = existingSnap.exists() ? existingSnap.data()?.planExpiresAt : null;
+      const existingExpMs = existingExpRaw ? new Date(existingExpRaw).getTime() : 0;
+      const baseMs = Number.isFinite(existingExpMs) && existingExpMs > Date.now() ? existingExpMs : Date.now();
+      const expiryDate = new Date(baseMs + subExpiryDays * 86400000).toISOString().split('T')[0];
+
       await updateDoc(entityRef, {
-        tier: subPlanChoice === 'premium' || subPlanChoice === 'elite' ? 'premium' : 'standard',
+        tier: isTopPlan ? 'featured' : 'standard',
         planId: subPlanChoice,
         paymentStatus: 'paid',
         verificationBadge: 'verified',
@@ -3457,7 +3462,7 @@ export default function DedicatedAdminConsole() {
                   <div className="flex items-center gap-3">
                     <PhoneCall className="w-5 h-5 text-emerald-400" />
                     <div>
-                      <h3 className="text-sm font-black text-white">Live Customer Inquiries</h3>
+                      <h3 className="text-sm font-black text-white">Customer &amp; Client Leads</h3>
                       <p className="text-[11px] text-slate-400">Captured when Kurnool citizens call, WhatsApp, or request quotes from listings</p>
                     </div>
                   </div>
@@ -4795,14 +4800,35 @@ export default function DedicatedAdminConsole() {
                     setProcessingPayout(true);
                     try {
                       const due = payoutModalPartner.pendingCommission || 0;
+                      const paidIso = new Date().toISOString();
+                      const cleanUtr = payoutUtr.trim();
                       await updateDoc(doc(db, 'partners', payoutModalPartner.id), {
                         payoutStatus: 'paid',
-                        lastPayoutUtr: payoutUtr.trim(),
-                        lastPayoutAt: new Date().toISOString(),
+                        lastPayoutUtr: cleanUtr,
+                        lastPayoutAt: paidIso,
                         earnedCommission: increment(due),
                         pendingCommission: increment(-due),
                       });
-                      setToast(`₹${due} marked as PAID with UTR ${payoutUtr.trim()}`);
+                      // Also mark all unpaid partner_ledger entries for this partner as paid
+                      try {
+                        const ledgerSnap = await getDocs(
+                          query(collection(db, 'partner_ledger'), where('partnerUid', '==', payoutModalPartner.id), limit(100))
+                        );
+                        await Promise.all(
+                          ledgerSnap.docs
+                            .filter((d) => d.data()?.status !== 'paid')
+                            .map((d) =>
+                              updateDoc(doc(db, 'partner_ledger', d.id), {
+                                status: 'paid',
+                                payoutUtr: cleanUtr,
+                                paidAt: paidIso,
+                              })
+                            )
+                        );
+                      } catch (ledgerErr) {
+                        console.warn('Partner ledger status sync warning:', ledgerErr);
+                      }
+                      setToast(`₹${due} marked as PAID with UTR ${cleanUtr}`);
                       await logAdminAction(
                         'payout_paid',
                         'partner',
