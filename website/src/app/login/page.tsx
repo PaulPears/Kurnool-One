@@ -59,6 +59,7 @@ function LoginFormContent() {
     logout,
   } = useAuth();
 
+  const [showEmailForm, setShowEmailForm] = useState(false);
   const [authMode, setAuthMode] = useState<'signin' | 'signup'>('signin');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -176,6 +177,109 @@ function LoginFormContent() {
             <GoogleIcon />
             <span>{loading ? 'Connecting...' : 'Continue with Google'}</span>
           </button>
+
+          {/* Subtle Collapsible Email & Password Sign-In (for reviewers & non-Google users) */}
+          <div className="pt-1">
+            <button
+              type="button"
+              onClick={() => {
+                setShowEmailForm((prev) => !prev);
+                setErrorMsg('');
+              }}
+              className="w-full text-center text-xs font-semibold text-slate-500 hover:text-blue-600 transition cursor-pointer py-1"
+            >
+              {showEmailForm ? 'Hide Email & Password Sign-In' : 'Or sign in with Email & Password'}
+            </button>
+
+            {showEmailForm && (
+              <form onSubmit={handleEmailAuth} className="mt-3 pt-4 border-t border-slate-100 space-y-3">
+                {authMode === 'signup' && (
+                  <div className="relative">
+                    <UserIcon className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      placeholder="Full Name"
+                      value={displayName}
+                      onChange={(e) => setDisplayName(e.target.value)}
+                      className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    />
+                  </div>
+                )}
+
+                <div className="relative">
+                  <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="email"
+                    required
+                    placeholder="Email address"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>
+
+                <div className="relative">
+                  <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="password"
+                    required
+                    minLength={6}
+                    placeholder="Password (min 6 characters)"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="w-full py-2.5 px-4 rounded-xl bg-slate-900 hover:bg-blue-700 text-white font-bold text-sm transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+                >
+                  {loading ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <>
+                      <span>{authMode === 'signin' ? 'Sign In with Email' : 'Create Account'}</span>
+                      <ArrowRight className="w-4 h-4" />
+                    </>
+                  )}
+                </button>
+
+                <p className="text-center text-xs text-slate-500">
+                  {authMode === 'signin' ? (
+                    <>
+                      Need an email account?{' '}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAuthMode('signup');
+                          setErrorMsg('');
+                        }}
+                        className="text-blue-600 font-bold hover:underline cursor-pointer"
+                      >
+                        Create Account
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      Already have an account?{' '}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAuthMode('signin');
+                          setErrorMsg('');
+                        }}
+                        className="text-blue-600 font-bold hover:underline cursor-pointer"
+                      >
+                        Sign In
+                      </button>
+                    </>
+                  )}
+                </p>
+              </form>
+            )}
+          </div>
 
           <p className="text-[11px] text-center text-slate-500 leading-relaxed">
             By continuing, you agree to our{' '}
