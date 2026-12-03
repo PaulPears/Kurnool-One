@@ -22,10 +22,6 @@ export const metadata: Metadata = {
   alternates: {
     canonical: "https://kurnoolone.com",
   },
-  icons: {
-    icon: "/favicon.png",
-    apple: "/logo.png",
-  },
   openGraph: {
     title: "Kurnool One | Digital City Directory & Services",
     description: "The comprehensive digital platform for Kurnool City, connecting residents with local businesses, skilled service professionals, and city offers.",
