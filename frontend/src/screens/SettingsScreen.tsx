@@ -24,7 +24,6 @@ import {
   fetchProfessionals,
   fetchOffers,
   fetchNews,
-  fetchBloodDonors,
 } from '../services/directoryService';
 
 export default function SettingsScreen({ navigation }: any) {
@@ -110,7 +109,6 @@ export default function SettingsScreen({ navigation }: any) {
                 fetchProfessionals(),
                 fetchOffers(),
                 fetchNews(),
-                fetchBloodDonors(),
               ]);
 
               Alert.alert(

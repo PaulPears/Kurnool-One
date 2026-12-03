@@ -65,15 +65,15 @@ export default function DisclaimerScreen({ navigation }: any) {
         {/* 2. Medical & Emergency Services Disclaimer */}
         <View style={[styles.section, { backgroundColor: '#FEF2F2', borderColor: '#FECACA' }]}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 }}>
-            <Ionicons name="medkit" size={18} color="#DC2626" />
-            <Text style={[styles.sectionHeading, { color: '#991B1B', marginBottom: 0 }]}>
-              {language === 'en' ? '2. Voluntary Blood Donors & Medical Emergencies' : '2. రక్తదాతలు మరియు అత్యవసర వైద్య నిరాకరణ'}
+            <Ionicons name="information-circle" size={18} color="#2563EB" />
+            <Text style={[styles.sectionHeading, { color: '#1E3A8A', marginBottom: 0 }]}>
+              {language === 'en' ? '2. Directory Information Accuracy' : '2. డైరెక్టరీ సమాచార ఖచ్చితత్వం'}
             </Text>
           </View>
-          <Text style={[styles.bodyText, { color: '#7F1D1D' }]}>
+          <Text style={[styles.bodyText, { color: '#1E293B' }]}>
             {language === 'en'
-              ? 'The Blood Donor Directory connects voluntary donors with citizens facing urgent medical requirements. Kurnool One is NOT a blood bank, clinic, hospital, or diagnostic lab. We do not screen donors for infectious diseases, antibodies, or blood group compatibility. Families, attending physicians, and licensed hospital blood banks must perform mandatory cross-matching and laboratory validation before any transfusion.'
-              : 'రక్తదాతల సమాచారం సహాయార్థం మాత్రమే అందించబడింది. కర్నూలు వన్ రక్త పరీక్షలు నిర్వహించదు. రక్తమార్పిడికి ముందు ఆసుపత్రులు మరియు రక్తనిధులు అధికారిక పరీక్షలను తప్పనిసరిగా నిర్వహించాలి.'}
+              ? 'Business profiles, service rates, working hours, rental listings, and classifieds are submitted by independent users and merchants. Kurnool One does not warrant the accuracy, quality, or availability of third-party goods or services.'
+              : 'వ్యాపార వివరాలు, ధరలు మరియు అద్దె ఇళ్ల సమాచారం సంబంధిత యజమానులు అందించినవి. లావాదేవీలకు ముందు వినియోగదారులు స్వయంగా ధృవీకరించుకోవాలి.'}
           </Text>
         </View>
 

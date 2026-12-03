@@ -30,7 +30,6 @@ import TermsScreen from '../screens/TermsScreen';
 import PrivacyPolicyScreen from '../screens/PrivacyPolicyScreen';
 import DisclaimerScreen from '../screens/DisclaimerScreen';
 import HouseRentScreen from '../screens/HouseRentScreen';
-import BloodDonorsScreen from '../screens/BloodDonorsScreen';
 import PartnerProgramScreen from '../screens/PartnerProgramScreen';
 
 const Tab = createBottomTabNavigator();
@@ -173,7 +172,6 @@ export default function AppNavigator() {
         <Stack.Screen name="PrivacyPolicy" component={PrivacyPolicyScreen} />
         <Stack.Screen name="Disclaimer" component={DisclaimerScreen} />
         <Stack.Screen name="HouseRent" component={HouseRentScreen} />
-        <Stack.Screen name="BloodDonors" component={BloodDonorsScreen} />
         <Stack.Screen name="PartnerProgram" component={PartnerProgramScreen} />
       </Stack.Navigator>
     </NavigationContainer>

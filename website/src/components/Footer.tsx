@@ -17,7 +17,7 @@ export default function Footer() {
               <span className="font-extrabold text-2xl text-slate-900 tracking-tight">Kurnool One</span>
             </div>
             <p className="text-sm text-slate-600 leading-relaxed mb-5">
-              Kurnool One is the local digital city directory for Kurnool, connecting residents and visitors with local businesses, professionals, rent houses, blood donors, and city offers.
+              Kurnool One is the local digital city directory for Kurnool, connecting residents and visitors with local businesses, skilled professionals, rent houses, city news, and local offers.
             </p>
             <a
               href="https://play.google.com/store/apps/details?id=com.kurnoolone"
@@ -60,11 +60,6 @@ export default function Footer() {
               <li>
                 <Link href="/rent" className="text-teal-700 hover:text-teal-900 font-semibold transition">
                   Rent Houses
-                </Link>
-              </li>
-              <li>
-                <Link href="/blood-donors" className="text-rose-700 hover:text-rose-900 font-semibold transition">
-                  Blood Donors
                 </Link>
               </li>
               <li>

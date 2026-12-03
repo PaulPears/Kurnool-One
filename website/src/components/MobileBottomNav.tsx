@@ -42,10 +42,10 @@ function MobileBottomNavContent() {
       isActive: pathname === '/rent',
     },
     {
-      label: t('Blood', 'రక్తదాతలు'),
-      href: '/blood-donors',
-      icon: HeartPulse,
-      isActive: pathname === '/blood-donors',
+      label: t('Rent', 'అద్దె ఇళ్లు'),
+      href: '/rent',
+      icon: Home,
+      isActive: pathname === '/rent',
     },
     {
       label: t('Offers', 'ఆఫర్లు'),

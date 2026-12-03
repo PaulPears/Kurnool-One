@@ -54,7 +54,7 @@ export default function PrivacyPolicyPage() {
                 <strong>Account &amp; Identity Data (App &amp; Website):</strong> Mobile phone number (OTP verification), Google Sign-In / email address, display name, and optional <strong>Partner Program UPI ID</strong> (voluntarily provided by referral partners solely for commission payouts).
               </li>
               <li>
-                <strong>Business, Professional &amp; Community Listing Data (App &amp; Website):</strong> Storefront names, trade categories, operational hours, addresses, photos, service areas, consultation fees, offers, Kurnool Bazaar classifieds, rental listings, and voluntary Blood Donor contact details submitted for public display.
+                <strong>Business, Professional &amp; Community Listing Data (App &amp; Website):</strong> Storefront names, trade categories, operational hours, addresses, photos, service areas, consultation fees, offers, Kurnool Bazaar classifieds, and rental listings submitted for public display.
               </li>
               <li>
                 <strong>Mobile App Permissions &amp; Device Data (Android App Only):</strong> Optional <strong>Camera &amp; Photo Gallery</strong> access (when uploading listing/offer/bazaar photos), optional <strong>Approximate/Precise Location</strong> (for nearby listings), <strong>Push Notifications</strong> via Firebase Cloud Messaging (lead alerts &amp; city updates), Android Advertising ID (via Google AdMob), and anonymous crash diagnostics.

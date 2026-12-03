@@ -67,9 +67,9 @@ export default function TermsPage() {
           </section>
 
           <section className="space-y-3">
-            <h2 className="text-base font-bold text-slate-900">5. Blood Donors &amp; Community Listings Disclaimer</h2>
+            <h2 className="text-base font-bold text-slate-900">5. Community Listings &amp; Third-Party Disclaimer</h2>
             <p className="text-xs text-slate-600 leading-relaxed">
-              Kurnool One operates solely as a voluntary community contact directory. We do <strong>not</strong> medically screen blood donors, verify blood compatibility, or guarantee the quality of third-party services or rental properties. Users must conduct independent verification at licensed hospitals/blood banks or directly with service providers.
+              Kurnool One operates solely as a local digital directory and classifieds platform. We do <strong>not</strong> guarantee the quality, pricing, or availability of third-party services, classified items, or rental properties. Users must conduct independent verification directly with merchants, service providers, or property owners.
             </p>
           </section>
 

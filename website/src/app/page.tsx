@@ -119,7 +119,7 @@ export default async function HomePage() {
           </h1>
 
           <p className="text-blue-100 text-sm sm:text-base max-w-2xl mx-auto font-normal leading-relaxed">
-            Search local businesses, professionals, rent houses, blood donors, city news, and local offers across Kurnool.
+            Search local businesses, skilled professionals, rent houses, city news, heritage spots, and local offers across Kurnool.
           </p>
 
           {/* Practical Search Box */}
@@ -171,15 +171,15 @@ export default async function HomePage() {
         <section className="max-w-7xl mx-auto px-4 sm:px-8">
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
             <Link
-              href="/blood-donors"
-              className="p-4 rounded-2xl bg-gradient-to-br from-rose-50 to-red-100 border border-rose-200/80 hover:shadow-lg transition flex items-center gap-3.5 group"
+              href="/pricing"
+              className="p-4 rounded-2xl bg-gradient-to-br from-amber-50 to-orange-100 border border-amber-200/80 hover:shadow-lg transition flex items-center gap-3.5 group"
             >
-              <div className="w-10 h-10 rounded-xl bg-rose-600 text-white flex items-center justify-center shrink-0 shadow-sm group-hover:scale-105 transition">
-                <HeartPulse className="w-5 h-5" />
+              <div className="w-10 h-10 rounded-xl bg-amber-600 text-white flex items-center justify-center shrink-0 shadow-sm group-hover:scale-105 transition">
+                <Sparkles className="w-5 h-5" />
               </div>
               <div>
-                <span className="text-[11px] font-bold text-rose-700 uppercase tracking-wider block">Urgent Help</span>
-                <span className="text-sm font-extrabold text-slate-900 block leading-tight">Blood Donors</span>
+                <span className="text-[11px] font-bold text-amber-700 uppercase tracking-wider block">Grow Business</span>
+                <span className="text-sm font-extrabold text-slate-900 block leading-tight">Plans &amp; Pricing</span>
               </div>
             </Link>
 

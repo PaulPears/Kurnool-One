@@ -79,7 +79,7 @@ export default function CitizenProfilePage() {
   }
 
   const handleShare = () => {
-    const shareText = `Discover Kurnool businesses, skilled pros, rent houses, blood donors & local offers on Kurnool One!\nhttps://kurnoolone.com\nApp: https://play.google.com/store/apps/details?id=com.kurnoolone`;
+    const shareText = `Discover Kurnool businesses, skilled pros, rent houses, city news & local offers on Kurnool One!\nhttps://kurnoolone.com\nApp: https://play.google.com/store/apps/details?id=com.kurnoolone`;
     if (typeof navigator !== 'undefined' && navigator.share) {
       navigator.share({ title: 'Kurnool One', text: shareText, url: 'https://kurnoolone.com' }).catch(() => {});
     } else if (typeof navigator !== 'undefined' && navigator.clipboard) {
@@ -158,7 +158,7 @@ export default function CitizenProfilePage() {
             </div>
           </div>
 
-          {(hasBusiness || hasProfessional || hasBloodDonor || partnerCode) && (
+          {(hasBusiness || hasProfessional || partnerCode) && (
             <div className="px-6 py-3 bg-slate-50 border-t border-slate-100 flex flex-wrap items-center gap-2">
               {hasBusiness && (
                 <span className="px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 text-[11px] font-bold inline-flex items-center gap-1">
@@ -173,11 +173,6 @@ export default function CitizenProfilePage() {
               {partnerCode && (
                 <span className="px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 text-[11px] font-bold inline-flex items-center gap-1">
                   <Sparkles className="w-3 h-3" /> Partner ({partnerCode})
-                </span>
-              )}
-              {hasBloodDonor && (
-                <span className="px-2.5 py-0.5 rounded-full bg-red-50 text-red-700 border border-red-200 text-[11px] font-bold inline-flex items-center gap-1">
-                  <HeartPulse className="w-3 h-3" /> Blood Donor
                 </span>
               )}
             </div>

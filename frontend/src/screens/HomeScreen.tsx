@@ -268,7 +268,7 @@ export default function HomeScreen({ navigation }: any) {
           </View>
         </TouchableOpacity>
 
-        {/* Quick Highlights Row (News, Deals, Tourism, Emergency Blood) */}
+        {/* Quick Highlights Row (News, Rent Houses, Kurnool Bazaar) */}
         <View style={styles.quickHighlightsRow}>
           <TouchableOpacity
             style={[styles.highlightPill, { backgroundColor: '#EFF6FF', borderColor: '#BFDBFE' }]}
@@ -291,12 +291,12 @@ export default function HomeScreen({ navigation }: any) {
           </TouchableOpacity>
 
           <TouchableOpacity
-            style={[styles.highlightPill, { backgroundColor: '#FEF2F2', borderColor: '#FECACA' }]}
-            onPress={() => navigation.navigate('BloodDonors')}
+            style={[styles.highlightPill, { backgroundColor: '#FFFBEB', borderColor: '#FDE68A' }]}
+            onPress={() => navigation.navigate('Offers', { initialTab: 'marketplace' })}
           >
-            <Ionicons name="water" size={15} color="#DC2626" />
-            <Text style={[styles.highlightPillText, { color: '#B91C1C' }]}>
-              {language === 'en' ? 'Blood Donors' : 'రక్తదాతలు'}
+            <Ionicons name="cart" size={15} color="#D97706" />
+            <Text style={[styles.highlightPillText, { color: '#B45309' }]}>
+              {language === 'en' ? 'Bazaar' : 'బజార్'}
             </Text>
           </TouchableOpacity>
         </View>
@@ -896,7 +896,6 @@ export default function HomeScreen({ navigation }: any) {
                 { icon: 'flame-outline', label: language === 'en' ? 'Hot Deals & Offers' : 'హాట్ డీల్స్ & ఆఫర్లు', screen: 'Offers', params: { initialTab: 'offers' } },
                 { icon: 'cart-outline', label: language === 'en' ? 'Kurnool Bazaar (Buy & Sell)' : 'కర్నూలు బజార్', screen: 'Offers', params: { initialTab: 'marketplace' } },
                 { icon: 'key-outline', label: language === 'en' ? 'House Rentals (TO-LET)' : 'ఇంటి అద్దెలు (TO-LET)', screen: 'HouseRent' },
-                { icon: 'water-outline', label: language === 'en' ? 'Emergency Blood Donors' : 'రక్తదాతల నెట్‌వర్క్', screen: 'BloodDonors' },
                 { icon: 'compass-outline', label: language === 'en' ? 'Explore & Heritage Spots' : 'దర్శనీయ స్థలాలు', screen: 'Explore' },
                 { icon: 'sparkles-outline', label: language === 'en' ? '🤝 Kurnool One Partner (Earn Money)' : '🤝 కర్నూలు వన్ పార్ట్‌నర్ (ఆదాయం)', screen: 'PartnerProgram' },
                 { icon: 'newspaper-outline', label: language === 'en' ? 'City News & Updates' : 'నగర వార్తలు', screen: 'News' },

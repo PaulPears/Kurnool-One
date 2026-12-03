@@ -55,8 +55,6 @@ export default function NotificationScreen({ navigation }: any) {
         navigation.navigate('News');
       } else if (item.actionUrl?.includes('event') || item.category === 'event') {
         navigation.navigate('Main', { screen: 'Explore' });
-      } else if (item.actionUrl?.includes('blood')) {
-        navigation.navigate('BloodDonors');
       } else {
         navigation.navigate('Main', { screen: 'Explore' });
       }

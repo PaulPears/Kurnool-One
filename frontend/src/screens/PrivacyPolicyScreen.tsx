@@ -96,15 +96,6 @@ export default function PrivacyPolicyScreen({ navigation }: any) {
           <View style={styles.bulletItem}>
             <Text style={styles.bulletDot}>•</Text>
             <Text style={styles.bulletText}>
-              <Text style={{ fontWeight: '700' }}>{language === 'en' ? 'Blood Donor Registry: ' : 'రక్తదాతల నమోదు: '}</Text>
-              {language === 'en'
-                ? 'Citizens who voluntarily register as blood donors provide blood group, locality, and explicit consent to display phone numbers for emergency medical needs.'
-                : 'రక్తదాతలుగా నమోదు చేసుకున్న పౌరులు అందించిన వివరాలు అత్యవసర పరిస్థితుల్లో మాత్రమే ఉపయోగించబడతాయి.'}
-            </Text>
-          </View>
-          <View style={styles.bulletItem}>
-            <Text style={styles.bulletDot}>•</Text>
-            <Text style={styles.bulletText}>
               <Text style={{ fontWeight: '700' }}>{language === 'en' ? 'App Permissions & Partner UPI: ' : 'యాప్ అనుమతులు & UPI: '}</Text>
               {language === 'en'
                 ? 'Optional Camera/Gallery (uploading listing & bazaar photos), optional Location (nearby businesses), Push Notifications (lead alerts), and optional Partner Program UPI ID (strictly for referral commission payouts).'
@@ -138,18 +129,15 @@ export default function PrivacyPolicyScreen({ navigation }: any) {
           </Text>
         </View>
 
-        {/* Section 3: Medical Notice */}
-        <View style={[styles.section, { backgroundColor: '#FEF2F2', borderColor: '#FECACA' }]}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 8 }}>
-            <Ionicons name="medkit" size={16} color="#DC2626" />
-            <Text style={[styles.sectionHeading, { color: '#991B1B', marginBottom: 0 }]}>
-              {language === 'en' ? '3. Medical & Emergency Services Notice' : '3. వైద్య & అత్యవసర సేవల గమనిక'}
-            </Text>
-          </View>
-          <Text style={[styles.bodyText, { color: '#7F1D1D' }]}>
+        {/* Section 3: Independent Directory Notice */}
+        <View style={[styles.section, { backgroundColor: '#F8FAFC', borderColor: '#E2E8F0' }]}>
+          <Text style={styles.sectionHeading}>
+            {language === 'en' ? '3. Independent Directory & Third-Party Listings' : '3. స్వతంత్ర డైరెక్టరీ గమనిక'}
+          </Text>
+          <Text style={styles.bodyText}>
             {language === 'en'
-              ? 'Kurnool One provides voluntary community contact listings (such as Blood Donors). Kurnool One DOES NOT medically screen donors, guarantee blood compatibility, or verify medical suitability. Hospitals and licensed medical practitioners must perform standard cross-matching and verification prior to any transfusion.'
-              : 'రక్తదాతల సంప్రదింపు వివరాలు సహాయం కోసమే అందించబడ్డాయి. రక్తమార్పిడికి ముందు ఆసుపత్రులు మరియు వైద్యులు ప్రామాణిక పరీక్షలు తప్పనిసరిగా నిర్వహించాలి.'}
+              ? 'Kurnool One connects residents with independent local businesses, skilled professionals, and classifieds. Users are encouraged to independently verify merchant terms, service rates, and product conditions before transacting.'
+              : 'కర్నూలు వన్ స్థానిక వ్యాపారులు మరియు నిపుణులతో పౌరులను అనుసంధానించే స్వతంత్ర డైరెక్టరీ. లావాదేవీలకు ముందు వివరాలను స్వయంగా తనిఖీ చేసుకోండి.'}
           </Text>
         </View>
 

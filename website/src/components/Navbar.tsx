@@ -155,14 +155,6 @@ export default function Navbar() {
           </Link>
 
           <Link
-            href="/blood-donors"
-            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-bold text-slate-700 hover:text-rose-700 hover:bg-white transition shadow-none hover:shadow-sm whitespace-nowrap shrink-0"
-          >
-            <HeartPulse className="w-3.5 h-3.5 text-rose-600 shrink-0" />
-            <span>{t('Blood Donors', 'రక్తదాతలు')}</span>
-          </Link>
-
-          <Link
             href="/news"
             className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-bold text-slate-700 hover:text-indigo-700 hover:bg-white transition shadow-none hover:shadow-sm whitespace-nowrap shrink-0"
           >
@@ -326,15 +318,6 @@ export default function Navbar() {
           >
             <Home className="w-4 h-4 text-teal-600" />
             <span>{t('Rent Houses', 'అద్దె ఇళ్ళు')}</span>
-          </Link>
-
-          <Link
-            href="/blood-donors"
-            onClick={() => setMobileMenuOpen(false)}
-            className="flex items-center gap-3 py-2.5 text-slate-800 font-semibold text-sm border-b border-slate-100"
-          >
-            <HeartPulse className="w-4 h-4 text-rose-600" />
-            <span>{t('Blood Donors', 'రక్తదాతలు')}</span>
           </Link>
 
           <Link
