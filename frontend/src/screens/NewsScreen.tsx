@@ -91,7 +91,7 @@ export default function NewsScreen({ navigation }: any) {
         area: area.trim() || 'Kurnool City',
         content_en: content.trim(),
         content_te: content.trim(),
-        source: `${reporterName.trim()} (Citizen Reporter)`,
+        source: `${reporterName.trim()} (Community Contributor)`,
         authorName: reporterName.trim(),
         authorPhone: reporterPhone.trim(),
         imageUrl: finalImageUrl,
@@ -275,7 +275,7 @@ export default function NewsScreen({ navigation }: any) {
         </TouchableOpacity>
         <View style={{ flex: 1, marginLeft: 10 }}>
           <Text style={styles.headerTitle}>
-            {language === 'en' ? 'Kurnool City News' : 'కర్నూలు నగర వార్తలు'}
+            {language === 'en' ? 'Kurnool City Updates' : 'కర్నూలు నగర విశేషాలు'}
           </Text>
           <Text style={styles.headerSub}>
             {language === 'en' ? 'Curated Local Updates & Announcements' : 'స్థానిక విశేషాలు మరియు ప్రకటనలు'}
@@ -352,7 +352,7 @@ export default function NewsScreen({ navigation }: any) {
             <TouchableOpacity onPress={() => setSelectedArticle(null)} style={styles.backBtn}>
               <Ionicons name="close" size={26} color="#111827" />
             </TouchableOpacity>
-            <Text style={styles.modalHeaderTitle}>Kurnool News</Text>
+            <Text style={styles.modalHeaderTitle}>City Update</Text>
             {selectedArticle && (
               <TouchableOpacity onPress={() => handleShare(selectedArticle)} style={styles.backBtn}>
                 <Ionicons name="share-social-outline" size={22} color="#111827" />

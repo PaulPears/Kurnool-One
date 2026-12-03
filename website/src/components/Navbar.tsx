@@ -159,7 +159,7 @@ export default function Navbar() {
             className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-bold text-slate-700 hover:text-indigo-700 hover:bg-white transition shadow-none hover:shadow-sm whitespace-nowrap shrink-0"
           >
             <Newspaper className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
-            <span>{t('City News', 'నగర వార్తలు')}</span>
+            <span>{t('City Updates', 'నగర విశేషాలు')}</span>
           </Link>
 
           <Link
@@ -326,7 +326,7 @@ export default function Navbar() {
             className="flex items-center gap-3 py-2.5 text-slate-800 font-semibold text-sm border-b border-slate-100"
           >
             <Newspaper className="w-4 h-4 text-indigo-600" />
-            <span>{t('City News', 'నగర వార్తలు')}</span>
+            <span>{t('City Updates', 'నగర విశేషాలు')}</span>
           </Link>
 
           <Link

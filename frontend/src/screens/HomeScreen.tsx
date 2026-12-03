@@ -276,7 +276,7 @@ export default function HomeScreen({ navigation }: any) {
           >
             <Ionicons name="newspaper" size={15} color="#2563EB" />
             <Text style={[styles.highlightPillText, { color: '#1D4ED8' }]}>
-              {language === 'en' ? 'City News' : 'నగర వార్తలు'}
+              {language === 'en' ? 'City Updates' : 'నగర విశేషాలు'}
             </Text>
           </TouchableOpacity>
 
@@ -898,7 +898,7 @@ export default function HomeScreen({ navigation }: any) {
                 { icon: 'key-outline', label: language === 'en' ? 'House Rentals (TO-LET)' : 'ఇంటి అద్దెలు (TO-LET)', screen: 'HouseRent' },
                 { icon: 'compass-outline', label: language === 'en' ? 'Explore & Heritage Spots' : 'దర్శనీయ స్థలాలు', screen: 'Explore' },
                 { icon: 'sparkles-outline', label: language === 'en' ? '🤝 Kurnool One Partner (Earn Money)' : '🤝 కర్నూలు వన్ పార్ట్‌నర్ (ఆదాయం)', screen: 'PartnerProgram' },
-                { icon: 'newspaper-outline', label: language === 'en' ? 'City News & Updates' : 'నగర వార్తలు', screen: 'News' },
+                { icon: 'newspaper-outline', label: language === 'en' ? 'City Updates & Events' : 'నగర విశేషాలు', screen: 'News' },
                 { icon: 'business-outline', label: language === 'en' ? 'Merchant Portal (My Shop)' : 'వ్యాపార పోర్టల్', screen: 'ManageBusiness' },
                 { icon: 'construct-outline', label: language === 'en' ? 'Professional Portal (My Services)' : 'వృత్తి నిపుణుల పోర్టల్', screen: 'ManageProfessional' },
                 { icon: 'settings-outline', label: language === 'en' ? 'Settings & Legal' : 'సెట్టింగులు & చట్టపరమైన', screen: 'Settings' },

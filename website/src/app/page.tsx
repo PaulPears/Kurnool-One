@@ -119,7 +119,7 @@ export default async function HomePage() {
           </h1>
 
           <p className="text-blue-100 text-sm sm:text-base max-w-2xl mx-auto font-normal leading-relaxed">
-            Search local businesses, skilled professionals, rent houses, city news, heritage spots, and local offers across Kurnool.
+            Search local businesses, skilled professionals, rent houses, city updates, heritage spots, and local offers across Kurnool.
           </p>
 
           {/* Practical Search Box */}
@@ -205,7 +205,7 @@ export default async function HomePage() {
               </div>
               <div>
                 <span className="text-[11px] font-bold text-blue-700 uppercase tracking-wider block whitespace-nowrap">Featured</span>
-                <span className="text-sm font-extrabold text-slate-900 block leading-tight">City News</span>
+                <span className="text-sm font-extrabold text-slate-900 block leading-tight">City Updates</span>
               </div>
             </Link>
 

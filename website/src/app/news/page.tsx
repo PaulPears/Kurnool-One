@@ -99,7 +99,7 @@ export default function NewsPage() {
         imageUrl: imageUrl.trim() || 'https://images.unsplash.com/photo-1544620347-c4fd4a3d5957?w=800',
         content_en: contentEn.trim(),
         content_te: contentTe.trim() || contentEn.trim(),
-        source: `${reporterName.trim()} (Citizen Reporter)`,
+        source: `${reporterName.trim()} (Community Contributor)`,
         authorName: reporterName.trim(),
         authorPhone: reporterPhone.trim(),
         publishedAt: getISTDateString(),
@@ -145,11 +145,11 @@ export default function NewsPage() {
         <div className="relative z-10 max-w-3xl space-y-4">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/20 backdrop-blur-md text-white text-xs font-bold uppercase tracking-wider">
             <Newspaper className="w-4 h-4 text-blue-200" />
-            <span>{t('Kurnool City News Bulletin', 'కర్నూలు సిటీ న్యూస్ బులెటిన్')}</span>
+            <span>{t('Kurnool City Updates & Announcements', 'కర్నూలు నగర విశేషాలు & ప్రకటనలు')}</span>
           </div>
 
           <h1 className="text-3xl sm:text-5xl font-black text-white leading-tight">
-            {t('Local Kurnool News & Updates', 'కర్నూలు స్థానిక వార్తలు & తాజా విశేషాలు')}
+            {t('Local Kurnool City Updates', 'కర్నూలు స్థానిక విశేషాలు & తాజా అప్‌డేట్స్')}
           </h1>
 
           <p className="text-blue-100 text-sm sm:text-base leading-relaxed">
@@ -191,7 +191,7 @@ export default function NewsPage() {
           <div className="flex items-center gap-2">
             <Newspaper className="w-4 h-4 text-blue-600" />
             <h2 className="font-extrabold text-slate-900 text-sm sm:text-base">
-              {t('Latest City News & Updates', 'తాజా నగర వార్తలు & అప్‌డేట్స్')}
+              {t('Latest City Updates & Events', 'తాజా నగర విశేషాలు & అప్‌డేట్స్')}
             </h2>
           </div>
 
@@ -199,7 +199,7 @@ export default function NewsPage() {
             <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
             <input
               type="text"
-              placeholder={t('Search city news, area...', 'వార్తలు లేదా ప్రాంతం శోధించండి...')}
+              placeholder={t('Search city updates, area...', 'విశేషాలు లేదా ప్రాంతం శోధించండి...')}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="w-full pl-10 pr-4 py-2 text-xs rounded-xl border border-slate-200 focus:outline-hidden focus:border-blue-500"
@@ -382,7 +382,7 @@ export default function NewsPage() {
             <div className="space-y-1">
               <div className="inline-flex items-center gap-1.5 text-xs font-bold text-blue-700 uppercase">
                 <Newspaper className="w-4 h-4" />
-                <span>{t('Citizen Reporter Desk', 'పౌర పాత్రికేయ విభాగం')}</span>
+                <span>{t('Community Updates Desk', 'నగర విశేషాల విభాగం')}</span>
               </div>
               <h3 className="text-2xl font-black text-slate-900">
                 {t('Submit a Local News Story', 'స్థానిక వార్తను సమర్పించండి')}
