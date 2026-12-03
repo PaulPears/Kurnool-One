@@ -93,7 +93,6 @@ import {
   ProfessionalItem,
   PlaceItem,
   NewsItem,
-  BloodDonorItem,
   HouseRentalItem,
   MarketplaceItem,
   OfferItem,
@@ -127,7 +126,6 @@ type AdminTab =
   | 'categories'
   | 'notifications'
   | 'news'
-  | 'blood_donors'
   | 'house_rentals'
   | 'marketplace'
   | 'partners'
@@ -187,7 +185,6 @@ export default function DedicatedAdminConsole() {
   const [categoriesList, setCategoriesList] = useState<CategoryItem[]>(MASTER_CATEGORIES);
   const [notificationsList, setNotificationsList] = useState<BroadcastNotificationItem[]>([]);
   const [newsList, setNewsList] = useState<NewsItem[]>([]);
-  const [bloodDonorsList, setBloodDonorsList] = useState<BloodDonorItem[]>([]);
   const [rentalsList, setRentalsList] = useState<HouseRentalItem[]>([]);
   const [marketplaceList, setMarketplaceList] = useState<MarketplaceItem[]>([]);
   const [bazaarSellerFilter, setBazaarSellerFilter] = useState<'all' | 'business' | 'professional' | 'citizen'>('all');
@@ -484,13 +481,6 @@ export default function DedicatedAdminConsole() {
         setNewsList(items);
       } catch (e) { console.warn('Could not load news:', e); }
 
-      // 10. Blood Donors
-      try {
-        const donorsSnap = await getDocs(query(collection(db, 'blood_donors'), limit(100)));
-        const items = donorsSnap.docs.map(d => ({ id: d.id, ...d.data() } as BloodDonorItem));
-        setBloodDonorsList(items);
-      } catch (e) { console.warn('Could not load blood donors:', e); }
-
       // 11. House Rentals
       try {
         const rentSnap = await getDocs(query(collection(db, 'house_rentals'), limit(100)));
@@ -553,7 +543,7 @@ export default function DedicatedAdminConsole() {
             adminEmail: data.actorPhone || data.actorEmail || (data.actorUid && data.actorUid !== 'guest' ? `UID: ${data.actorUid.slice(0, 8)}...` : 'Citizen User'),
             action: data.actionType || 'user_action',
             targetType: data.metadata?.category || data.metadata?.reportType || 'user_activity',
-            targetId: data.metadata?.dealId || data.metadata?.itemId || data.metadata?.donorId || d.id,
+            targetId: data.metadata?.dealId || data.metadata?.itemId || d.id,
             targetName: data.details || 'User Action',
             details: data.details || 'User event recorded on Kurnool One',
             actorType: 'user',
@@ -888,29 +878,6 @@ export default function DedicatedAdminConsole() {
       loadData();
     } catch (err: any) {
       alert('Error rejecting news: ' + err.message);
-    }
-  };
-
-  // ─── ACTIONS: BLOOD DONORS ────────────────────────────────────────────────
-  const handleToggleDonorAvailability = async (donorId: string, currentAvail: string) => {
-    try {
-      const next = currentAvail === 'available' ? 'unavailable' : 'available';
-      await updateDoc(doc(db, 'blood_donors', donorId), { availability: next });
-      setToast('Donor availability status updated!');
-      loadData();
-    } catch (err: any) {
-      alert('Error updating donor: ' + err.message);
-    }
-  };
-
-  const handleDeleteDonor = async (donorId: string) => {
-    if (!confirm('Are you sure you want to remove this blood donor record?')) return;
-    try {
-      await deleteDoc(doc(db, 'blood_donors', donorId));
-      setToast('Blood donor record removed.');
-      loadData();
-    } catch (err: any) {
-      alert('Error deleting donor: ' + err.message);
     }
   };
 
@@ -1769,26 +1736,6 @@ export default function DedicatedAdminConsole() {
               </span>
             </button>
 
-            {/* Blood Donors Directory */}
-            <button
-              onClick={() => {
-                selectTab('blood_donors');
-                setSearchQuery('');
-              }}
-              className={`w-full flex items-center justify-between px-4 py-2.5 rounded-xl text-xs font-bold transition cursor-pointer ${
-                activeTab === 'blood_donors'
-                  ? 'bg-red-600 text-white shadow-md shadow-red-600/20'
-                  : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
-              }`}
-            >
-              <div className="flex items-center gap-3">
-                <HeartPulse className="w-4 h-4 text-red-400" />
-                <span>Blood Donors Hub</span>
-              </div>
-              <span className="px-2 py-0.5 rounded-full text-[10px] bg-red-500/20 text-red-300 border border-red-500/30 font-mono font-bold">
-                {bloodDonorsList.length}
-              </span>
-            </button>
           </div>
 
           {/* ─── WORKSPACE 3: BROADCAST & COMMUNITY ─── */}
@@ -2057,7 +2004,6 @@ export default function DedicatedAdminConsole() {
               {activeTab === 'worship' && 'Places of Worship (Temples, Masjids, Churches)'}
               {activeTab === 'notifications' && 'In-App & Web Announcements'}
               {activeTab === 'news' && 'Kurnool City News & Local Updates'}
-              {activeTab === 'blood_donors' && 'Emergency Blood Donors Directory'}
               {activeTab === 'house_rentals' && 'Rent Houses Listings'}
               {activeTab === 'marketplace' && 'Kurnool Bazaar (Buy & Sell Listings)'}
               {activeTab === 'partners' && 'Field Partners & Commission Payouts'}
@@ -4154,101 +4100,6 @@ export default function DedicatedAdminConsole() {
               </div>
             </div>
           )}
-
-          {/* ─── TAB: BLOOD DONORS MANAGEMENT ─── */}
-          {activeTab === 'blood_donors' && (
-            <div className="space-y-6">
-              {/* Header Card */}
-              <div className="p-6 rounded-3xl bg-slate-900 border border-slate-800 flex flex-col md:flex-row md:items-center justify-between gap-4">
-                <div>
-                  <h3 className="text-lg font-bold text-white flex items-center gap-2">
-                    <HeartPulse className="w-5 h-5 text-red-500" />
-                    <span>Emergency Blood Donors Directory</span>
-                  </h3>
-                  <p className="text-xs text-slate-400 mt-1">
-                    Manage voluntary blood donor registrations and availability across Kurnool district.
-                  </p>
-                </div>
-                <div className="flex items-center gap-2 text-xs">
-                  <span className="px-3 py-1.5 rounded-xl bg-red-500/20 text-red-300 font-bold border border-red-500/30">
-                    {bloodDonorsList.length} Total Donors
-                  </span>
-                  <span className="px-3 py-1.5 rounded-xl bg-emerald-500/20 text-emerald-300 font-bold border border-emerald-500/30">
-                    {bloodDonorsList.filter(d => d.availability === 'available').length} Available Now
-                  </span>
-                </div>
-              </div>
-
-              {/* Donors Table */}
-              <div className="bg-slate-900 rounded-2xl border border-slate-800 overflow-x-auto">
-                <table className="w-full text-left text-xs text-slate-300 min-w-[600px]">
-                  <thead className="bg-slate-950 text-slate-400 uppercase text-[10px] font-bold">
-                    <tr>
-                      <th className="py-3 px-4">Donor Name</th>
-                      <th className="py-3 px-4">Blood Group</th>
-                      <th className="py-3 px-4">Contact Phone</th>
-                      <th className="py-3 px-4">Area in Kurnool</th>
-                      <th className="py-3 px-4">Availability</th>
-                      <th className="py-3 px-4 text-right">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-800/60">
-                    {bloodDonorsList.length === 0 ? (
-                      <tr>
-                        <td colSpan={6} className="text-center py-8 text-slate-500">
-                          No blood donor registrations found.
-                        </td>
-                      </tr>
-                    ) : (
-                      bloodDonorsList.map((donor) => (
-                        <tr key={donor.id} className="hover:bg-slate-800/40 transition">
-                          <td className="py-3 px-4 font-bold text-white">
-                            {donor.displayName}
-                          </td>
-                          <td className="py-3 px-4">
-                            <span className="px-2.5 py-1 rounded-lg text-xs font-black bg-red-500/20 text-red-300 border border-red-500/30">
-                              {donor.bloodGroup}
-                            </span>
-                          </td>
-                          <td className="py-3 px-4 font-mono text-slate-300">
-                            <a href={`tel:${donor.phone}`} className="hover:text-blue-400 hover:underline">
-                              {donor.phone}
-                            </a>
-                          </td>
-                          <td className="py-3 px-4 text-slate-400">
-                            {donor.area || 'Kurnool'}
-                          </td>
-                          <td className="py-3 px-4">
-                            <button
-                              onClick={() => handleToggleDonorAvailability(donor.id, donor.availability)}
-                              className={`px-2.5 py-1 rounded-full text-[10px] font-bold border transition ${
-                                donor.availability === 'available'
-                                  ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30'
-                                  : 'bg-slate-800 text-slate-400 border-slate-700'
-                              }`}
-                            >
-                              {donor.availability === 'available' ? '● Available' : '○ Unavailable'}
-                            </button>
-                          </td>
-                          <td className="py-3 px-4 text-right">
-                            <button
-                              onClick={() => handleDeleteDonor(donor.id)}
-                              className="p-1.5 rounded-lg bg-red-500/10 text-red-400 hover:bg-red-500 hover:text-white transition"
-                              title="Delete Record"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          </td>
-                        </tr>
-                      ))
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          )}
-
-
 
           {/* ─── TAB: HOUSE RENTALS (TO-LET) MODERATION ─── */}
           {activeTab === 'house_rentals' && (

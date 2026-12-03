@@ -51,7 +51,6 @@ function LoginFormContent() {
     user,
     hasBusiness,
     hasProfessional,
-    hasBloodDonor,
     isAdmin,
     loginWithGoogle,
     loginWithEmail,

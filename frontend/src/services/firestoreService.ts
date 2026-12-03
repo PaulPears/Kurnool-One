@@ -163,23 +163,8 @@ export const deleteUserAccount = async (uid: string, userPhone?: string) => {
       console.warn('Error queuing marketplace items for deletion:', e);
     }
 
-    // 8. Delete blood donor listings if registered with this phone
+    // 8. Release registered phone role from 'registered_phones'
     if (phoneToRelease) {
-      try {
-        const cleanPhone = phoneToRelease.replace(/\D/g, '').slice(-10);
-        const donorQ = query(collection(db, 'blood_donors'));
-        const donorSnap = await getDocs(donorQ);
-        donorSnap.forEach(d => {
-          const dPhone = (d.data().phone || '').replace(/\D/g, '').slice(-10);
-          if (dPhone && dPhone === cleanPhone) {
-            batch.delete(d.ref);
-          }
-        });
-      } catch (e) {
-        console.warn('Error queuing blood donor for deletion:', e);
-      }
-
-      // 9. Release registered phone role from 'registered_phones'
       try {
         const formatted = sanitizePhone(phoneToRelease);
         batch.delete(doc(db, 'registered_phones', formatted));

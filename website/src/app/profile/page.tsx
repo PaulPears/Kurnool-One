@@ -7,7 +7,6 @@ import {
   User as UserIcon,
   Building2,
   Briefcase,
-  HeartPulse,
   LogOut,
   CheckCircle2,
   ChevronRight,
@@ -26,7 +25,7 @@ import { useAuth } from '@/context/AuthContext';
 import { useLanguage } from '@/context/LanguageContext';
 
 export default function CitizenProfilePage() {
-  const { user, hasBusiness, hasProfessional, hasBloodDonor, logout, loading } = useAuth();
+  const { user, hasBusiness, hasProfessional, logout, loading } = useAuth();
   const { t } = useLanguage();
   const router = useRouter();
   const [partnerCode, setPartnerCode] = useState<string | null>(null);

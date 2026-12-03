@@ -16,7 +16,7 @@ import { fetchNews, createNews, deleteNews, NewsItem } from '../services/directo
 import { auth, db } from '../config/firebase';
 import { collection, query, where, getDocs, updateDoc, doc, orderBy, limit, deleteDoc } from 'firebase/firestore';
 
-type Tab = 'overview' | 'businesses' | 'promotions' | 'posts' | 'reports' | 'users' | 'news' | 'blood_donors' | 'marketplace' | 'grants';
+type Tab = 'overview' | 'businesses' | 'promotions' | 'posts' | 'reports' | 'users' | 'news' | 'marketplace' | 'grants';
 
 export default function AdminDashboardScreen({ navigation }: any) {
   const [activeTab, setActiveTab] = useState<Tab>('overview');
@@ -59,9 +59,6 @@ export default function AdminDashboardScreen({ navigation }: any) {
       } else if (activeTab === 'news') {
         const res = await fetchNews();
         setData(res);
-      } else if (activeTab === 'blood_donors') {
-        const snap = await getDocs(query(collection(db, 'blood_donors'), limit(50)));
-        setData(snap.docs.map(d => ({ id: d.id, ...d.data() })));
       } else if (activeTab === 'marketplace') {
         const snap = await getDocs(query(collection(db, 'marketplace'), limit(50)));
         setData(snap.docs.map(d => ({ id: d.id, ...d.data() })));
@@ -633,36 +630,6 @@ export default function AdminDashboardScreen({ navigation }: any) {
     />
   );
 
-  const handleToggleBloodDonorStatus = async (id: string, currentStatus: string) => {
-    try {
-      const newStatus = currentStatus === 'active' ? 'suspended' : 'active';
-      await updateDoc(doc(db, 'blood_donors', id), { status: newStatus });
-      Alert.alert('Success', `Donor status set to ${newStatus}`);
-      fetchData();
-    } catch {
-      Alert.alert('Error', 'Failed to update donor status');
-    }
-  };
-
-  const handleDeleteBloodDonor = async (id: string) => {
-    Alert.alert('Delete Donor', 'Remove this donor listing completely?', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Delete',
-        style: 'destructive',
-        onPress: async () => {
-          try {
-            await deleteDoc(doc(db, 'blood_donors', id));
-            Alert.alert('Deleted', 'Donor record removed');
-            fetchData();
-          } catch {
-            Alert.alert('Error', 'Failed to delete');
-          }
-        },
-      },
-    ]);
-  };
-
   const handleToggleMarketStatus = async (id: string, currentStatus: string) => {
     try {
       const newStatus = currentStatus === 'active' ? 'suspended' : 'active';
@@ -692,50 +659,6 @@ export default function AdminDashboardScreen({ navigation }: any) {
       },
     ]);
   };
-
-  const renderBloodDonors = () => (
-    <FlatList
-      data={data}
-      keyExtractor={(item) => item.id.toString()}
-      className="p-4"
-      renderItem={({ item }) => (
-        <View className="bg-white p-4 rounded-3xl mb-4 shadow-sm border border-gray-100">
-          <View className="flex-row justify-between items-center mb-2">
-            <View className="flex-row items-center gap-2">
-              <View style={{ backgroundColor: '#DC2626', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 6 }}>
-                <Text style={{ color: '#FFFFFF', fontWeight: '900', fontSize: 13 }}>{item.bloodGroup}</Text>
-              </View>
-              <Text className="font-bold text-base text-gray-900">{item.displayName}</Text>
-            </View>
-            <View className={`px-2.5 py-0.5 rounded-full ${item.status === 'active' ? 'bg-green-100' : 'bg-red-100'}`}>
-              <Text className={`text-[10px] font-black uppercase ${item.status === 'active' ? 'text-green-700' : 'text-red-700'}`}>
-                {item.status || 'active'}
-              </Text>
-            </View>
-          </View>
-          <Text className="text-gray-600 text-xs mb-1">📍 {item.area || 'Kurnool'}</Text>
-          <Text className="text-gray-600 text-xs mb-3">📞 {item.phone}</Text>
-          <View className="flex-row gap-2">
-            <TouchableOpacity
-              onPress={() => handleToggleBloodDonorStatus(item.id, item.status || 'active')}
-              className={`flex-1 py-2.5 rounded-xl items-center ${item.status === 'active' ? 'bg-amber-500' : 'bg-green-600'}`}
-            >
-              <Text className="text-white font-bold text-xs">
-                {item.status === 'active' ? 'Suspend' : 'Activate'}
-              </Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              onPress={() => handleDeleteBloodDonor(item.id)}
-              className="flex-1 py-2.5 bg-red-50 border border-red-100 rounded-xl items-center"
-            >
-              <Text className="text-red-600 font-bold text-xs">Delete</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      )}
-      ListEmptyComponent={<Text className="text-center mt-20 text-gray-400">No blood donors registered</Text>}
-    />
-  );
 
   const renderMarketplace = () => (
     <FlatList
@@ -794,7 +717,7 @@ export default function AdminDashboardScreen({ navigation }: any) {
 
       <View className="flex-row px-4 py-4 space-x-2">
         <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-          {(['overview', 'businesses', 'promotions', 'posts', 'reports', 'users', 'news', 'blood_donors', 'marketplace', 'grants'] as Tab[]).map((t) => (
+          {(['overview', 'businesses', 'promotions', 'posts', 'reports', 'users', 'news', 'marketplace', 'grants'] as Tab[]).map((t) => (
             <TouchableOpacity
               key={t}
               onPress={() => setActiveTab(t)}
@@ -819,7 +742,6 @@ export default function AdminDashboardScreen({ navigation }: any) {
           {activeTab === 'reports'      && renderReports()}
           {activeTab === 'users'        && renderUsers()}
           {activeTab === 'news'         && renderNews()}
-          {activeTab === 'blood_donors' && renderBloodDonors()}
           {activeTab === 'marketplace'  && renderMarketplace()}
           {activeTab === 'grants'       && renderGrants()}
         </View>

@@ -21,7 +21,6 @@ export interface UserProfileData {
   role: 'user' | 'merchant' | 'professional' | 'admin';
   hasBusiness?: boolean;
   hasProfessional?: boolean;
-  hasBloodDonor?: boolean;
   myBusinessId?: string | null;
   myProfessionalId?: string | null;
 }
@@ -32,7 +31,6 @@ interface AuthContextType {
   loading: boolean;
   hasBusiness: boolean;
   hasProfessional: boolean;
-  hasBloodDonor: boolean;
   isAdmin: boolean;
   myBusinessId: string | null;
   myProfessionalId: string | null;
@@ -83,31 +81,26 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // Auto-detected role states
   const [hasBusiness, setHasBusiness] = useState(false);
   const [hasProfessional, setHasProfessional] = useState(false);
-  const [hasBloodDonor, setHasBloodDonor] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
   const [myBusinessId, setMyBusinessId] = useState<string | null>(null);
   const [myProfessionalId, setMyProfessionalId] = useState<string | null>(null);
 
-  // Check user's businesses, professional profile, and blood donor status
+  // Check user's businesses and professional profile
   const detectUserRoles = async (uid: string, userEmail?: string | null, userPhone?: string | null) => {
     try {
-      const [bizSnap, proSnap, donorSnap] = await Promise.all([
+      const [bizSnap, proSnap] = await Promise.all([
         getDocs(query(collection(db, 'businesses'), where('ownerUid', '==', uid), limit(1))).catch(() => null),
         getDocs(query(collection(db, 'professionals'), where('userId', '==', uid), limit(1))).catch(() => null),
-        getDocs(query(collection(db, 'blood_donors'), where('userId', '==', uid), limit(1))).catch(() => null),
       ]);
 
       const foundBiz = bizSnap && !bizSnap.empty ? bizSnap.docs[0] : null;
       const foundPro = proSnap && !proSnap.empty ? proSnap.docs[0] : null;
-      const foundDonor = donorSnap && !donorSnap.empty ? donorSnap.docs[0] : null;
 
       setHasBusiness(!!foundBiz);
       setMyBusinessId(foundBiz ? foundBiz.id : null);
 
       setHasProfessional(!!foundPro);
       setMyProfessionalId(foundPro ? foundPro.id : null);
-
-      setHasBloodDonor(!!foundDonor);
 
       // Check Admin (strict allowlist — no localStorage bypass)
       const adminEmails = [
@@ -366,7 +359,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setProfile(null);
     setHasBusiness(false);
     setHasProfessional(false);
-    setHasBloodDonor(false);
     setIsAdmin(false);
     setMyBusinessId(null);
     setMyProfessionalId(null);
@@ -380,7 +372,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         loading,
         hasBusiness,
         hasProfessional,
-        hasBloodDonor,
         isAdmin,
         myBusinessId,
         myProfessionalId,

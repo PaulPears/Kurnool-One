@@ -875,7 +875,6 @@ export const MASTER_CATEGORIES: CategoryItem[] = [
     bgLight: '#CCFBF1',
     subcategories: [
       { id: 'charity_trusts', name_en: 'Charitable Trusts & Foundations', name_te: 'ఛారిటబుల్ ట్రస్ట్‌లు' },
-      { id: 'blood_banks', name_en: 'Voluntary Blood Donation Societies', name_te: 'బ్లడ్ బ్యాంకులు' },
       { id: 'orphanages_oldage', name_en: 'Orphanages & Old Age Homes', name_te: 'అనాథ & వృద్ధాశ్రమాలు' },
     ],
   },
@@ -2226,97 +2225,6 @@ export async function updateMarketplaceItem(id: string, updates: Partial<Marketp
 
 export async function deleteMarketplaceItem(id: string): Promise<void> {
   await deleteDoc(doc(db, 'marketplace', id));
-}
-
-// ─── BLOOD DONORS DIRECTORY ──────────────────────────────────────────────────
-
-export interface BloodDonorItem {
-  id: string;
-  userId: string;
-  displayName: string;
-  bloodGroup: 'A+' | 'A-' | 'B+' | 'B-' | 'AB+' | 'AB-' | 'O+' | 'O-';
-  phone: string;
-  showPhonePublicly: boolean;
-  area: string;
-  availability: 'available' | 'donated_recently' | 'unavailable';
-  notes?: string;
-  status: 'active' | 'suspended';
-  createdAt?: any;
-  updatedAt?: any;
-}
-
-export async function fetchBloodDonors(bloodGroup?: string): Promise<BloodDonorItem[]> {
-  try {
-    const coll = collection(db, 'blood_donors');
-    let snap;
-    try {
-      let q;
-      if (bloodGroup && bloodGroup !== 'all' && bloodGroup !== 'All') {
-        q = query(coll, where('status', '==', 'active'), where('bloodGroup', '==', bloodGroup), orderBy('createdAt', 'desc'), limit(50));
-      } else {
-        q = query(coll, where('status', '==', 'active'), orderBy('createdAt', 'desc'), limit(50));
-      }
-      snap = await getDocs(q);
-    } catch {
-      let q;
-      if (bloodGroup && bloodGroup !== 'all' && bloodGroup !== 'All') {
-        q = query(coll, where('status', '==', 'active'), where('bloodGroup', '==', bloodGroup), limit(50));
-      } else {
-        q = query(coll, where('status', '==', 'active'), limit(50));
-      }
-      snap = await getDocs(q);
-    }
-    const list = snap.docs.map(d => ({ id: d.id, ...d.data() } as BloodDonorItem));
-    return list.sort((a, b) => {
-      const tA = (a.createdAt as any)?.seconds || (a.createdAt instanceof Date ? a.createdAt.getTime() / 1000 : 0);
-      const tB = (b.createdAt as any)?.seconds || (b.createdAt instanceof Date ? b.createdAt.getTime() / 1000 : 0);
-      return tB - tA;
-    });
-  } catch (err) {
-    console.warn('fetchBloodDonors error:', err);
-    return [];
-  }
-}
-
-export async function registerBloodDonor(donor: Omit<BloodDonorItem, 'id' | 'createdAt'>): Promise<string> {
-  const colRef = collection(db, 'blood_donors');
-  const payload = sanitizeFirestoreData({
-    ...donor,
-    status: 'active',
-    createdAt: serverTimestamp(),
-    updatedAt: serverTimestamp(),
-  });
-  const docRef = await addDoc(colRef, payload);
-  logUserActivity('blood_donor_registered', `Blood Donor (${donor.bloodGroup}) registered in ${donor.area || 'Kurnool'}`, {
-    donorId: docRef.id,
-    bloodGroup: donor.bloodGroup,
-  });
-  return docRef.id;
-}
-
-export async function updateBloodDonor(id: string, updates: Partial<BloodDonorItem>): Promise<void> {
-  const payload = sanitizeFirestoreData({
-    ...updates,
-    updatedAt: serverTimestamp(),
-  });
-  await updateDoc(doc(db, 'blood_donors', id), payload);
-}
-
-export async function deleteBloodDonor(id: string): Promise<void> {
-  await deleteDoc(doc(db, 'blood_donors', id));
-}
-
-export async function fetchMyBloodDonorProfile(userId: string): Promise<BloodDonorItem | null> {
-  try {
-    const q = query(collection(db, 'blood_donors'), where('userId', '==', userId), limit(1));
-    const snap = await getDocs(q);
-    if (!snap.empty) {
-      return { id: snap.docs[0].id, ...snap.docs[0].data() } as BloodDonorItem;
-    }
-  } catch (err) {
-    console.warn('fetchMyBloodDonorProfile non-fatal:', err);
-  }
-  return null;
 }
 
 // ─── HOUSE RENTALS & TO-LET (CITIZEN RENTALS) ────────────────────────────────
