@@ -44,15 +44,21 @@ export default function EditProfileScreen({ navigation }: any) {
   };
 
   const handleSave = async () => {
-    if (!user?.id) return;
+    const uid = user?.uid || user?.id;
+    if (!uid || loading) return;
+    const trimmedName = name.trim();
+    if (!trimmedName) {
+      Alert.alert('Name Required', 'Please enter your display name.');
+      return;
+    }
     setLoading(true);
     try {
       let url = user.photoURL;
       if (photoUri && photoUri !== user.photoURL) {
-        url = await uploadProfilePhoto(user.id, photoUri);
+        url = await uploadProfilePhoto(uid, photoUri);
       }
-      const updates = { name, bio, photoURL: url };
-      await updateUserProfile(user.id, updates);
+      const updates = { name: trimmedName.slice(0, 60), bio: bio.trim().slice(0, 250), photoURL: url };
+      await updateUserProfile(uid, updates);
       
       const updatedUser = { ...user, ...updates };
       await AsyncStorage.setItem('user', JSON.stringify(updatedUser));
@@ -107,6 +113,7 @@ export default function EditProfileScreen({ navigation }: any) {
           <TextInput
             value={name}
             onChangeText={setName}
+            maxLength={60}
             className="bg-gray-50 border border-gray-200 rounded-2xl px-5 py-4 text-base text-gray-900 font-semibold"
             placeholder="Your Name"
             placeholderTextColor="#9CA3AF"
@@ -118,6 +125,7 @@ export default function EditProfileScreen({ navigation }: any) {
           <TextInput
             value={bio}
             onChangeText={setBio}
+            maxLength={250}
             multiline
             numberOfLines={4}
             className="bg-gray-50 border border-gray-200 rounded-2xl px-5 py-4 text-base text-gray-900 font-semibold"

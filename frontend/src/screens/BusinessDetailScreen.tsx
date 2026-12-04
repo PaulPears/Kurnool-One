@@ -741,7 +741,7 @@ export default function BusinessDetailScreen({ route, navigation }: any) {
       )}
 
       {/* Review Modal */}
-      <Modal visible={reviewModalVisible} transparent animationType="slide">
+      <Modal visible={reviewModalVisible} transparent animationType="slide" onRequestClose={() => setReviewModalVisible(false)}>
         <View style={styles.modalBackdrop}>
           <View style={styles.modalContent}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
@@ -769,6 +769,7 @@ export default function BusinessDetailScreen({ route, navigation }: any) {
               placeholder="Share your experience with this business..."
               placeholderTextColor="#9CA3AF"
               multiline
+              maxLength={500}
               numberOfLines={4}
               textAlignVertical="top"
               value={reviewComment}

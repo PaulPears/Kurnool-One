@@ -10,7 +10,7 @@ import {
   onAuthStateChanged,
   updateProfile,
 } from 'firebase/auth';
-import { doc, getDoc, setDoc, updateDoc, serverTimestamp, collection, query, where, getDocs, limit } from 'firebase/firestore';
+import { doc, getDoc, setDoc, serverTimestamp, collection, query, where, getDocs, limit } from 'firebase/firestore';
 import { auth, googleProvider, db } from '@/config/firebase';
 
 export interface UserProfileData {
@@ -18,7 +18,7 @@ export interface UserProfileData {
   email: string | null;
   displayName: string | null;
   photoURL: string | null;
-  role: 'user' | 'merchant' | 'professional' | 'admin';
+  role: 'user' | 'merchant' | 'professional' | 'admin' | 'super_admin';
   hasBusiness?: boolean;
   hasProfessional?: boolean;
   myBusinessId?: string | null;
@@ -37,41 +37,19 @@ interface AuthContextType {
   loginWithGoogle: () => Promise<User>;
   loginWithEmail: (email: string, pass: string) => Promise<User>;
   signupWithEmail: (email: string, pass: string, name: string) => Promise<User>;
-  loginAsGuest: (role?: 'merchant' | 'professional' | 'user') => Promise<User>;
-  loginWithPhone: (phone: string, role: 'merchant' | 'professional' | 'user', name?: string) => Promise<User>;
   logout: () => Promise<void>;
   refreshUserRoles: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType>({} as AuthContextType);
 
-
-
-// Helper to create a compliant mock User object
-function createMockUser(cred: { uid: string; email: string; displayName: string; role?: string; password?: string }): User {
-  return {
-    uid: cred.uid,
-    email: cred.email,
-    displayName: cred.displayName,
-    photoURL: null,
-    emailVerified: true,
-    isAnonymous: false,
-    phoneNumber: null,
-    providerId: 'password',
-    tenantId: null,
-    providerData: [],
-    metadata: {
-      creationTime: new Date().toISOString(),
-      lastSignInTime: new Date().toISOString(),
-    },
-    refreshToken: 'mock-refresh-token',
-    delete: async () => { },
-    getIdToken: async () => 'mock-id-token',
-    getIdTokenResult: async () => ({} as any),
-    reload: async () => { },
-    toJSON: () => ({}),
-  } as unknown as User;
-}
+const ADMIN_EMAILS = [
+  'pearsrobert174@gmail.com',
+  'kurnoolone1@gmail.com',
+  'ananthashayana592@gmail.com',
+  'chiyan150304@gmail.com',
+  'admin@kurnoolone.com',
+];
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
@@ -85,8 +63,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [myBusinessId, setMyBusinessId] = useState<string | null>(null);
   const [myProfessionalId, setMyProfessionalId] = useState<string | null>(null);
 
-  // Check user's businesses and professional profile
-  const detectUserRoles = async (uid: string, userEmail?: string | null, userPhone?: string | null) => {
+  // Check user's businesses, professional profile, and admin role (without overwriting Firestore role)
+  const detectUserRoles = async (
+    uid: string,
+    userEmail?: string | null,
+    firestoreRole?: string | null
+  ) => {
     try {
       const [bizSnap, proSnap] = await Promise.all([
         getDocs(query(collection(db, 'businesses'), where('ownerUid', '==', uid), limit(1))).catch(() => null),
@@ -102,18 +84,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setHasProfessional(!!foundPro);
       setMyProfessionalId(foundPro ? foundPro.id : null);
 
-      // Check Admin (strict allowlist — no localStorage bypass)
-      const adminEmails = [
-        'pearsrobert174@gmail.com',
-        'kurnoolone1@gmail.com',
-        'ananthashayana592@gmail.com',
-        'chiyan150304@gmail.com',
-        'admin@kurnoolone.com',
-      ];
-      const isUserAdmin = Boolean(
-        userEmail && adminEmails.includes(userEmail.toLowerCase())
-      );
-      setIsAdmin(isUserAdmin);
+      const allowlisted = Boolean(userEmail && ADMIN_EMAILS.includes(userEmail.toLowerCase()));
+      const roleAdmin = firestoreRole === 'admin' || firestoreRole === 'super_admin';
+      setIsAdmin(allowlisted || roleAdmin);
     } catch (err) {
       console.warn('Role auto-detection fallback:', err);
     }
@@ -121,12 +94,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const refreshUserRoles = async () => {
     if (user?.uid) {
-      await detectUserRoles(user.uid, user.email, user.phoneNumber);
+      await detectUserRoles(user.uid, user.email, profile?.role);
     }
   };
 
-  // Sync user profile to Firestore (with silent offline fallback)
+  // Sync user profile to Firestore
   const syncUserProfile = async (firebaseUser: User, roleFallback: 'user' | 'merchant' | 'professional' = 'user') => {
+    let resolvedRole: UserProfileData['role'] = roleFallback;
     try {
       const userRef = doc(db, 'users', firebaseUser.uid);
       const snap = await getDoc(userRef);
@@ -146,18 +120,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setProfile(newProfile);
       } else {
         const data = snap.data();
+        resolvedRole = (data.role as UserProfileData['role']) || roleFallback;
         const existingProfile: UserProfileData = {
           uid: firebaseUser.uid,
           email: firebaseUser.email,
           displayName: data.displayName || firebaseUser.displayName || 'Kurnool User',
           photoURL: data.photoURL || firebaseUser.photoURL || null,
-          role: data.role || roleFallback,
+          role: resolvedRole,
         };
         setProfile(existingProfile);
-        if (data.role === 'admin') setIsAdmin(true);
       }
     } catch {
-      // Offline fallback
       setProfile({
         uid: firebaseUser.uid,
         email: firebaseUser.email,
@@ -167,43 +140,34 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       });
     }
 
-    await detectUserRoles(firebaseUser.uid, firebaseUser.email, firebaseUser.phoneNumber);
+    await detectUserRoles(firebaseUser.uid, firebaseUser.email, resolvedRole);
   };
 
   useEffect(() => {
-    // 1. Check for stored mock user session first (for guaranteed instant demo/guest access)
+    // Clean up any legacy mock session key
     try {
-      const stored = localStorage.getItem('kurnool_mock_user');
-      if (stored) {
-        const parsed = JSON.parse(stored);
-        const mockU = createMockUser(parsed);
-        setUser(mockU);
-        setProfile({
-          uid: parsed.uid,
-          email: parsed.email,
-          displayName: parsed.displayName,
-          photoURL: null,
-          role: parsed.role,
-        });
-        setLoading(false);
-        return;
-      }
+      localStorage.removeItem('kurnool_mock_user');
     } catch {
-      // LocalStorage not available or parse error
+      // ignore
     }
 
-    // 2. Listen to Firebase auth changes
     const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
       setUser(currentUser);
       if (currentUser) {
         await syncUserProfile(currentUser);
       } else {
         setProfile(null);
+        setHasBusiness(false);
+        setHasProfessional(false);
+        setIsAdmin(false);
+        setMyBusinessId(null);
+        setMyProfessionalId(null);
       }
       setLoading(false);
     });
 
     return () => unsubscribe();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const loginWithGoogle = async () => {
@@ -242,111 +206,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-
-
-  // Skip Login / Guest Mode for ALL
-  const loginAsGuest = async (role: 'merchant' | 'professional' | 'user' = 'user') => {
-    setLoading(true);
-    const guestCreds = {
-      merchant: {
-        uid: 'guest_merchant_' + Date.now(),
-        email: 'guest.merchant@kurnoolone.com',
-        displayName: 'Guest Merchant',
-        role: 'merchant' as const,
-      },
-      professional: {
-        uid: 'guest_pro_' + Date.now(),
-        email: 'guest.pro@kurnoolone.com',
-        displayName: 'Guest Professional',
-        role: 'professional' as const,
-      },
-      user: {
-        uid: 'guest_citizen_' + Date.now(),
-        email: 'guest@kurnoolone.com',
-        displayName: 'Guest Resident',
-        role: 'user' as const,
-      },
-    };
-
-    const target = guestCreds[role];
-    const mockUser = createMockUser({
-      ...target,
-      password: '',
-    });
-
-    try {
-      localStorage.setItem('kurnool_mock_user', JSON.stringify(target));
-    } catch { }
-
-    setUser(mockUser);
-    setProfile({
-      uid: target.uid,
-      email: target.email,
-      displayName: target.displayName,
-      photoURL: null,
-      role: target.role,
-    });
-    setLoading(false);
-    return mockUser;
-  };
-
-  const loginWithPhone = async (phone: string, role: 'merchant' | 'professional' | 'user', name?: string) => {
-    setLoading(true);
-    const cleanPhone = phone.replace(/[^\d+]/g, '');
-    const digits = cleanPhone.replace(/\D/g, '');
-    const phoneEmail = `phone_${digits}@kurnoolone.com`;
-    const phonePass = `KurnoolOne@${digits.slice(-4) || '1234'}`;
-    const displayName = name?.trim() || (role === 'merchant' ? 'Kurnool Merchant' : role === 'professional' ? 'Kurnool Professional' : 'Kurnool Citizen');
-
-    try {
-      let firebaseUser: User | null = null;
-      try {
-        const res = await signInWithEmailAndPassword(auth, phoneEmail, phonePass);
-        firebaseUser = res.user;
-      } catch (authErr: any) {
-        if (
-          authErr.code === 'auth/user-not-found' ||
-          authErr.code === 'auth/invalid-credential' ||
-          authErr.code === 'auth/wrong-password'
-        ) {
-          const createRes = await createUserWithEmailAndPassword(auth, phoneEmail, phonePass);
-          await updateProfile(createRes.user, { displayName });
-          firebaseUser = createRes.user;
-        } else {
-          throw authErr;
-        }
-      }
-
-      if (firebaseUser) {
-        await syncUserProfile(firebaseUser, role);
-        return firebaseUser;
-      }
-      throw new Error('Null user');
-    } catch {
-      const mockCred = {
-        uid: 'user_' + digits,
-        email: phoneEmail,
-        displayName,
-        role,
-      };
-      const mockUser = createMockUser(mockCred);
-      try {
-        localStorage.setItem('kurnool_mock_user', JSON.stringify(mockCred));
-      } catch { }
-      setUser(mockUser);
-      setProfile({
-        uid: mockCred.uid,
-        email: phoneEmail,
-        displayName,
-        photoURL: null,
-        role,
-      });
-      return mockUser;
-    } finally {
-      setLoading(false);
-    }
-  };
-
   const logout = async () => {
     try {
       localStorage.removeItem('kurnool_mock_user');
@@ -378,8 +237,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         loginWithGoogle,
         loginWithEmail,
         signupWithEmail,
-        loginAsGuest,
-        loginWithPhone,
         logout,
         refreshUserRoles,
       }}

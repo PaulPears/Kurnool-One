@@ -20,6 +20,7 @@ export const metadata: Metadata = {
   title: 'Explore Kurnool City | Historic Places, Temples & Tourist Attractions',
   description:
     'Complete travel and spiritual heritage guide to Kurnool: Konda Reddy Buruju, Orvakal Rock Gardens, Belum Caves, Mahanandi, Ahobilam, Yaganti, and Mantralayam with timings and directions.',
+  alternates: { canonical: 'https://kurnoolone.com/explore' },
 };
 
 interface PageProps {

@@ -1139,10 +1139,10 @@ export const fetchOffers = async (): Promise<OfferItem[]> => {
   }
 };
 
-export const fetchAllOffersAdmin = async (): Promise<OfferItem[]> => {
+export const fetchAllOffersAdmin = async (maxItems = 100): Promise<OfferItem[]> => {
   try {
-    const coll = collection(db, 'promotions');
-    const snap = await getDocs(coll);
+    const q = query(collection(db, 'promotions'), limit(maxItems));
+    const snap = await getDocs(q);
     if (!snap.empty) {
       return snap.docs.map(d => ({ id: d.id, ...d.data() } as OfferItem));
     }
@@ -1152,7 +1152,26 @@ export const fetchAllOffersAdmin = async (): Promise<OfferItem[]> => {
   }
 };
 
+const ALLOWED_UPLOAD_MIMES = new Set([
+  'image/jpeg',
+  'image/jpg',
+  'image/png',
+  'image/webp',
+  'image/gif',
+  'image/heic',
+  'image/heif',
+  'video/mp4',
+  'video/webm',
+]);
+const MAX_UPLOAD_BYTES = 10 * 1024 * 1024; // 10MB
+
 export const uploadMediaFile = async (file: File, folder = 'media'): Promise<string> => {
+  if (file.size > MAX_UPLOAD_BYTES) {
+    throw new Error('File exceeds the 10MB size limit. Please choose a smaller file.');
+  }
+  if (file.type && !ALLOWED_UPLOAD_MIMES.has(file.type.toLowerCase())) {
+    throw new Error('Unsupported file type. Please upload a JPG, PNG, WebP, GIF, or MP4 file.');
+  }
   const filename = `${folder}_${Date.now()}_${Math.random().toString(36).substring(7)}_${file.name.replace(/[^a-zA-Z0-9.]/g, '_')}`;
   const storageRef = ref(storage, `${folder}/${filename}`);
   const task = await uploadBytesResumable(storageRef, file);

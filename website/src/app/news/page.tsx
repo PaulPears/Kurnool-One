@@ -76,32 +76,34 @@ export default function NewsPage() {
 
   const handleSubmitNews = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting) return;
     if (!user) {
       window.location.href = '/login?returnUrl=/news';
       return;
     }
-    if (!headlineEn.trim() || !contentEn.trim() || !reporterName.trim() || !reporterPhone.trim()) {
-      alert(t('Please fill in Headline, Content, Reporter Name, and Phone.', 'దయచేసి శీర్షిక, వార్తా వివరాలు, మీ పేరు మరియు ఫోన్ నంబర్‌ను నమోదు చేయండి.'));
+    const cleanPhone = reporterPhone.replace(/\D/g, '').slice(-10);
+    if (!headlineEn.trim() || !contentEn.trim() || !reporterName.trim() || cleanPhone.length !== 10) {
+      alert(t('Please fill in Title, Details, Contributor Name, and a valid 10-digit Phone.', 'దయచేసి శీర్షిక, వివరాలు, మీ పేరు మరియు 10 అంకెల ఫోన్ నంబర్‌ను నమోదు చేయండి.'));
       return;
     }
     if (!truthConfirmed) {
-      alert(t('Please confirm the accuracy of your news report.', 'దయచేసి మీ వార్తా వివరాలు నిజమైనవని ధృవీకరించండి.'));
+      alert(t('Please confirm the accuracy of your city update.', 'దయచేసి మీ అప్‌డేట్ వివరాలు నిజమైనవని ధృవీకరించండి.'));
       return;
     }
 
     setSubmitting(true);
     try {
       await submitNewsStory({
-        title_en: headlineEn.trim(),
-        title_te: headlineTe.trim() || headlineEn.trim(),
+        title_en: headlineEn.trim().slice(0, 140),
+        title_te: (headlineTe.trim() || headlineEn.trim()).slice(0, 140),
         category,
-        area: area.trim() || 'Kurnool City',
+        area: (area.trim() || 'Kurnool City').slice(0, 80),
         imageUrl: imageUrl.trim() || 'https://images.unsplash.com/photo-1544620347-c4fd4a3d5957?w=800',
-        content_en: contentEn.trim(),
-        content_te: contentTe.trim() || contentEn.trim(),
-        source: `${reporterName.trim()} (Community Contributor)`,
-        authorName: reporterName.trim(),
-        authorPhone: reporterPhone.trim(),
+        content_en: contentEn.trim().slice(0, 2000),
+        content_te: (contentTe.trim() || contentEn.trim()).slice(0, 2000),
+        source: `${reporterName.trim().slice(0, 60)} (Community Contributor)`,
+        authorName: reporterName.trim().slice(0, 60),
+        authorPhone: cleanPhone,
         publishedAt: getISTDateString(),
         status: 'pending_approval',
       });
@@ -122,7 +124,7 @@ export default function NewsPage() {
       }, 2500);
     } catch (err) {
       console.error(err);
-      alert(t('Failed to submit news story. Please try again.', 'వార్త సమర్పణ విఫలమైంది. దయచేసి మళ్ళీ ప్రయత్నించండి.'));
+      alert(t('Failed to submit city update. Please try again.', 'అప్‌డేట్ సమర్పణ విఫలమైంది. దయచేసి మళ్ళీ ప్రయత్నించండి.'));
     } finally {
       setSubmitting(false);
     }
@@ -154,8 +156,8 @@ export default function NewsPage() {
 
           <p className="text-blue-100 text-sm sm:text-base leading-relaxed">
             {t(
-              'Stay informed with city infrastructure updates, civic alerts, cultural events, and community journalism stories from across Kurnool.',
-              'కర్నూలు నగర అభివృద్ధి, మౌలిక వసతులు, పౌర విశేషాలు మరియు పౌర పాత్రికేయ వార్తలను ఎప్పటికప్పుడు తెలుసుకోండి.'
+              'Stay informed with city infrastructure updates, civic alerts, cultural events, and community notices from across Kurnool.',
+              'కర్నూలు నగర అభివృద్ధి, మౌలిక వసతులు, పౌర విశేషాలు మరియు స్థానిక అప్‌డేట్లను ఎప్పటికప్పుడు తెలుసుకోండి.'
             )}
           </p>
 
@@ -171,7 +173,7 @@ export default function NewsPage() {
               className="inline-flex items-center gap-2 px-6 py-3 rounded-2xl bg-white text-blue-900 hover:bg-blue-50 font-bold text-sm shadow-lg transition cursor-pointer"
             >
               <PlusCircle className="w-4 h-4 text-blue-700" />
-              <span>{t('Submit a Local News Story', 'స్థానిక వార్తను సమర్పించండి (సిటిజెన్ జర్నలిజం)')}</span>
+              <span className="whitespace-nowrap">{t('Share a City Update', 'నగర అప్‌డేట్ షేర్ చేయండి')}</span>
             </button>
 
             <Link
@@ -304,7 +306,7 @@ export default function NewsPage() {
               </div>
 
               <div className="p-4 bg-slate-50 border-t border-slate-100 flex items-center justify-between text-xs font-bold text-blue-700">
-                <span>{item.source || t('Kurnool One News', 'కర్నూలు వన్ న్యూస్')}</span>
+                <span>{item.source || t('Kurnool One Updates', 'కర్నూలు వన్ అప్‌డేట్స్')}</span>
                 <span className="flex items-center gap-1 text-slate-500 group-hover:text-blue-700 transition">
                   {t('Read Full Story', 'పూర్తి వివరాలు')} →
                 </span>
@@ -357,7 +359,7 @@ export default function NewsPage() {
               </h2>
 
               <div className="text-xs text-slate-500 font-semibold border-b border-slate-100 pb-3">
-                {t('Reported by:', 'విలేకరి:')} <span className="text-slate-800 font-bold">{activeStory.source || 'Citizen Reporter'}</span>
+                {t('Shared by:', 'సమర్పించినవారు:')} <span className="text-slate-800 font-bold">{activeStory.source || 'Community Member'}</span>
               </div>
 
               <div className="text-slate-700 text-sm leading-relaxed space-y-4 whitespace-pre-line pt-2">
@@ -373,6 +375,8 @@ export default function NewsPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
           <div className="bg-white rounded-3xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-6 sm:p-8 shadow-2xl relative space-y-6">
             <button
+              type="button"
+              aria-label="Close modal"
               onClick={() => setSubmitModalOpen(false)}
               className="absolute top-5 right-5 p-2 rounded-full hover:bg-slate-100 text-slate-400 hover:text-slate-700 transition cursor-pointer"
             >
@@ -385,12 +389,12 @@ export default function NewsPage() {
                 <span>{t('Community Updates Desk', 'నగర విశేషాల విభాగం')}</span>
               </div>
               <h3 className="text-2xl font-black text-slate-900">
-                {t('Submit a Local News Story', 'స్థానిక వార్తను సమర్పించండి')}
+                {t('Share a Local City Update', 'స్థానిక నగర అప్‌డేట్ షేర్ చేయండి')}
               </h3>
               <p className="text-xs text-slate-500">
                 {t(
-                  'Your story will be verified by our editorial desk and published live across Kurnool One.',
-                  'మీ వార్త మా సంపాదక బృందం పరిశీలించిన తర్వాత కర్నూలు వన్‌లో లైవ్ చేయబడుతుంది.'
+                  'Your update will be reviewed by our moderation team and published live across Kurnool One.',
+                  'మీ అప్‌డేట్ మా బృందం పరిశీలించిన తర్వాత కర్నూలు వన్‌లో లైవ్ చేయబడుతుంది.'
                 )}
               </p>
             </div>
@@ -399,12 +403,12 @@ export default function NewsPage() {
               <div className="p-8 text-center space-y-3 bg-emerald-50 rounded-2xl border border-emerald-200">
                 <CheckCircle2 className="w-12 h-12 text-emerald-600 mx-auto" />
                 <h4 className="font-extrabold text-emerald-900 text-base">
-                  {t('News Story Submitted for Review!', 'వార్త సమీక్ష కోసం సమర్పించబడింది!')}
+                  {t('City Update Submitted for Review!', 'అప్‌డేట్ సమీక్ష కోసం సమర్పించబడింది!')}
                 </h4>
                 <p className="text-xs text-emerald-700 leading-relaxed">
                   {t(
-                    'Thank you for reporting. Once verified by our admin desk, your story will appear live on the website and mobile app.',
-                    'వార్తను అందించినందుకు ధన్యవాదాలు. నిర్ధారణ అనంతరం వెబ్‌సైట్ మరియు మొబైల్ యాప్‌లో లైవ్ అవుతుంది.'
+                    'Thank you for sharing. Once approved by our moderation team, your update will appear live on the website and mobile app.',
+                    'షేర్ చేసినందుకు ధన్యవాదాలు. నిర్ధారణ అనంతరం వెబ్‌సైట్ మరియు మొబైల్ యాప్‌లో లైవ్ అవుతుంది.'
                   )}
                 </p>
               </div>
@@ -412,11 +416,12 @@ export default function NewsPage() {
               <form onSubmit={handleSubmitNews} className="space-y-4">
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">
-                    {t('News Headline (English) *', 'వార్తా శీర్షిక (ఇంగ్లీష్) *')}
+                    {t('Update Title (English) *', 'శీర్షిక (ఇంగ్లీష్) *')}
                   </label>
                   <input
                     type="text"
                     required
+                    maxLength={140}
                     placeholder="e.g. Traffic Diverted at Raj Vihar Center for Road Repair"
                     value={headlineEn}
                     onChange={(e) => setHeadlineEn(e.target.value)}
@@ -426,10 +431,11 @@ export default function NewsPage() {
 
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">
-                    {t('News Headline (Telugu - Optional)', 'వార్తా శీర్షిక (తెలుగు - ఐచ్ఛికం)')}
+                    {t('Update Title (Telugu - Optional)', 'శీర్షిక (తెలుగు - ఐచ్ఛికం)')}
                   </label>
                   <input
                     type="text"
+                    maxLength={140}
                     placeholder="ఉదా: రాజ్ విహార్ సెంటర్ వద్ద ట్రాఫిక్ మళ్లింపు"
                     value={headlineTe}
                     onChange={(e) => setHeadlineTe(e.target.value)}
@@ -460,6 +466,7 @@ export default function NewsPage() {
                     <input
                       type="text"
                       required
+                      maxLength={80}
                       placeholder="e.g. Raj Vihar, Collectorate, C-Camp"
                       value={area}
                       onChange={(e) => setArea(e.target.value)}
@@ -470,10 +477,11 @@ export default function NewsPage() {
 
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">
-                    {t('Photo URL (Optional)', 'వార్తా ఫోటో లింక్ (ఐచ్ఛికం)')}
+                    {t('Photo URL (Optional)', 'ఫోటో లింక్ (ఐచ్ఛికం)')}
                   </label>
                   <input
                     type="url"
+                    maxLength={400}
                     placeholder="https://..."
                     value={imageUrl}
                     onChange={(e) => setImageUrl(e.target.value)}
@@ -483,12 +491,13 @@ export default function NewsPage() {
 
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">
-                    {t('Detailed News Story (English) *', 'వార్తా వివరాలు (ఇంగ్లీష్) *')}
+                    {t('Detailed Update (English) *', 'వివరాలు (ఇంగ్లీష్) *')}
                   </label>
                   <textarea
                     rows={4}
                     required
-                    placeholder="Provide full factual details of what occurred..."
+                    maxLength={2000}
+                    placeholder="Provide clear factual details..."
                     value={contentEn}
                     onChange={(e) => setContentEn(e.target.value)}
                     className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-xs focus:outline-hidden focus:border-blue-500"
@@ -498,11 +507,12 @@ export default function NewsPage() {
                 <div className="grid grid-cols-2 gap-4">
                   <div>
                     <label className="block text-xs font-bold text-slate-700 mb-1">
-                      {t('Reporter Name *', 'మీ పేరు (విలేకరి) *')}
+                      {t('Your Name *', 'మీ పేరు *')}
                     </label>
                     <input
                       type="text"
                       required
+                      maxLength={60}
                       placeholder="e.g. S. Srinivas"
                       value={reporterName}
                       onChange={(e) => setReporterName(e.target.value)}
@@ -512,11 +522,12 @@ export default function NewsPage() {
 
                   <div>
                     <label className="block text-xs font-bold text-slate-700 mb-1">
-                      {t('Reporter Phone *', 'సంప్రదించాల్సిన ఫోన్ నంబర్ *')}
+                      {t('Contact Phone *', 'ఫోన్ నంబర్ *')}
                     </label>
                     <input
                       type="tel"
                       required
+                      maxLength={14}
                       placeholder="98480XXXXX"
                       value={reporterPhone}
                       onChange={(e) => setReporterPhone(e.target.value)}
@@ -536,11 +547,11 @@ export default function NewsPage() {
                   />
                   <label htmlFor="truth-confirm" className="text-[11px] text-slate-600 leading-relaxed cursor-pointer">
                     <span className="font-bold text-slate-800 block">
-                      {t('Citizen Reporting Truth Declaration:', 'పౌర పాత్రికేయ నిజాయితీ ప్రకటన:')}
+                      {t('Community Accuracy Declaration:', 'నిజాయితీ ప్రకటన:')}
                     </span>
                     {t(
-                      'I declare that this news report is factual and accurate to the best of my knowledge. I understand defamatory, misleading, or plagiarized content will be rejected.',
-                      'ఈ వార్త వాస్తవమైనదని మరియు నా పరిజ్ఞానం మేరకు నిజమైనదని ధృవీకరిస్తున్నాను. అసత్య లేదా తప్పుదోవ పట్టించే సమాచారం తిరస్కరించబడుతుందని నేను అర్థం చేసుకున్నాను.'
+                      'I declare that this city update is factual and accurate to the best of my knowledge. I understand misleading or abusive content will be rejected.',
+                      'ఈ అప్‌డేట్ వాస్తవమైనదని మరియు నా పరిజ్ఞానం మేరకు నిజమైనదని ధృవీకరిస్తున్నాను.'
                     )}
                   </label>
                 </div>
@@ -550,7 +561,7 @@ export default function NewsPage() {
                   disabled={submitting}
                   className="w-full py-3 rounded-2xl bg-blue-700 hover:bg-blue-800 text-white font-bold text-xs transition shadow-md shadow-blue-200 cursor-pointer disabled:opacity-50"
                 >
-                  {submitting ? t('Submitting Story...', 'సమర్పించబడుతోంది...') : t('Submit News for Editorial Review', 'సంపాదకీయ పరిశీలన కోసం వార్తను సమర్పించండి')}
+                  {submitting ? t('Submitting Update...', 'సమర్పించబడుతోంది...') : t('Submit Update for Moderation', 'పరిశీలన కోసం సమర్పించండి')}
                 </button>
               </form>
             )}

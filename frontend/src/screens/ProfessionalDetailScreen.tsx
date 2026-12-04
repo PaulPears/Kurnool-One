@@ -680,6 +680,7 @@ export default function ProfessionalDetailScreen({ route, navigation }: any) {
               placeholder="Share feedback on punctuality, pricing, and service quality..."
               placeholderTextColor="#94A3B8"
               multiline
+              maxLength={500}
               value={reviewComment}
               onChangeText={setReviewComment}
             />

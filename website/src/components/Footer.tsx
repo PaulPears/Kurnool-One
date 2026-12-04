@@ -122,11 +122,11 @@ export default function Footer() {
               </div>
               <div className="flex items-center gap-2.5">
                 <Phone className="w-4 h-4 text-emerald-600 shrink-0" />
-                <span>+91 77805 33086</span>
+                <a href="tel:+917780533086" className="hover:text-blue-600 transition whitespace-nowrap">+91 77805 33086</a>
               </div>
               <div className="flex items-center gap-2.5">
                 <Mail className="w-4 h-4 text-blue-600 shrink-0" />
-                <span>kurnoolone1@gmail.com</span>
+                <a href="mailto:kurnoolone1@gmail.com" className="hover:text-blue-600 transition whitespace-nowrap">kurnoolone1@gmail.com</a>
               </div>
             </div>
             <div className="mt-6 p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-500">
@@ -138,25 +138,25 @@ export default function Footer() {
 
         {/* Bottom Bar */}
         <div className="mt-14 pt-8 border-t border-slate-200 flex flex-col md:flex-row items-center justify-between text-xs text-slate-500 gap-4">
-          <p>© {new Date().getFullYear()} Kurnool One (కర్నూలు వన్). All rights reserved.</p>
+          <p className="whitespace-nowrap">© {new Date().getFullYear()} Kurnool One (M PAUL PEARS). All rights reserved.</p>
           <div className="flex flex-wrap items-center justify-center gap-3 text-xs font-semibold text-slate-600">
-            <Link href="/pricing" className="hover:text-blue-600 transition">Pricing</Link>
+            <Link href="/pricing" className="hover:text-blue-600 transition whitespace-nowrap">Pricing</Link>
             <span>•</span>
-            <Link href="/privacy" className="hover:text-blue-600 transition">Privacy Policy</Link>
+            <Link href="/privacy" className="hover:text-blue-600 transition whitespace-nowrap">Privacy Policy</Link>
             <span>•</span>
-            <Link href="/terms" className="hover:text-blue-600 transition">Terms &amp; Conditions</Link>
+            <Link href="/terms" className="hover:text-blue-600 transition whitespace-nowrap">Terms &amp; Conditions</Link>
             <span>•</span>
-            <Link href="/shipping-policy" className="hover:text-blue-600 transition">Shipping Policy</Link>
+            <Link href="/shipping-policy" className="hover:text-blue-600 transition whitespace-nowrap">Shipping Policy</Link>
             <span>•</span>
-            <Link href="/refund-policy" className="hover:text-blue-600 transition">Cancellation &amp; Refunds</Link>
+            <Link href="/refund-policy" className="hover:text-blue-600 transition whitespace-nowrap">Cancellation &amp; Refunds</Link>
             <span>•</span>
-            <Link href="/disclaimer" className="hover:text-blue-600 transition">Disclaimer</Link>
+            <Link href="/disclaimer" className="hover:text-blue-600 transition whitespace-nowrap">Disclaimer</Link>
             <span>•</span>
-            <Link href="/delete-account" className="hover:text-rose-600 transition">Delete Account</Link>
+            <Link href="/delete-account" className="hover:text-rose-600 transition whitespace-nowrap">Delete Account</Link>
             <span>•</span>
-            <Link href="/contact" className="hover:text-blue-600 transition">Contact Us</Link>
+            <Link href="/contact" className="hover:text-blue-600 transition whitespace-nowrap">Contact Us</Link>
           </div>
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-1 whitespace-nowrap">
             <span>Built with</span>
             <Heart className="w-3.5 h-3.5 text-rose-500 fill-rose-500 inline" />
             <span>for Kurnool</span>

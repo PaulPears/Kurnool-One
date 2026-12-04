@@ -6,12 +6,8 @@ import { usePathname, useSearchParams } from 'next/navigation';
 import {
   Home,
   Building2,
-  UserCheck,
   Tag,
-  Calendar,
-  Compass,
-  HeartPulse,
-  KeyRound,
+  Newspaper,
   Home as HomeIcon,
 } from 'lucide-react';
 import { useLanguage } from '@/context/LanguageContext';
@@ -42,10 +38,10 @@ function MobileBottomNavContent() {
       isActive: pathname === '/rent',
     },
     {
-      label: t('Rent', 'అద్దె ఇళ్లు'),
-      href: '/rent',
-      icon: Home,
-      isActive: pathname === '/rent',
+      label: t('Updates', 'విశేషాలు'),
+      href: '/news',
+      icon: Newspaper,
+      isActive: pathname === '/news',
     },
     {
       label: t('Offers', 'ఆఫర్లు'),
@@ -64,7 +60,7 @@ function MobileBottomNavContent() {
 
           return (
             <Link
-              key={item.label}
+              key={item.href}
               href={item.href}
               className={`flex-1 flex flex-col items-center justify-center py-1 transition-all duration-200 relative ${
                 active ? 'text-blue-600 scale-105' : 'text-slate-500 hover:text-slate-900'
@@ -81,7 +77,7 @@ function MobileBottomNavContent() {
                 <Icon className={`w-5 h-5 ${active ? 'stroke-[2.5]' : 'stroke-2'}`} />
               </div>
               <span
-                className={`text-[10px] tracking-tight mt-0.5 ${
+                className={`text-[10px] tracking-tight mt-0.5 whitespace-nowrap ${
                   active ? 'font-black text-blue-600' : 'font-semibold text-slate-500'
                 }`}
               >

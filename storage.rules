@@ -98,10 +98,22 @@ service firebase.storage {
       allow update, delete: if isAdmin();
     }
 
-    // Citizen journalism news photos
+    // Citizen news / updates photos
     match /news/{fileName} {
       allow create: if isAuthenticated() && isSafeMedia() && isValidSize();
       allow update, delete: if isAdmin();
+    }
+
+    // User community posts media (UID-scoped)
+    match /posts/{userId}/{fileName} {
+      allow create, update: if isAuthenticated() && request.auth.uid == userId && isSafeMedia() && isValidSize();
+      allow delete: if isAuthenticated() && (request.auth.uid == userId || isAdmin());
+    }
+
+    // Admin promotional banners
+    match /banners/{allPaths=**} {
+      allow create, update: if isAdmin() && isSafeMedia() && isValidSize();
+      allow delete: if isAdmin();
     }
 
     // Admin-only folders

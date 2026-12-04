@@ -11,6 +11,7 @@ import {
   StatusBar,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 
@@ -29,18 +30,19 @@ export default function SwipeableImageGallery({
   title,
   onClose,
 }: SwipeableImageGalleryProps) {
+  const insets = useSafeAreaInsets();
   const uniquePhotos = Array.from(new Set(photos.filter((u) => typeof u === 'string' && u.trim().length > 0)));
   const [currentIndex, setCurrentIndex] = useState(initialIndex);
   const flatListRef = useRef<FlatList>(null);
 
   useEffect(() => {
-    if (visible) {
-      const safeIdx = Math.max(0, Math.min(initialIndex, uniquePhotos.length - 1));
-      setCurrentIndex(safeIdx);
-      setTimeout(() => {
-        flatListRef.current?.scrollToIndex({ index: safeIdx, animated: false });
-      }, 50);
-    }
+    if (!visible) return;
+    const safeIdx = Math.max(0, Math.min(initialIndex, uniquePhotos.length - 1));
+    setCurrentIndex(safeIdx);
+    const timer = setTimeout(() => {
+      flatListRef.current?.scrollToIndex({ index: safeIdx, animated: false });
+    }, 50);
+    return () => clearTimeout(timer);
   }, [visible, initialIndex, uniquePhotos.length]);
 
   if (!visible || uniquePhotos.length === 0) return null;
@@ -50,7 +52,7 @@ export default function SwipeableImageGallery({
       <StatusBar barStyle="light-content" backgroundColor="#000000" />
       <View style={styles.container}>
         {/* Top Bar */}
-        <View style={styles.topBar}>
+        <View style={[styles.topBar, { paddingTop: Math.max(insets.top, StatusBar.currentHeight || 0) + 10 }]}>
           <View style={styles.counterBadge}>
             <Text style={styles.counterText}>
               {currentIndex + 1} / {uniquePhotos.length}
@@ -94,7 +96,7 @@ export default function SwipeableImageGallery({
 
         {/* Swipe Hint */}
         {uniquePhotos.length > 1 && (
-          <View style={styles.bottomHint}>
+          <View style={[styles.bottomHint, { paddingBottom: Math.max(insets.bottom, 20) + 6 }]}>
             <Text style={styles.hintText}>Swipe left or right to view all photos</Text>
           </View>
         )}

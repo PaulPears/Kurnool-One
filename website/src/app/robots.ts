@@ -5,7 +5,18 @@ export default function robots(): MetadataRoute.Robots {
     rules: {
       userAgent: '*',
       allow: '/',
-      disallow: ['/admin', '/api/'],
+      disallow: [
+        '/admin',
+        '/api/',
+        '/checkout',
+        '/login',
+        '/profile',
+        '/my-business',
+        '/business/dashboard',
+        '/business/login',
+        '/professional/dashboard',
+        '/professional/login',
+      ],
     },
     sitemap: 'https://kurnoolone.com/sitemap.xml',
   };

@@ -36,6 +36,34 @@ const Tab = createBottomTabNavigator();
 const Stack = createNativeStackNavigator();
 export const navigationRef = createNavigationContainerRef<any>();
 
+const linking = {
+  prefixes: ['kurnoolone://', 'com.kurnoolone://', 'https://kurnoolone.com'],
+  config: {
+    screens: {
+      Main: {
+        screens: {
+          Home: 'home',
+          Directory: 'directory',
+          Explore: 'explore',
+          Offers: 'offers',
+          Profile: 'profile',
+        },
+      },
+      BusinessDetail: 'business/:businessId',
+      ProfessionalDetail: 'professional/:professionalId',
+      ManageBusiness: 'manage-business',
+      ManageProfessional: 'manage-professional',
+      News: 'news',
+      HouseRent: 'rent',
+      PartnerProgram: 'partner',
+      Notifications: 'notifications',
+      PrivacyPolicy: 'privacy',
+      Terms: 'terms',
+      Disclaimer: 'disclaimer',
+    },
+  },
+};
+
 function MainTabs() {
   const insets = useSafeAreaInsets();
   return (
@@ -150,7 +178,7 @@ export default function AppNavigator() {
   }, []);
 
   return (
-    <NavigationContainer ref={navigationRef}>
+    <NavigationContainer ref={navigationRef} linking={linking}>
       <Stack.Navigator screenOptions={{ headerShown: false }} initialRouteName="Splash">
         <Stack.Screen name="Splash" component={SplashScreen} />
         <Stack.Screen name="MobileFirebaseLogin" component={MobileFirebaseLogin} />

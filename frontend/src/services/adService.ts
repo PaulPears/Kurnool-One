@@ -299,9 +299,24 @@ export const showInterstitialAd = async (onDone?: () => void, force = false): Pr
   }
 
   let doneCalled = false;
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  let unsubLoaded: (() => void) | null = null;
+  let unsubClosed: (() => void) | null = null;
+  let unsubError: (() => void) | null = null;
+
   const finish = () => {
     if (doneCalled) return;
     doneCalled = true;
+    if (timer) {
+      clearTimeout(timer);
+      timer = null;
+    }
+    try { unsubLoaded?.(); } catch {}
+    try { unsubClosed?.(); } catch {}
+    try { unsubError?.(); } catch {}
+    unsubLoaded = null;
+    unsubClosed = null;
+    unsubError = null;
     activeInterstitialRef = null;
     if (onDone) onDone();
   };
@@ -317,29 +332,25 @@ export const showInterstitialAd = async (onDone?: () => void, force = false): Pr
     });
     activeInterstitialRef = interstitial;
 
-    const timer = setTimeout(() => {
+    timer = setTimeout(() => {
       finish();
     }, 5000);
 
-    const unsubLoaded = interstitial.addAdEventListener(AdEventType.LOADED, () => {
-      clearTimeout(timer);
+    unsubLoaded = interstitial.addAdEventListener(AdEventType.LOADED, () => {
+      if (doneCalled) return;
+      if (timer) {
+        clearTimeout(timer);
+        timer = null;
+      }
       lastInterstitialShownAt = Date.now();
       interstitial.show().catch(() => finish());
     });
 
-    const unsubClosed = interstitial.addAdEventListener(AdEventType.CLOSED, () => {
-      clearTimeout(timer);
-      unsubLoaded();
-      unsubClosed();
-      unsubError();
+    unsubClosed = interstitial.addAdEventListener(AdEventType.CLOSED, () => {
       finish();
     });
 
-    const unsubError = interstitial.addAdEventListener(AdEventType.ERROR, () => {
-      clearTimeout(timer);
-      unsubLoaded();
-      unsubClosed();
-      unsubError();
+    unsubError = interstitial.addAdEventListener(AdEventType.ERROR, () => {
       finish();
     });
 

@@ -65,10 +65,12 @@ export default function NotificationScreen({ navigation }: any) {
       navigation.navigate('Main', { screen: 'Offers' });
     } else if (item.type === 'news') {
       navigation.navigate('News');
-    } else if (item.type === 'business' && item.businessId) {
-      navigation.navigate('BusinessDetail', { businessId: item.businessId });
-    } else if (item.type === 'pro' && item.proId) {
-      navigation.navigate('ProfessionalDetail', { proId: item.proId });
+    } else if (item.type === 'business' && (item.businessId || item.targetId)) {
+      navigation.navigate('BusinessDetail', { businessId: item.businessId || item.targetId });
+    } else if (item.type === 'pro' && (item.proId || item.targetId)) {
+      navigation.navigate('ProfessionalDetail', { proId: item.proId || item.targetId });
+    } else if (item.actionType && item.targetId) {
+      navigation.navigate('Main', { screen: 'Profile' });
     }
   };
 
@@ -99,13 +101,45 @@ export default function NotificationScreen({ navigation }: any) {
       );
     }
 
+    const isRead = Boolean(item.isRead || item.read);
+
+    // Lead / System personal notifications with explicit title & body
+    if (item.title && item.body) {
+      const iconName =
+        item.actionType === 'call'
+          ? 'call'
+          : item.actionType === 'whatsapp'
+            ? 'logo-whatsapp'
+            : 'notifications';
+      const iconColor =
+        item.actionType === 'whatsapp' ? '#16A34A' : '#2563EB';
+      return (
+        <TouchableOpacity
+          onPress={() => handleNotificationPress(item)}
+          activeOpacity={0.8}
+          className={`px-4 py-4 border-b border-gray-100 flex-row items-start ${isRead ? 'bg-white' : 'bg-blue-50/50'}`}
+        >
+          <View className="w-11 h-11 rounded-2xl bg-blue-100 items-center justify-center mr-3 mt-0.5">
+            <Ionicons name={iconName as any} size={20} color={iconColor} />
+          </View>
+          <View className="flex-1">
+            <Text className="font-bold text-gray-900 text-sm leading-snug">{item.title}</Text>
+            <Text className="text-gray-600 text-xs mt-1 leading-relaxed">{item.body}</Text>
+            <Text className="text-gray-400 text-xs mt-1">
+              {new Date(item.created_at).toLocaleDateString('en-IN', { month: 'short', day: 'numeric' })}
+            </Text>
+          </View>
+        </TouchableOpacity>
+      );
+    }
+
     const isLike   = item.type === 'like';
     const isReport = item.type === 'report';
     return (
       <TouchableOpacity
         onPress={() => handleNotificationPress(item)}
         activeOpacity={0.8}
-        className={`px-4 py-4 border-b border-gray-50 flex-row items-center ${item.isRead ? 'bg-white' : 'bg-blue-50/50'}`}
+        className={`px-4 py-4 border-b border-gray-50 flex-row items-center ${isRead ? 'bg-white' : 'bg-blue-50/50'}`}
       >
         <View className="w-12 h-12 rounded-full bg-blue-100 items-center justify-center mr-3">
           {item.actorPhoto ? (

@@ -24,6 +24,8 @@ import {
   fetchProfessionals,
   fetchOffers,
   fetchNews,
+  fetchMarketplaceItems,
+  invalidateDirectoryCache,
 } from '../services/directoryService';
 
 export default function SettingsScreen({ navigation }: any) {
@@ -103,11 +105,13 @@ export default function SettingsScreen({ navigation }: any) {
                 await AsyncStorage.multiRemove(cacheKeys);
               }
 
-              // Actively re-sync all live Firestore collections
+              // Purge in-memory directory cache and actively re-sync all live Firestore collections
+              invalidateDirectoryCache();
               await Promise.allSettled([
-                fetchBusinesses('all'),
-                fetchProfessionals(),
-                fetchOffers(),
+                fetchBusinesses('all', '', true),
+                fetchProfessionals('all', '', true),
+                fetchOffers(true),
+                fetchMarketplaceItems(true),
                 fetchNews(),
               ]);
 
@@ -272,7 +276,7 @@ export default function SettingsScreen({ navigation }: any) {
             </View>
             <View style={styles.cardContent}>
               <Text style={styles.cardTitle}>{language === 'en' ? 'Legal Disclaimers' : 'చట్టపరమైన నిరాకరణలు'}</Text>
-              <Text style={styles.cardSubtitle}>{language === 'en' ? 'Medical, Non-Affiliation & Directory Disclaimers' : 'వైద్య, ప్రభుత్వేతర నిరాకరణలు'}</Text>
+              <Text style={styles.cardSubtitle}>{language === 'en' ? 'Non-Affiliation, Directory & Marketplace Disclaimers' : 'ప్రభుత్వేతర, డైరెక్టరీ & మార్కెట్‌ప్లేస్ నిరాకరణలు'}</Text>
             </View>
             <Ionicons name="chevron-forward" size={18} color="#94A3B8" />
           </TouchableOpacity>

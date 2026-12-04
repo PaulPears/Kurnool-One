@@ -86,9 +86,13 @@ export async function launchWebRazorpayUpgrade(params: UpgradeCheckoutParams): P
         razorpay_signature: string;
       }) => {
         try {
+          const freshToken = await user.getIdToken();
           const verifyRes = await fetch('/api/payments/verify', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${freshToken}`,
+            },
             body: JSON.stringify({
               razorpay_order_id: response.razorpay_order_id,
               razorpay_payment_id: response.razorpay_payment_id,

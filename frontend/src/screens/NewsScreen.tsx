@@ -57,10 +57,11 @@ export default function NewsScreen({ navigation }: any) {
   };
 
   const handleSubmitNews = async () => {
+    if (submitting) return;
     if (!headline.trim() || !content.trim() || !reporterName.trim() || !reporterPhone.trim()) {
       Alert.alert(
         language === 'en' ? 'Missing Details' : 'వివరాలు అసంపూర్ణం',
-        language === 'en' ? 'Please fill in headline, content, your name, and phone number.' : 'దయచేసి శీర్షిక, వార్తా వివరాలు, మీ పేరు మరియు ఫోన్ నంబర్‌ను నమోదు చేయండి.'
+        language === 'en' ? 'Please fill in title, details, your name, and phone number.' : 'దయచేసి శీర్షిక, వివరాలు, మీ పేరు మరియు ఫోన్ నంబర్‌ను నమోదు చేయండి.'
       );
       return;
     }
@@ -80,20 +81,20 @@ export default function NewsScreen({ navigation }: any) {
         try {
           finalImageUrl = await uploadNewsImage(localImageUri);
         } catch (uploadErr) {
-          console.warn('News photo upload non-fatal error:', uploadErr);
+          console.warn('Update photo upload non-fatal error:', uploadErr);
         }
       }
 
       await submitNewsStory({
-        title_en: headline.trim(),
-        title_te: headline.trim(),
+        title_en: headline.trim().slice(0, 140),
+        title_te: headline.trim().slice(0, 140),
         category,
-        area: area.trim() || 'Kurnool City',
-        content_en: content.trim(),
-        content_te: content.trim(),
-        source: `${reporterName.trim()} (Community Contributor)`,
-        authorName: reporterName.trim(),
-        authorPhone: reporterPhone.trim(),
+        area: (area.trim() || 'Kurnool City').slice(0, 80),
+        content_en: content.trim().slice(0, 2000),
+        content_te: content.trim().slice(0, 2000),
+        source: `${reporterName.trim().slice(0, 60)} (Community Contributor)`,
+        authorName: reporterName.trim().slice(0, 60),
+        authorPhone: cleanReporterPhone,
         imageUrl: finalImageUrl,
         publishedAt: new Date().toISOString().split('T')[0],
         status: 'pending_approval',
@@ -101,10 +102,10 @@ export default function NewsScreen({ navigation }: any) {
 
       showInterstitialAd(() => {
         Alert.alert(
-          language === 'en' ? 'Story Submitted 📰' : 'వార్త సమర్పించబడింది 📰',
+          language === 'en' ? 'Update Submitted ✅' : 'అప్‌డేట్ సమర్పించబడింది ✅',
           language === 'en'
-            ? 'Thank you! Your story has been sent to our editorial desk for verification. It will be published once approved.'
-            : 'ధన్యవాదాలు! మీ వార్త సంపాదకీయ పరిశీలన కోసం పంపబడింది. ఆమోదం పొందిన తర్వాత లైవ్ చేయబడుతుంది.'
+            ? 'Thank you! Your city update has been sent to our moderation team for review and will go live once approved.'
+            : 'ధన్యవాదాలు! మీ నగర అప్‌డేట్ పరిశీలన కోసం పంపబడింది. ఆమోదం పొందిన తర్వాత లైవ్ చేయబడుతుంది.'
         );
       });
 
@@ -119,7 +120,7 @@ export default function NewsScreen({ navigation }: any) {
       console.error(err);
       Alert.alert(
         language === 'en' ? 'Error' : 'లోపం',
-        language === 'en' ? 'Failed to submit news story. Please try again.' : 'వార్త సమర్పణ విఫలమైంది.'
+        language === 'en' ? 'Failed to submit city update. Please try again.' : 'అప్‌డేట్ సమర్పణ విఫలమైంది.'
       );
     } finally {
       setSubmitting(false);
@@ -336,8 +337,8 @@ export default function NewsScreen({ navigation }: any) {
         <Ionicons name="shield-checkmark-outline" size={14} color="#64748B" style={{ marginTop: 1 }} />
         <Text style={styles.stickyDisclaimerText}>
           {language === 'en'
-            ? 'Independent civic news aggregator. Curated with source attribution. Kurnool One is not affiliated with any government agency.'
-            : 'స్వతంత్ర సమాచార వేదిక. కర్నూలు వన్ ఏ ప్రభుత్వ లేదా ప్రెస్ సంస్థతో సంబంధం కలిగి లేదు.'}
+            ? 'Independent community city updates & local notices. Kurnool One is not affiliated with any government agency.'
+            : 'స్వతంత్ర స్థానిక అప్‌డేట్ల వేదిక. కర్నూలు వన్ ఏ ప్రభుత్వ సంస్థతో సంబంధం కలిగి లేదు.'}
         </Text>
       </View>
 
@@ -424,7 +425,7 @@ export default function NewsScreen({ navigation }: any) {
               <Ionicons name="close" size={26} color="#111827" />
             </TouchableOpacity>
             <Text style={styles.modalHeaderTitle}>
-              {language === 'en' ? 'Submit Local News Story' : 'వార్తను సమర్పించండి'}
+              {language === 'en' ? 'Share Local City Update' : 'నగర అప్‌డేట్ సమర్పించండి'}
             </Text>
             <View style={{ width: 26 }} />
           </View>
@@ -432,18 +433,19 @@ export default function NewsScreen({ navigation }: any) {
           <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 60 }} showsVerticalScrollIndicator={false}>
             <Text style={{ fontSize: 12, color: '#6B7280', marginBottom: 16 }}>
               {language === 'en'
-                ? 'Report local news, civic issues, and events in Kurnool. Stories will be published once verified by our editorial desk.'
-                : 'కర్నూలు స్థానిక విశేషాలు మరియు సమస్యలను నివేదించండి. సంపాదకీయ బృందం పరిశీలన అనంతరం లైవ్ చేయబడుతుంది.'}
+                ? 'Share local civic notices, traffic alerts, and community events in Kurnool. Submissions go live after moderation.'
+                : 'కర్నూలు స్థానిక అప్‌డేట్లు, ట్రాఫిక్ అలర్ట్లు మరియు కార్యక్రమాలను షేర్ చేయండి. పరిశీలన అనంతరం లైవ్ చేయబడుతుంది.'}
             </Text>
 
             <Text style={{ fontSize: 12, fontWeight: '700', color: '#374151', marginBottom: 4 }}>
-              {language === 'en' ? 'Headline *' : 'వార్తా శీర్షిక *'}
+              {language === 'en' ? 'Update Title *' : 'శీర్షిక *'}
             </Text>
             <TextInput
               style={{ borderWidth: 1, borderColor: '#E2E8F0', borderRadius: 12, padding: 12, fontSize: 13, marginBottom: 12, backgroundColor: '#F8FAFC' }}
               placeholder={language === 'en' ? 'e.g. New traffic diversion at Bellary Chowrasta' : 'ఉదా: బళ్లారి చౌరస్తా వద్ద ట్రాఫిక్ మళ్లింపు'}
               value={headline}
               onChangeText={setHeadline}
+              maxLength={140}
             />
 
             <Text style={{ fontSize: 12, fontWeight: '700', color: '#374151', marginBottom: 4 }}>
@@ -454,31 +456,34 @@ export default function NewsScreen({ navigation }: any) {
               placeholder={language === 'en' ? 'e.g. Raj Vihar / C-Camp / Old City' : 'ఉదా: రాజ్ విహార్ / బి క్యాంప్'}
               value={area}
               onChangeText={setArea}
+              maxLength={80}
             />
 
             <Text style={{ fontSize: 12, fontWeight: '700', color: '#374151', marginBottom: 4 }}>
-              {language === 'en' ? 'Detailed News Story *' : 'వార్తా వివరాలు *'}
+              {language === 'en' ? 'Update Details *' : 'వివరాలు *'}
             </Text>
             <TextInput
               style={{ borderWidth: 1, borderColor: '#E2E8F0', borderRadius: 12, padding: 12, fontSize: 13, height: 110, textAlignVertical: 'top', marginBottom: 12, backgroundColor: '#F8FAFC' }}
-              placeholder={language === 'en' ? 'Provide full factual details...' : 'పూర్తి వాస్తవ సమాచారాన్ని నమోదు చేయండి...'}
+              placeholder={language === 'en' ? 'Provide clear factual details...' : 'పూర్తి వాస్తవ సమాచారాన్ని నమోదు చేయండి...'}
               value={content}
               onChangeText={setContent}
+              maxLength={2000}
               multiline
             />
 
             <Text style={{ fontSize: 12, fontWeight: '700', color: '#374151', marginBottom: 4 }}>
-              {language === 'en' ? 'Reporter Name *' : 'మీ పేరు (విలేకరి) *'}
+              {language === 'en' ? 'Your Name *' : 'మీ పేరు *'}
             </Text>
             <TextInput
               style={{ borderWidth: 1, borderColor: '#E2E8F0', borderRadius: 12, padding: 12, fontSize: 13, marginBottom: 12, backgroundColor: '#F8FAFC' }}
               placeholder="e.g. S. Srinivas"
               value={reporterName}
               onChangeText={setReporterName}
+              maxLength={60}
             />
 
             <Text style={{ fontSize: 12, fontWeight: '700', color: '#374151', marginBottom: 4 }}>
-              {language === 'en' ? 'Reporter Phone *' : 'సంప్రదించాల్సిన ఫోన్ నంబర్ *'}
+              {language === 'en' ? 'Contact Phone *' : 'సంప్రదించాల్సిన ఫోన్ నంబర్ *'}
             </Text>
             <TextInput
               style={{ borderWidth: 1, borderColor: '#E2E8F0', borderRadius: 12, padding: 12, fontSize: 13, marginBottom: 12, backgroundColor: '#F8FAFC' }}
@@ -486,6 +491,7 @@ export default function NewsScreen({ navigation }: any) {
               keyboardType="phone-pad"
               value={reporterPhone}
               onChangeText={setReporterPhone}
+              maxLength={14}
             />
 
             <Text style={{ fontSize: 12, fontWeight: '700', color: '#374151', marginBottom: 6 }}>

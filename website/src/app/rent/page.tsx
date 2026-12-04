@@ -86,6 +86,7 @@ export default function HouseRentPage() {
 
   const handlePostRental = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting) return;
     if (!user) {
       window.location.href = '/login?returnUrl=/rent';
       return;
@@ -94,11 +95,22 @@ export default function HouseRentPage() {
       alert(t('Please fill in Title, Rent, Area, and Phone number.', 'దయచేసి శీర్షిక, అద్దె, ప్రాంతం మరియు ఫోన్ నంబర్‌ను నమోదు చేయండి.'));
       return;
     }
+    const numericRent = Number(monthlyRent);
+    if (!Number.isFinite(numericRent) || numericRent <= 0) {
+      alert(t('Please enter a valid positive monthly rent amount.', 'దయచేసి సరైన నెలవారీ అద్దె మొత్తాన్ని నమోదు చేయండి.'));
+      return;
+    }
+    const cleanPhone = phone.replace(/\D/g, '').slice(-10);
+    if (!/^[6-9]\d{9}$/.test(cleanPhone)) {
+      alert(t('Please enter a valid 10-digit Indian mobile number.', 'దయచేసి సరైన 10 అంకెల మొబైల్ నంబర్‌ను నమోదు చేయండి.'));
+      return;
+    }
+    const cleanWhatsapp = whatsapp.trim() ? whatsapp.replace(/\D/g, '').slice(-10) : cleanPhone;
 
     setSubmitting(true);
     try {
       const images: string[] = [];
-      if (imageUrl.trim()) {
+      if (imageUrl.trim() && /^https?:\/\//i.test(imageUrl.trim())) {
         images.push(imageUrl.trim());
       } else {
         images.push('https://images.unsplash.com/photo-1502672260266-1c1ef2d93688?w=800&auto=format&fit=crop&q=80');
@@ -107,13 +119,13 @@ export default function HouseRentPage() {
       await createHouseRental({
         ownerUid: user.uid,
         ownerName: user.displayName || 'Property Owner',
-        ownerPhone: phone.trim(),
-        ownerWhatsapp: whatsapp.trim() || phone.trim(),
+        ownerPhone: cleanPhone,
+        ownerWhatsapp: cleanWhatsapp,
         title_en: title.trim(),
         bhk,
         propertyType,
-        monthlyRent: Number(monthlyRent) || 0,
-        depositAmount: Number(deposit) || 0,
+        monthlyRent: numericRent,
+        depositAmount: Math.max(0, Number(deposit) || 0),
         tenantPreference,
         furnishing,
         area: area.trim(),
@@ -182,6 +194,7 @@ export default function HouseRentPage() {
 
           <div className="pt-2 flex flex-wrap items-center gap-3">
             <button
+              type="button"
               onClick={() => {
                 if (!user) {
                   window.location.href = '/login?returnUrl=/rent';
@@ -189,7 +202,7 @@ export default function HouseRentPage() {
                 }
                 setPostModalOpen(true);
               }}
-              className="inline-flex items-center gap-2 px-6 py-3 rounded-2xl bg-white text-teal-800 hover:bg-emerald-50 font-bold text-sm shadow-lg transition cursor-pointer"
+              className="inline-flex items-center gap-2 px-6 py-3 rounded-2xl bg-white text-teal-800 hover:bg-emerald-50 font-bold text-sm shadow-lg transition cursor-pointer whitespace-nowrap"
             >
               <PlusCircle className="w-4 h-4 text-teal-700" />
               <span>{t('Post To-Let Property (Landlords)', 'ఇంటి యజమానులు: టు-లెట్ పోస్ట్ చేయండి')}</span>
@@ -228,11 +241,12 @@ export default function HouseRentPage() {
           </div>
         </div>
 
-        <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none">
+        <div className="flex items-center gap-2 overflow-x-auto pb-2 no-scrollbar">
           {BHK_FILTERS.map((bhkVal) => {
             const isActive = selectedBhk === bhkVal;
             return (
               <button
+                type="button"
                 key={bhkVal}
                 onClick={() => setSelectedBhk(bhkVal)}
                 className={`px-5 py-2 rounded-xl text-xs font-black transition whitespace-nowrap cursor-pointer ${
@@ -267,8 +281,15 @@ export default function HouseRentPage() {
             )}
           </p>
           <button
-            onClick={() => setPostModalOpen(true)}
-            className="px-6 py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-bold text-xs transition cursor-pointer shadow-md shadow-teal-100"
+            type="button"
+            onClick={() => {
+              if (!user) {
+                window.location.href = '/login?returnUrl=/rent';
+                return;
+              }
+              setPostModalOpen(true);
+            }}
+            className="px-6 py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-bold text-xs transition cursor-pointer shadow-md shadow-teal-100 whitespace-nowrap"
           >
             {t('Post To-Let Property', 'టు-లెట్ పోస్ట్ చేయండి')}
           </button>
@@ -380,6 +401,8 @@ export default function HouseRentPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-xs">
           <div className="relative max-w-4xl w-full">
             <button
+              type="button"
+              aria-label="Close photo viewer"
               onClick={() => setLightboxOpen(false)}
               className="absolute -top-12 right-0 p-2 text-white hover:text-slate-300 transition cursor-pointer"
             >
@@ -399,6 +422,8 @@ export default function HouseRentPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
           <div className="bg-white rounded-3xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-6 sm:p-8 shadow-2xl relative space-y-6">
             <button
+              type="button"
+              aria-label="Close post rental modal"
               onClick={() => setPostModalOpen(false)}
               className="absolute top-5 right-5 p-2 rounded-full hover:bg-slate-100 text-slate-400 hover:text-slate-700 transition cursor-pointer"
             >
@@ -440,6 +465,7 @@ export default function HouseRentPage() {
                   <input
                     type="text"
                     required
+                    maxLength={100}
                     placeholder={t('e.g. 2 BHK Spacious East Facing Flat on 1st Floor', 'ఉదా: 2 BHK విశాలమైన తూర్పు ముఖం ఫ్లాట్')}
                     value={title}
                     onChange={(e) => setTitle(e.target.value)}
@@ -470,6 +496,8 @@ export default function HouseRentPage() {
                     <input
                       type="number"
                       required
+                      min={0}
+                      max={1000000}
                       placeholder="e.g. 9500"
                       value={monthlyRent}
                       onChange={(e) => setMonthlyRent(e.target.value)}
@@ -485,6 +513,8 @@ export default function HouseRentPage() {
                     </label>
                     <input
                       type="number"
+                      min={0}
+                      max={10000000}
                       placeholder="e.g. 25000"
                       value={deposit}
                       onChange={(e) => setDeposit(e.target.value)}
@@ -515,6 +545,7 @@ export default function HouseRentPage() {
                   <input
                     type="text"
                     required
+                    maxLength={80}
                     placeholder={t('e.g. Gayatri Estate, B Camp, Nandyal Checkpost', 'ఉదా: గాయత్రి ఎస్టేట్, బి క్యాంప్, చెక్ పోస్ట్')}
                     value={area}
                     onChange={(e) => setArea(e.target.value)}
@@ -530,6 +561,7 @@ export default function HouseRentPage() {
                     <input
                       type="tel"
                       required
+                      maxLength={10}
                       placeholder="98480XXXXX"
                       value={phone}
                       onChange={(e) => setPhone(e.target.value)}
@@ -543,6 +575,7 @@ export default function HouseRentPage() {
                     </label>
                     <input
                       type="tel"
+                      maxLength={10}
                       placeholder="98480XXXXX"
                       value={whatsapp}
                       onChange={(e) => setWhatsapp(e.target.value)}
@@ -557,6 +590,7 @@ export default function HouseRentPage() {
                   </label>
                   <input
                     type="url"
+                    maxLength={400}
                     placeholder="https://..."
                     value={imageUrl}
                     onChange={(e) => setImageUrl(e.target.value)}
@@ -570,6 +604,7 @@ export default function HouseRentPage() {
                   </label>
                   <textarea
                     rows={3}
+                    maxLength={500}
                     placeholder={t('e.g. 24/7 water, bike parking, east facing, near temple, peaceful road', 'ఉదా: 24 గంటల నీటి సరఫరా, పార్కింగ్, శాంతియుత వాతావరణం')}
                     value={description}
                     onChange={(e) => setDescription(e.target.value)}

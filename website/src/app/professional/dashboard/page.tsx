@@ -322,7 +322,13 @@ export default function ProfessionalDashboardPage() {
     if (!confirm(`Permanently delete your professional profile "${profile.fullName}"?`)) return;
     try {
       await deleteProfessional(profile.id);
-      setProfile(null);
+      const remaining = profiles.filter((p) => p.id !== profile.id);
+      setProfiles(remaining);
+      if (remaining.length > 0) {
+        applyProfileToForm(remaining[0]);
+      } else {
+        setProfile(null);
+      }
       alert('Professional profile deleted.');
     } catch {
       alert('Failed to delete profile.');
@@ -391,19 +397,29 @@ export default function ProfessionalDashboardPage() {
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!profile) return;
+    if (!profile || saving) return;
+    if (!fullName.trim()) {
+      alert('Please enter your Full Name.');
+      return;
+    }
+    const cleanPhone = phone.replace(/\D/g, '').slice(-10);
+    if (!/^[6-9]\d{9}$/.test(cleanPhone)) {
+      alert('Please enter a valid 10-digit Indian mobile number.');
+      return;
+    }
     setSaving(true);
     setSaveSuccess(false);
     try {
       const areas = serviceAreas.split(',').map((s) => s.trim()).filter(Boolean);
+      const cleanWa = whatsapp.trim() ? whatsapp.replace(/\D/g, '').slice(-10) : cleanPhone;
       await updateProfessionalProfile(profile.id, {
-        fullName: fullName.trim(),
-        phone: phone.trim(),
-        whatsapp: whatsapp.trim() || phone.trim(),
-        experienceYears: Number(experienceYears) || 1,
+        fullName: fullName.trim().slice(0, 100),
+        phone: cleanPhone,
+        whatsapp: cleanWa,
+        experienceYears: Math.max(0, Math.min(70, Number(experienceYears) || 1)),
         serviceAreas: areas.length > 0 ? areas : ['All Kurnool'],
-        visitingCharges: visitingCharges.trim(),
-        hourlyRate: hourlyRate.trim() || undefined,
+        visitingCharges: visitingCharges.trim().slice(0, 50),
+        hourlyRate: hourlyRate.trim().slice(0, 50) || undefined,
         avatarUrl: avatarUrl.trim() || undefined,
         instagramUrl: instagramUrl.trim() || undefined,
         youtubeUrl: youtubeUrl.trim() || undefined,
@@ -411,7 +427,7 @@ export default function ProfessionalDashboardPage() {
         twitterUrl: twitterUrl.trim() || undefined,
         facebookUrl: facebookUrl.trim() || undefined,
         websiteUrl: websiteUrl.trim() || undefined,
-        description: description.trim(),
+        description: description.trim().slice(0, 1500),
         operatingHours,
       } as any);
       setSaveSuccess(true);

@@ -21,7 +21,7 @@ export default function DisclaimerScreen({ navigation }: any) {
       {/* Header */}
       <View style={styles.header}>
         <TouchableOpacity
-          onPress={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('Home'))}
+          onPress={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('Main', { screen: 'Home' }))}
           style={styles.backButton}
         >
           <Ionicons name="arrow-back" size={24} color="#0F172A" />
@@ -44,7 +44,7 @@ export default function DisclaimerScreen({ navigation }: any) {
           {language === 'en' ? 'Disclaimers & Limitations' : 'నిరాకరణలు & పరిమితులు'}
         </Text>
         <Text style={styles.lastUpdated}>
-          {language === 'en' ? 'Effective Date: November 2026 • Kurnool One Civic Platform' : 'అమలు తేదీ: నవంబర్ 2026'}
+          {language === 'en' ? 'Effective Date: December 2026 • Operated by M PAUL PEARS • Kurnool One' : 'అమలు తేదీ: డిసెంబర్ 2026 • M PAUL PEARS'}
         </Text>
 
         {/* 1. Government Non-Affiliation */}
@@ -62,8 +62,8 @@ export default function DisclaimerScreen({ navigation }: any) {
           </Text>
         </View>
 
-        {/* 2. Medical & Emergency Services Disclaimer */}
-        <View style={[styles.section, { backgroundColor: '#FEF2F2', borderColor: '#FECACA' }]}>
+        {/* 2. Directory Information Accuracy Disclaimer */}
+        <View style={[styles.section, { backgroundColor: '#EFF6FF', borderColor: '#BFDBFE' }]}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 }}>
             <Ionicons name="information-circle" size={18} color="#2563EB" />
             <Text style={[styles.sectionHeading, { color: '#1E3A8A', marginBottom: 0 }]}>
@@ -107,18 +107,18 @@ export default function DisclaimerScreen({ navigation }: any) {
           </Text>
         </View>
 
-        {/* 5. Citizen News & Community Updates */}
+        {/* 5. City Updates & Community Notices */}
         <View style={styles.section}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 }}>
-            <Ionicons name="newspaper" size={18} color="#475569" />
+            <Ionicons name="megaphone" size={18} color="#475569" />
             <Text style={[styles.sectionHeading, { marginBottom: 0 }]}>
-              {language === 'en' ? '5. Local News & Community Feeds' : '5. స్థానిక వార్తలు & అప్‌డేట్లు'}
+              {language === 'en' ? '5. City Updates & Community Notices' : '5. నగర అప్‌డేట్లు & కమ్యూనిటీ ప్రకటనలు'}
             </Text>
           </View>
           <Text style={styles.bodyText}>
             {language === 'en'
-              ? 'News headlines, events, and community updates are aggregated from verified local reporters and public press releases. Kurnool One exercises best journalistic efforts to verify facts before publishing. Readers are encouraged to cross-reference official announcements for government notifications and emergency orders.'
-              : 'వార్తలు మరియు కార్యక్రమాల సమాచారం ప్రజల సౌలభ్యం కొరకు మాత్రమే అందించబడుతుంది.'}
+              ? 'Local announcements, events, and community updates are shared for resident convenience and moderated before publication. Residents should always cross-reference official government portals for statutory orders or emergency notices.'
+              : 'నగర అప్‌డేట్లు మరియు కార్యక్రమాల సమాచారం ప్రజల సౌలభ్యం కొరకు మాత్రమే అందించబడుతుంది.'}
           </Text>
         </View>
 
@@ -137,6 +137,7 @@ export default function DisclaimerScreen({ navigation }: any) {
           </Text>
           <Text style={styles.bodyText}>Email: kurnoolone1@gmail.com</Text>
           <Text style={styles.bodyText}>Address: 44-72-A2, Prakash Nagar, Kurnool, Andhra Pradesh – 518004</Text>
+          <Text style={styles.bodyText}>Response SLA: Acknowledged within 24 hours, resolved within 15 days.</Text>
         </View>
       </ScrollView>
     </SafeAreaView>

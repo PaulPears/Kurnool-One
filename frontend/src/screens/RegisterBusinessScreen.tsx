@@ -98,7 +98,7 @@ export default function RegisterBusinessScreen({ navigation }: any) {
   }, [isFocused]);
 
   const isUserAuthenticated = !!(currentUser || localUser);
-  const [selectedPlan, setSelectedPlan] = useState<'biz_free' | 'biz_standard' | 'biz_premium'>('biz_standard');
+  const [selectedPlan, setSelectedPlan] = useState<'biz_free' | 'biz_standard' | 'biz_premium'>('biz_free');
 
   const getPlanDetails = () => {
     if (selectedPlan === 'biz_free') return { amount: 0, name: 'Free Basic Listing (₹0)' };
@@ -135,24 +135,30 @@ export default function RegisterBusinessScreen({ navigation }: any) {
 
   useEffect(() => {
     const code = partnerCode.trim().toUpperCase();
-    if (code.length >= 4) {
-      setCheckingPartner(true);
-      const q = query(collection(db, 'partners'), where('partnerCode', '==', code));
-      getDocs(q).then(snap => {
-        if (!snap.empty) {
-          const p = snap.docs[0].data();
-          setPartnerVerifiedName(`${p.fullName || 'Registered Partner'} (${p.area || 'Kurnool'})`);
-        } else {
-          setPartnerVerifiedName(null);
-        }
-      }).catch(() => {
-        setPartnerVerifiedName(null);
-      }).finally(() => {
-        setCheckingPartner(false);
-      });
-    } else {
+    if (code.length < 4) {
       setPartnerVerifiedName(null);
+      setCheckingPartner(false);
+      return;
     }
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      setCheckingPartner(true);
+      try {
+        const res = await fetch(`https://kurnoolone.com/api/partners/validate-code?code=${encodeURIComponent(code)}`);
+        const data = await res.json();
+        if (!cancelled) {
+          setPartnerVerifiedName(data?.valid ? `${data.partnerName || 'Verified Partner'}` : null);
+        }
+      } catch {
+        if (!cancelled) setPartnerVerifiedName(null);
+      } finally {
+        if (!cancelled) setCheckingPartner(false);
+      }
+    }, 400);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
   }, [partnerCode]);
 
   const toggleAmenity = (id: string) => {
@@ -209,6 +215,7 @@ export default function RegisterBusinessScreen({ navigation }: any) {
   };
 
   const handleInitiatePayment = () => {
+    if (loading) return;
     if (!isUserAuthenticated) {
       Alert.alert('Login Required', 'You must be logged in before registering a business.');
       return;
@@ -250,6 +257,7 @@ export default function RegisterBusinessScreen({ navigation }: any) {
   };
 
   const handlePaymentSuccess = async (paymentData: any) => {
+    if (loading) return;
     setShowRazorpayModal(false);
     setLoading(true);
     try {
@@ -286,10 +294,10 @@ export default function RegisterBusinessScreen({ navigation }: any) {
       const effectiveUid = currentUser?.uid || localUser?.uid || localUser?.id || '';
 
       const createdBizId = await registerBusiness({
-        name_en: nameEn.trim(),
-        name_te: nameTe.trim() || nameEn.trim(),
+        name_en: nameEn.trim().slice(0, 100),
+        name_te: (nameTe.trim() || nameEn.trim()).slice(0, 100),
         categoryId,
-        customCategory: categoryId === 'other' ? customCategory.trim() : undefined,
+        customCategory: categoryId === 'other_businesses' ? customCategory.trim() : undefined,
         subcategoryId: 'general',
         phone: phone.trim(),
         whatsapp: whatsapp.trim() || phone.trim(),
@@ -345,7 +353,9 @@ export default function RegisterBusinessScreen({ navigation }: any) {
       } catch { }
 
       Alert.alert(
-        'Payment Verified & Business Published! 🛡️',
+        selectedPlan === 'biz_free'
+          ? 'Business Published! 🛡️'
+          : 'Payment Verified & Business Published! 🛡️',
         `Your business listing (${getPlanDetails().name}) is now live on Kurnool One.`,
         [{ text: 'Open My Dashboard', onPress: () => navigation.replace('ManageBusiness', { businessId: createdBizId }) }]
       );

@@ -220,6 +220,7 @@ export default function ProfessionalReviews({
               <h3 className="text-lg font-black text-slate-900">Rate & Review Professional</h3>
               <button
                 type="button"
+                aria-label="Close review modal"
                 onClick={() => setModalOpen(false)}
                 className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
               >
@@ -258,6 +259,7 @@ export default function ProfessionalReviews({
                     <button
                       key={s}
                       type="button"
+                      aria-label={`Rate ${s} out of 5 stars`}
                       onClick={() => setRating(s)}
                       onMouseEnter={() => setHoverRating(s)}
                       onMouseLeave={() => setHoverRating(0)}
@@ -278,6 +280,7 @@ export default function ProfessionalReviews({
                   value={comment}
                   onChange={(e) => setComment(e.target.value)}
                   rows={4}
+                  maxLength={500}
                   placeholder="Share feedback on punctuality, pricing, and service quality..."
                   className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-500/30 focus:border-teal-500"
                 />

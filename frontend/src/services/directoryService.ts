@@ -1061,14 +1061,20 @@ const directoryCache: {
   professionals?: { data: ProfessionalItem[]; ts: number };
   offers?: { data: OfferItem[]; ts: number };
   marketplace?: { data: MarketplaceItem[]; ts: number };
+  places?: { data: PlaceItem[]; ts: number };
+  worshipPlaces?: { data: PlaceItem[]; ts: number };
 } = {};
 
-export const invalidateDirectoryCache = (key?: 'businesses' | 'professionals' | 'offers' | 'marketplace') => {
+export const invalidateDirectoryCache = (
+  key?: 'businesses' | 'professionals' | 'offers' | 'marketplace' | 'places' | 'worshipPlaces'
+) => {
   if (!key) {
     delete directoryCache.businesses;
     delete directoryCache.professionals;
     delete directoryCache.offers;
     delete directoryCache.marketplace;
+    delete directoryCache.places;
+    delete directoryCache.worshipPlaces;
   } else {
     delete directoryCache[key];
   }
@@ -1178,14 +1184,17 @@ export const fetchProfessionals = async (category?: string, searchQuery?: string
   }
 };
 
-export const fetchPlaces = async (type?: string): Promise<PlaceItem[]> => {
+export const fetchPlaces = async (type?: string, forceRefresh = false): Promise<PlaceItem[]> => {
   try {
-    const q = query(collection(db, 'places'), limit(60));
-    const snap = await getDocs(q);
-    if (snap.empty) {
-      return [];
+    let items: PlaceItem[];
+    if (!forceRefresh && directoryCache.places && Date.now() - directoryCache.places.ts < CACHE_TTL_MS) {
+      items = [...directoryCache.places.data];
+    } else {
+      const q = query(collection(db, 'places'), limit(60));
+      const snap = await getDocs(q);
+      items = snap.empty ? [] : snap.docs.map(d => ({ id: d.id, ...d.data() } as PlaceItem));
+      directoryCache.places = { data: items, ts: Date.now() };
     }
-    const items = snap.docs.map(d => ({ id: d.id, ...d.data() } as PlaceItem));
     if (type && type !== 'all') {
       return items.filter(p => p.type === type);
     }
@@ -1195,14 +1204,17 @@ export const fetchPlaces = async (type?: string): Promise<PlaceItem[]> => {
   }
 };
 
-export const fetchWorshipPlaces = async (type?: string): Promise<PlaceItem[]> => {
+export const fetchWorshipPlaces = async (type?: string, forceRefresh = false): Promise<PlaceItem[]> => {
   try {
-    const q = query(collection(db, 'places_of_worship'), limit(60));
-    const snap = await getDocs(q);
-    if (snap.empty) {
-      return [];
+    let items: PlaceItem[];
+    if (!forceRefresh && directoryCache.worshipPlaces && Date.now() - directoryCache.worshipPlaces.ts < CACHE_TTL_MS) {
+      items = [...directoryCache.worshipPlaces.data];
+    } else {
+      const q = query(collection(db, 'places_of_worship'), limit(60));
+      const snap = await getDocs(q);
+      items = snap.empty ? [] : snap.docs.map(d => ({ id: d.id, ...d.data() } as PlaceItem));
+      directoryCache.worshipPlaces = { data: items, ts: Date.now() };
     }
-    const items = snap.docs.map(d => ({ id: d.id, ...d.data() } as PlaceItem));
     if (type && type !== 'all') {
       return items.filter(p => p.type === type);
     }
@@ -1328,7 +1340,7 @@ export const registerBusiness = async (data: Partial<BusinessItem>): Promise<str
     createdAt: serverTimestamp(),
   });
   const docRef = await addDoc(coll, payload);
-  invalidateDirectoryCache('businesses');
+  invalidateDirectoryCache('professionals');
   return docRef.id;
 };
 
@@ -1357,7 +1369,7 @@ export const registerProfessional = async (
     createdAt: serverTimestamp(),
   });
   const docRef = await addDoc(coll, payload);
-  invalidateDirectoryCache('businesses');
+  invalidateDirectoryCache('professionals');
   return docRef.id;
 };
 
@@ -1382,7 +1394,7 @@ export const fetchMyProfessionals = async (userId?: string): Promise<Professiona
   try {
     if (!userId) return [];
     const coll = collection(db, 'professionals');
-    const q = query(coll, where('userId', '==', userId));
+    const q = query(coll, where('userId', '==', userId), limit(50));
     const snap = await getDocs(q);
     return snap.docs.map(d => ({ id: d.id, ...d.data() } as ProfessionalItem));
   } catch (err) {
@@ -1688,6 +1700,7 @@ export const recordCustomerLead = async (lead: Omit<LeadItem, 'createdAt' | 'id'
         targetId: lead.targetId,
         citizenPhone: lead.citizenPhone || '',
         read: false,
+        isRead: false,
         createdAt: serverTimestamp(),
       });
     }
@@ -1776,20 +1789,44 @@ export const deleteBusiness = async (businessId: string): Promise<void> => {
     // 1. Delete main business listing
     await deleteDoc(docRef);
 
-    // 2. Cascade delete phone registration so owner can re-register if desired
+    // 2. Clean phone registration while preserving dual-role ownership if user also has a professional profile
     if (phone) {
       const cleanPhone = phone.replace(/[^0-9]/g, '').slice(-10);
       if (cleanPhone.length === 10) {
-        await Promise.allSettled([
-          deleteDoc(doc(db, 'registered_phones', `+91${cleanPhone}`)),
-          deleteDoc(doc(db, 'registered_phones', cleanPhone)),
-        ]);
+        const ownerUid = data?.ownerUid || auth.currentUser?.uid;
+        let hasOtherBiz = false;
+        let hasPro = false;
+        if (ownerUid) {
+          try {
+            const [otherBizSnap, proSnap] = await Promise.all([
+              getDocs(query(collection(db, 'businesses'), where('ownerUid', '==', ownerUid), limit(1))),
+              getDocs(query(collection(db, 'professionals'), where('userId', '==', ownerUid), limit(1))),
+            ]);
+            hasOtherBiz = !otherBizSnap.empty;
+            hasPro = !proSnap.empty;
+          } catch {}
+        }
+        if (!hasOtherBiz && !hasPro) {
+          await Promise.allSettled([
+            deleteDoc(doc(db, 'registered_phones', `+91${cleanPhone}`)),
+            deleteDoc(doc(db, 'registered_phones', cleanPhone)),
+          ]);
+        } else if (!hasOtherBiz && hasPro) {
+          await Promise.allSettled([
+            updateDoc(doc(db, 'registered_phones', `+91${cleanPhone}`), {
+              hasBusiness: false,
+              role: 'professional',
+              roles: ['professional'],
+              updatedAt: serverTimestamp(),
+            }),
+          ]);
+        }
       }
     }
 
     // 3. Cascade delete associated promotions/deals
     try {
-      const promoQuery = query(collection(db, 'promotions'), where('businessId', '==', businessId));
+      const promoQuery = query(collection(db, 'promotions'), where('businessId', '==', businessId), limit(50));
       const promoSnaps = await getDocs(promoQuery);
       for (const pDoc of promoSnaps.docs) {
         await deleteDoc(pDoc.ref);
@@ -1798,7 +1835,7 @@ export const deleteBusiness = async (businessId: string): Promise<void> => {
 
     // 4. Cascade delete associated marketplace items
     try {
-      const marketQuery = query(collection(db, 'marketplace'), where('businessId', '==', businessId));
+      const marketQuery = query(collection(db, 'marketplace'), where('businessId', '==', businessId), limit(50));
       const marketSnaps = await getDocs(marketQuery);
       for (const mDoc of marketSnaps.docs) {
         await deleteDoc(mDoc.ref);
@@ -1807,12 +1844,16 @@ export const deleteBusiness = async (businessId: string): Promise<void> => {
 
     // 5. Cascade delete associated leads
     try {
-      const leadsQuery = query(collection(db, 'leads'), where('targetId', '==', businessId));
+      const leadsQuery = query(collection(db, 'leads'), where('targetId', '==', businessId), limit(50));
       const leadSnaps = await getDocs(leadsQuery);
       for (const lDoc of leadSnaps.docs) {
         await deleteDoc(lDoc.ref);
       }
     } catch { }
+
+    invalidateDirectoryCache('businesses');
+    invalidateDirectoryCache('offers');
+    invalidateDirectoryCache('marketplace');
   } catch (err) {
     console.error('[deleteBusiness] Error executing cascade deletion:', err);
     throw err;
@@ -1830,20 +1871,44 @@ export const deleteProfessional = async (proId: string): Promise<void> => {
     // 1. Delete main professional profile
     await deleteDoc(docRef);
 
-    // 2. Cascade delete phone registration
+    // 2. Clean phone registration while preserving dual-role ownership if user also has a business listing
     if (phone) {
       const cleanPhone = phone.replace(/[^0-9]/g, '').slice(-10);
       if (cleanPhone.length === 10) {
-        await Promise.allSettled([
-          deleteDoc(doc(db, 'registered_phones', `+91${cleanPhone}`)),
-          deleteDoc(doc(db, 'registered_phones', cleanPhone)),
-        ]);
+        const ownerUid = data?.userId || auth.currentUser?.uid;
+        let hasOtherPro = false;
+        let hasBiz = false;
+        if (ownerUid) {
+          try {
+            const [otherProSnap, bizSnap] = await Promise.all([
+              getDocs(query(collection(db, 'professionals'), where('userId', '==', ownerUid), limit(1))),
+              getDocs(query(collection(db, 'businesses'), where('ownerUid', '==', ownerUid), limit(1))),
+            ]);
+            hasOtherPro = !otherProSnap.empty;
+            hasBiz = !bizSnap.empty;
+          } catch {}
+        }
+        if (!hasOtherPro && !hasBiz) {
+          await Promise.allSettled([
+            deleteDoc(doc(db, 'registered_phones', `+91${cleanPhone}`)),
+            deleteDoc(doc(db, 'registered_phones', cleanPhone)),
+          ]);
+        } else if (!hasOtherPro && hasBiz) {
+          await Promise.allSettled([
+            updateDoc(doc(db, 'registered_phones', `+91${cleanPhone}`), {
+              hasProfessional: false,
+              role: 'business',
+              roles: ['business'],
+              updatedAt: serverTimestamp(),
+            }),
+          ]);
+        }
       }
     }
 
     // 3. Cascade delete associated marketplace items (stored under proId)
     try {
-      const marketQuery = query(collection(db, 'marketplace'), where('proId', '==', proId));
+      const marketQuery = query(collection(db, 'marketplace'), where('proId', '==', proId), limit(50));
       const marketSnaps = await getDocs(marketQuery);
       for (const mDoc of marketSnaps.docs) {
         await deleteDoc(mDoc.ref);
@@ -1852,7 +1917,7 @@ export const deleteProfessional = async (proId: string): Promise<void> => {
 
     // 4. Cascade delete associated promotions/offers
     try {
-      const promoQuery = query(collection(db, 'promotions'), where('businessId', '==', proId));
+      const promoQuery = query(collection(db, 'promotions'), where('businessId', '==', proId), limit(50));
       const promoSnaps = await getDocs(promoQuery);
       for (const pDoc of promoSnaps.docs) {
         await deleteDoc(pDoc.ref);
@@ -1861,12 +1926,16 @@ export const deleteProfessional = async (proId: string): Promise<void> => {
 
     // 5. Cascade delete associated leads
     try {
-      const leadsQuery = query(collection(db, 'leads'), where('targetId', '==', proId));
+      const leadsQuery = query(collection(db, 'leads'), where('targetId', '==', proId), limit(50));
       const leadSnaps = await getDocs(leadsQuery);
       for (const lDoc of leadSnaps.docs) {
         await deleteDoc(lDoc.ref);
       }
     } catch { }
+
+    invalidateDirectoryCache('professionals');
+    invalidateDirectoryCache('offers');
+    invalidateDirectoryCache('marketplace');
   } catch (err) {
     console.error('[deleteProfessional] Error executing cascade deletion:', err);
     throw err;
@@ -2183,11 +2252,11 @@ export async function fetchMyMarketplaceItems(sellerUid: string, businessId?: st
     const coll = collection(db, 'marketplace');
     let q;
     if (businessId) {
-      q = query(coll, where('businessId', '==', businessId));
+      q = query(coll, where('businessId', '==', businessId), limit(50));
     } else if (proId) {
-      q = query(coll, where('proId', '==', proId));
+      q = query(coll, where('proId', '==', proId), limit(50));
     } else if (sellerUid) {
-      q = query(coll, where('sellerUid', '==', sellerUid));
+      q = query(coll, where('sellerUid', '==', sellerUid), limit(50));
     } else {
       return [];
     }
@@ -2225,6 +2294,7 @@ export async function createMarketplaceItem(item: Omit<MarketplaceItem, 'id' | '
     createdAt: serverTimestamp(),
   });
   const docRef = await addDoc(colRef, cleanData);
+  invalidateDirectoryCache('marketplace');
   logUserActivity('bazaar_item_posted', `Item "${item.title_en}" (${item.price}) listed in ${item.area}`, {
     itemId: docRef.id,
     category: item.category,
@@ -2239,10 +2309,12 @@ export async function updateMarketplaceItem(id: string, updates: Partial<Marketp
     updatedAt: serverTimestamp(),
   });
   await updateDoc(doc(db, 'marketplace', id), cleanUpdates);
+  invalidateDirectoryCache('marketplace');
 }
 
 export async function deleteMarketplaceItem(id: string): Promise<void> {
   await deleteDoc(doc(db, 'marketplace', id));
+  invalidateDirectoryCache('marketplace');
 }
 
 // ─── HOUSE RENTALS & TO-LET (CITIZEN RENTALS) ────────────────────────────────

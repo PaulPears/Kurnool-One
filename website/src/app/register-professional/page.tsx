@@ -67,27 +67,30 @@ export default function RegisterProfessionalPage() {
 
   useEffect(() => {
     const code = partnerCode.trim().toUpperCase();
-    if (code.length >= 4) {
-      setCheckingPartner(true);
-      const q = query(collection(db, 'partners'), where('partnerCode', '==', code));
-      getDocs(q)
-        .then((snap) => {
-          if (!snap.empty) {
-            const p = snap.docs[0].data();
-            setPartnerVerifiedName(`${p.fullName || 'Registered Partner'} (${p.area || 'Kurnool'})`);
-          } else {
-            setPartnerVerifiedName(null);
-          }
-        })
-        .catch(() => {
-          setPartnerVerifiedName(null);
-        })
-        .finally(() => {
-          setCheckingPartner(false);
-        });
-    } else {
+    if (code.length < 4) {
       setPartnerVerifiedName(null);
+      setCheckingPartner(false);
+      return;
     }
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      setCheckingPartner(true);
+      try {
+        const res = await fetch(`/api/partners/validate-code?code=${encodeURIComponent(code)}`);
+        const data = await res.json();
+        if (!cancelled) {
+          setPartnerVerifiedName(data?.valid ? `${data.partnerName || 'Verified Partner'}` : null);
+        }
+      } catch {
+        if (!cancelled) setPartnerVerifiedName(null);
+      } finally {
+        if (!cancelled) setCheckingPartner(false);
+      }
+    }, 400);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
   }, [partnerCode]);
 
   // Basic Info
@@ -149,6 +152,15 @@ export default function RegisterProfessionalPage() {
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
       const file = e.target.files[0];
+      if (!file.type.startsWith('image/')) {
+        setErrorMsg('Please select a valid image file (JPG, PNG, or WebP).');
+        return;
+      }
+      if (file.size > 5 * 1024 * 1024) {
+        setErrorMsg('Profile photo must be smaller than 5 MB.');
+        return;
+      }
+      setErrorMsg('');
       setSelectedFile(file);
       setPreviewUrl(URL.createObjectURL(file));
     }
@@ -170,6 +182,7 @@ export default function RegisterProfessionalPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (loading) return;
     setErrorMsg('');
 
     if (!fullName.trim()) {
@@ -177,8 +190,9 @@ export default function RegisterProfessionalPage() {
       return;
     }
 
-    if (!phone.trim() || phone.replace(/[^0-9]/g, '').length < 10) {
-      setErrorMsg('Please enter a valid 10-digit Phone Number for client calls.');
+    const cleanPhone = phone.replace(/\D/g, '').slice(-10);
+    if (!/^[6-9]\d{9}$/.test(cleanPhone)) {
+      setErrorMsg('Please enter a valid 10-digit Indian mobile number for client calls.');
       return;
     }
 
@@ -297,9 +311,13 @@ export default function RegisterProfessionalPage() {
         },
         handler: async function (response: any) {
           try {
+            const verifyToken = user ? await user.getIdToken() : idToken;
             const verifyRes = await fetch('/api/payments/verify', {
               method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
+              headers: {
+                'Content-Type': 'application/json',
+                Authorization: `Bearer ${verifyToken}`,
+              },
               body: JSON.stringify({
                 razorpay_order_id: response.razorpay_order_id,
                 razorpay_payment_id: response.razorpay_payment_id,
@@ -919,9 +937,16 @@ export default function RegisterProfessionalPage() {
             )}
           </div>
           <p className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3.5 py-2.5 leading-relaxed">
-            <strong>Important Notice:</strong> All Kurnool One listing payments must be made ONLY inside the official Kurnool One App or Website via Razorpay. Kurnool One is NOT responsible if any Partner or individual collects cash or direct UPI transfers in our name.
+            <strong>Important Notice:</strong> All Kurnool One paid listing plans must be purchased ONLY on the official Kurnool One website (kurnoolone.com) via Razorpay. Kurnool One is NOT responsible if any Partner or individual collects cash or direct UPI transfers in our name.
           </p>
         </div>
+
+        {errorMsg && (
+          <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold flex items-center gap-3">
+            <AlertCircle className="w-5 h-5 shrink-0" />
+            <span>{errorMsg}</span>
+          </div>
+        )}
 
         {/* ─── 7. SUBMIT & CHECKOUT ─── */}
         <div className="pt-6 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-4">
@@ -931,14 +956,16 @@ export default function RegisterProfessionalPage() {
               <span className="text-xs font-black text-blue-600">₹{activePlan.price}</span>
             </div>
             <p className="text-[11px] text-slate-500">
-              Instant activation with client call buttons and local SEO priority.
+              {selectedPlanId === 'pro_free'
+                ? 'Free profile — instant listing with no payment required.'
+                : 'Instant activation via Razorpay • Final price, inclusive of taxes.'}
             </p>
           </div>
 
           <button
             type="submit"
             disabled={loading}
-            className="w-full sm:w-auto bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 active:scale-95 text-white font-black text-sm px-8 py-3.5 rounded-2xl shadow-lg shadow-blue-500/20 transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+            className="w-full sm:w-auto bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 active:scale-95 text-white font-black text-sm px-8 py-3.5 rounded-2xl shadow-lg shadow-blue-500/20 transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 whitespace-nowrap"
           >
             {loading ? (
               <>
@@ -947,8 +974,12 @@ export default function RegisterProfessionalPage() {
               </>
             ) : (
               <>
-                <CreditCard className="w-4 h-4" />
-                <span>Pay ₹{activePlan.price} & Activate Profile</span>
+                {selectedPlanId !== 'pro_free' && <CreditCard className="w-4 h-4" />}
+                <span>
+                  {selectedPlanId === 'pro_free'
+                    ? 'Activate Free Profile'
+                    : `Pay ₹${activePlan.price} & Activate Profile`}
+                </span>
                 <ArrowRight className="w-4 h-4" />
               </>
             )}

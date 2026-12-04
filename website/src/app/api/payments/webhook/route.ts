@@ -2,20 +2,48 @@ import { NextRequest, NextResponse } from 'next/server';
 import crypto from 'crypto';
 import { getAdminDb, FieldValue, calculatePartnerCommission } from '@/config/firebaseAdmin';
 
+const STANDARD_PLAN_IDS = new Set([
+  'biz_standard',
+  'pro_standard',
+  'biz_monthly',
+  'biz_half_yearly',
+  'pro_monthly',
+  'pro_half_yearly',
+  'standard',
+  'verified',
+  'monthly',
+  'half_yearly',
+]);
+
+function computeStackedExpiry(durationDays: number, existingExpiry?: string): string {
+  const now = new Date();
+  let base = now;
+  if (existingExpiry) {
+    const parsed = new Date(existingExpiry);
+    if (!Number.isNaN(parsed.getTime()) && parsed.getTime() > now.getTime()) {
+      base = parsed;
+    }
+  }
+  const next = new Date(base.getTime());
+  next.setDate(next.getDate() + durationDays);
+  return next.toISOString().split('T')[0];
+}
+
 export async function POST(req: NextRequest) {
   try {
     const rawBody = await req.text();
     const signature = req.headers.get('x-razorpay-signature');
-    const secret = process.env.RAZORPAY_WEBHOOK_SECRET || process.env.RAZORPAY_KEY_SECRET;
+    // Strictly require dedicated webhook secret (no fallback to API key secret)
+    const secret = process.env.RAZORPAY_WEBHOOK_SECRET;
 
     if (!signature || !secret) {
       return NextResponse.json(
-        { success: false, error: 'Signature or secret missing' },
+        { success: false, error: 'Webhook signature or secret missing' },
         { status: 400 }
       );
     }
 
-    // Verify Razorpay HMAC SHA256 signature (constant-time)
+    // Constant-time HMAC-SHA256 verification
     const expectedSignature = crypto
       .createHmac('sha256', secret)
       .update(rawBody)
@@ -32,212 +60,276 @@ export async function POST(req: NextRequest) {
     }
 
     const payload = JSON.parse(rawBody);
-    const event = payload.event;
+    const event = String(payload.event || '');
+    const adminDb = getAdminDb();
 
-    // Handle payment capture and order paid events
-    if (event === 'order.paid' || event === 'payment.captured') {
-      const adminDb = getAdminDb();
+    // ─── PAYMENT FAILED ───────────────────────────────────────────────────────
+    if (event === 'payment.failed') {
       const paymentEntity = payload.payload?.payment?.entity;
-      const orderId = paymentEntity?.order_id;
-      const paymentId = paymentEntity?.id;
-      const notes = paymentEntity?.notes || {};
-      const businessId = notes.businessId;
-      const professionalId = notes.professionalId || notes.proId;
-      const planIdFromNotes = notes.planId || '';
-      const isStdPlan =
-        planIdFromNotes === 'biz_standard' ||
-        planIdFromNotes === 'pro_standard' ||
-        planIdFromNotes === 'biz_monthly' ||
-        planIdFromNotes === 'biz_half_yearly' ||
-        planIdFromNotes === 'pro_monthly' ||
-        planIdFromNotes === 'pro_half_yearly' ||
-        planIdFromNotes === 'standard' ||
-        planIdFromNotes === 'verified' ||
-        planIdFromNotes === 'monthly' ||
-        planIdFromNotes === 'half_yearly';
-
-      // Idempotency guard: if this order was already marked paid, skip duplicate activation
+      const orderId = String(paymentEntity?.order_id || '').trim();
       if (orderId) {
-        const existingPay = await adminDb
+        const payRef = adminDb.collection('payments').doc(orderId);
+        const snap = await payRef.get();
+        if (snap.exists && snap.data()?.status === 'created') {
+          await payRef.update({
+            status: 'failed',
+            paymentId: String(paymentEntity?.id || ''),
+            failureReason: String(paymentEntity?.error_description || 'Payment failed').slice(0, 200),
+            updatedAt: FieldValue.serverTimestamp(),
+          });
+        }
+      }
+      return NextResponse.json({ status: 'ok', received: true });
+    }
+
+    // ─── REFUND PROCESSED ─────────────────────────────────────────────────────
+    if (event === 'refund.processed' || event === 'payment.refunded') {
+      const paymentEntity = payload.payload?.payment?.entity;
+      const orderId = String(paymentEntity?.order_id || '').trim();
+      const paymentId = String(paymentEntity?.id || '').trim();
+      if (orderId) {
+        const payRef = adminDb.collection('payments').doc(orderId);
+        const paySnap = await payRef.get();
+        if (paySnap.exists) {
+          const payData = paySnap.data() || {};
+          await payRef.update({
+            status: 'refunded',
+            refundedAt: FieldValue.serverTimestamp(),
+          });
+          await adminDb.collection('subscriptions').doc(orderId).set(
+            { status: 'refunded', updatedAt: FieldValue.serverTimestamp() },
+            { merge: true }
+          );
+          if (payData.businessId) {
+            const bizRef = adminDb.collection('businesses').doc(payData.businessId);
+            const bizSnap = await bizRef.get();
+            if (bizSnap.exists && bizSnap.data()?.paymentId === paymentId) {
+              await bizRef.update({
+                paymentStatus: 'refunded',
+                tier: 'free',
+                verificationBadge: 'none',
+                updatedAt: FieldValue.serverTimestamp(),
+              });
+            }
+          } else if (payData.professionalId) {
+            const proRef = adminDb.collection('professionals').doc(payData.professionalId);
+            const proSnap = await proRef.get();
+            if (proSnap.exists && proSnap.data()?.paymentId === paymentId) {
+              await proRef.update({
+                paymentStatus: 'refunded',
+                tier: 'free',
+                verifiedProfessional: false,
+                updatedAt: FieldValue.serverTimestamp(),
+              });
+            }
+          }
+        }
+      }
+      return NextResponse.json({ status: 'ok', received: true });
+    }
+
+    // ─── ORDER PAID / PAYMENT CAPTURED ────────────────────────────────────────
+    if (event === 'order.paid' || event === 'payment.captured') {
+      const paymentEntity = payload.payload?.payment?.entity;
+      const orderId = String(paymentEntity?.order_id || '').trim();
+      const paymentId = String(paymentEntity?.id || '').trim();
+      const capturedAmountPaise = Number(paymentEntity?.amount || 0);
+
+      if (!orderId) {
+        return NextResponse.json({ status: 'ok', ignored: 'missing_order_id' });
+      }
+
+      // Resolve authoritative server payment document
+      let orderDocRef = adminDb.collection('payments').doc(orderId);
+      let preSnap = await orderDocRef.get();
+      if (!preSnap.exists) {
+        const legacyQuery = await adminDb
           .collection('payments')
           .where('orderId', '==', orderId)
           .limit(1)
           .get();
-        if (!existingPay.empty && existingPay.docs[0].data()?.status === 'paid') {
-          return NextResponse.json({ success: true, alreadyProcessed: true });
+        if (legacyQuery.empty) {
+          console.warn('Webhook ignored unknown orderId:', orderId);
+          return NextResponse.json({ status: 'ok', ignored: 'unknown_order' });
         }
+        orderDocRef = legacyQuery.docs[0].ref;
+        preSnap = legacyQuery.docs[0];
       }
+
+      const preData = preSnap.data() || {};
+      const expectedPaise = Number(preData.amountPaise || Math.round(Number(preData.amount || 0) * 100));
+      if (expectedPaise > 0 && capturedAmountPaise > 0 && capturedAmountPaise < expectedPaise) {
+        console.error('Webhook amount mismatch:', { orderId, capturedAmountPaise, expectedPaise });
+        return NextResponse.json({ success: false, error: 'Amount mismatch' }, { status: 400 });
+      }
+
+      const planId = String(preData.planId || '').trim();
+      const isProPlan = preData.targetType === 'professional' || planId.startsWith('pro_');
+      const businessId = isProPlan ? '' : String(preData.businessId || '').trim();
+      const professionalId = isProPlan ? String(preData.professionalId || '').trim() : '';
+      const isStdPlan = STANDARD_PLAN_IDS.has(planId);
       const durationDays = isStdPlan ? 180 : 365;
-      const computeStackedExpiry = (existingExpiry?: string): string => {
-        const now = new Date();
-        let base = now;
-        if (existingExpiry) {
-          const parsed = new Date(existingExpiry);
-          if (!Number.isNaN(parsed.getTime()) && parsed.getTime() > now.getTime()) {
-            base = parsed;
-          }
-        }
-        const next = new Date(base.getTime());
-        next.setDate(next.getDate() + durationDays);
-        return next.toISOString().split('T')[0];
-      };
 
-      if (businessId) {
-        try {
-          const bizRef = adminDb.collection('businesses').doc(businessId);
-          const existingBiz = await bizRef.get();
-          const expStr = computeStackedExpiry(existingBiz.data()?.planExpiresAt);
-          await bizRef.update({
-            paymentStatus: 'paid',
-            status: 'published',
-            tier: isStdPlan ? 'standard' : 'featured',
-            verificationBadge: 'verified_business',
-            planExpiresAt: expStr,
-            paymentId: paymentId || '',
-            orderId: orderId || '',
-            updatedAt: FieldValue.serverTimestamp(),
-          });
+      const targetRef = businessId
+        ? adminDb.collection('businesses').doc(businessId)
+        : professionalId
+        ? adminDb.collection('professionals').doc(professionalId)
+        : null;
 
-          // Credit partner commission via webhook (Option A tiered rates)
-          try {
-            const bizSnap = await bizRef.get();
-            const bizData = bizSnap.data();
-            const pCode = bizData?.partnerCode;
-            const creditedOrders: string[] = Array.isArray(bizData?.creditedOrderIds) ? bizData.creditedOrderIds : [];
-            const orderKey = orderId || paymentId || '';
-            if (pCode && orderKey && !creditedOrders.includes(orderKey)) {
-              const partSnap = await adminDb
-                .collection('partners')
-                .where('partnerCode', '==', String(pCode).toUpperCase())
-                .limit(1)
-                .get();
-              if (!partSnap.empty) {
-                const partnerDoc = partSnap.docs[0];
-                const isRenewal = creditedOrders.length > 0 || !!bizData?.partnerCommissionCredited;
-                const commissionAmt = calculatePartnerCommission('business', notes.planId || bizData?.planId || '', isRenewal);
-                await adminDb.collection('partners').doc(partnerDoc.id).update({
-                  pendingCommission: FieldValue.increment(commissionAmt),
-                  ...(isRenewal ? {} : { onboardedCount: FieldValue.increment(1) }),
-                  updatedAt: new Date().toISOString(),
-                });
-                await adminDb.collection('partner_ledger').add({
-                  partnerUid: partnerDoc.id,
-                  partnerCode: String(pCode).toUpperCase(),
-                  entityType: 'business',
-                  entityId: businessId,
-                  entityName: bizData?.name_en || 'Business Listing',
-                  commissionType: isRenewal ? 'renewal' : 'initial',
-                  commissionAmount: commissionAmt,
-                  orderId: orderId || '',
-                  paymentId: paymentId || '',
-                  status: 'pending_payout',
-                  createdAt: FieldValue.serverTimestamp(),
-                });
-                await bizRef.update({
-                  partnerCommissionCredited: true,
-                  creditedOrderIds: [...creditedOrders, orderKey],
-                });
-              }
-            }
-          } catch (partnerErr) {
-            console.warn('Webhook partner commission credit warning:', partnerErr);
-          }
-        } catch (bizErr) {
-          console.error('Failed to update business status via webhook:', bizErr);
-        }
-      }
-
-      if (professionalId) {
-        try {
-          const proRef = adminDb.collection('professionals').doc(professionalId);
-          const existingPro = await proRef.get();
-          const expStr = computeStackedExpiry(existingPro.data()?.planExpiresAt);
-          await proRef.update({
-            paymentStatus: 'paid',
-            status: 'active',
-            tier: isStdPlan ? 'standard' : 'featured',
-            verifiedProfessional: true,
-            planExpiresAt: expStr,
-            paymentId: paymentId || '',
-            orderId: orderId || '',
-            updatedAt: FieldValue.serverTimestamp(),
-          });
-
-          // Credit partner commission via webhook for professionals (Option A tiered rates)
-          try {
-            const proSnap = await proRef.get();
-            const proData = proSnap.data();
-            const pCode = proData?.partnerCode;
-            const creditedOrders: string[] = Array.isArray(proData?.creditedOrderIds) ? proData.creditedOrderIds : [];
-            const orderKey = orderId || paymentId || '';
-            if (pCode && orderKey && !creditedOrders.includes(orderKey)) {
-              const partSnap = await adminDb
-                .collection('partners')
-                .where('partnerCode', '==', String(pCode).toUpperCase())
-                .limit(1)
-                .get();
-              if (!partSnap.empty) {
-                const partnerDoc = partSnap.docs[0];
-                const isRenewal = creditedOrders.length > 0 || !!proData?.partnerCommissionCredited;
-                const commissionAmt = calculatePartnerCommission('professional', notes.planId || proData?.planId || '', isRenewal);
-                await adminDb.collection('partners').doc(partnerDoc.id).update({
-                  pendingCommission: FieldValue.increment(commissionAmt),
-                  ...(isRenewal ? {} : { onboardedCount: FieldValue.increment(1) }),
-                  updatedAt: new Date().toISOString(),
-                });
-                await adminDb.collection('partner_ledger').add({
-                  partnerUid: partnerDoc.id,
-                  partnerCode: String(pCode).toUpperCase(),
-                  entityType: 'professional',
-                  entityId: professionalId,
-                  entityName: proData?.fullName || 'Professional Profile',
-                  commissionType: isRenewal ? 'renewal' : 'initial',
-                  commissionAmount: commissionAmt,
-                  orderId: orderId || '',
-                  paymentId: paymentId || '',
-                  status: 'pending_payout',
-                  createdAt: FieldValue.serverTimestamp(),
-                });
-                await proRef.update({
-                  partnerCommissionCredited: true,
-                  creditedOrderIds: [...creditedOrders, orderKey],
-                });
-              }
-            }
-          } catch (partnerErr) {
-            console.warn('Webhook pro partner commission credit warning:', partnerErr);
-          }
-        } catch (proErr) {
-          console.error('Failed to update professional status via webhook:', proErr);
-        }
-      }
-
-      // Update payment record in Firestore
-      if (orderId) {
-        try {
-          const snap = await adminDb
-            .collection('payments')
-            .where('orderId', '==', orderId)
+      let partnerDocId = '';
+      let partnerCodeUpper = '';
+      if (targetRef) {
+        const preTarget = await targetRef.get();
+        const pCode = preTarget.data()?.partnerCode;
+        if (pCode) {
+          partnerCodeUpper = String(pCode).trim().toUpperCase();
+          const pSnap = await adminDb
+            .collection('partners')
+            .where('partnerCode', '==', partnerCodeUpper)
             .limit(1)
             .get();
-          if (!snap.empty) {
-            await snap.docs[0].ref.update({
-              status: 'captured',
-              paymentId: paymentId || '',
-              updatedAt: FieldValue.serverTimestamp(),
-            });
-          }
-        } catch (payErr) {
-          console.error('Failed to update payment record via webhook:', payErr);
+          if (!pSnap.empty) partnerDocId = pSnap.docs[0].id;
         }
       }
+
+      // Atomic transaction guarantees identical status & zero double-credit across verify + webhook
+      await adminDb.runTransaction(async (tx) => {
+        const orderSnap = await tx.get(orderDocRef);
+        const payData = orderSnap.data() || {};
+        if (payData.status === 'paid' || payData.status === 'captured') {
+          return;
+        }
+
+        let expStr = computeStackedExpiry(durationDays);
+        const targetSnap = targetRef ? await tx.get(targetRef) : null;
+        const partnerRef = partnerDocId ? adminDb.collection('partners').doc(partnerDocId) : null;
+        const partnerSnap = partnerRef ? await tx.get(partnerRef) : null;
+
+        if (targetRef && targetSnap && targetSnap.exists) {
+          const targetData = targetSnap.data() || {};
+          expStr = computeStackedExpiry(durationDays, targetData.planExpiresAt);
+          const creditedOrders: string[] = Array.isArray(targetData.creditedOrderIds)
+            ? targetData.creditedOrderIds
+            : [];
+          const shouldCreditPartner =
+            Boolean(partnerRef && partnerSnap && partnerSnap.exists && partnerCodeUpper) &&
+            !creditedOrders.includes(orderId);
+
+          if (businessId) {
+            tx.update(targetRef, {
+              paymentStatus: 'paid',
+              status: 'published',
+              planId: planId || 'biz_standard',
+              tier: isStdPlan ? 'standard' : 'featured',
+              verificationBadge: 'verified',
+              planExpiresAt: expStr,
+              paymentId,
+              orderId,
+              updatedAt: FieldValue.serverTimestamp(),
+              ...(shouldCreditPartner
+                ? {
+                    partnerCommissionCredited: true,
+                    creditedOrderIds: [...creditedOrders, orderId],
+                  }
+                : {}),
+            });
+          } else if (professionalId) {
+            tx.update(targetRef, {
+              paymentStatus: 'paid',
+              status: 'active',
+              planId: planId || 'pro_standard',
+              tier: isStdPlan ? 'standard' : 'featured',
+              verifiedProfessional: true,
+              planExpiresAt: expStr,
+              paymentId,
+              orderId,
+              updatedAt: FieldValue.serverTimestamp(),
+              ...(shouldCreditPartner
+                ? {
+                    partnerCommissionCredited: true,
+                    creditedOrderIds: [...creditedOrders, orderId],
+                  }
+                : {}),
+            });
+          }
+
+          // Write deterministic subscriptions ledger so webhook-only captures appear in Admin Panel
+          tx.set(adminDb.collection('subscriptions').doc(orderId), {
+            entityId: businessId || professionalId,
+            entityName:
+              payData.businessName ||
+              targetData.name_en ||
+              targetData.fullName ||
+              (businessId ? 'Business Listing' : 'Professional Profile'),
+            entityType: businessId ? 'business' : 'professional',
+            userId: payData.userId || '',
+            userEmail: payData.email || '',
+            planId: planId || (businessId ? 'biz_standard' : 'pro_standard'),
+            planName: businessId
+              ? isStdPlan
+                ? 'Standard Business (6 Months)'
+                : 'Premium Featured Business (1 Year)'
+              : isStdPlan
+              ? 'Standard Professional (6 Months)'
+              : 'Professional Elite (1 Year)',
+            amount: Number(payData.amount || capturedAmountPaise / 100),
+            currency: 'INR',
+            startDate: new Date().toISOString().split('T')[0],
+            expiresAt: expStr,
+            paymentId,
+            transactionId: paymentId,
+            orderId,
+            partnerCode: partnerCodeUpper || '',
+            status: 'active',
+            customerPhone: payData.phone || '',
+            userPhone: payData.phone || '',
+            createdAt: FieldValue.serverTimestamp(),
+          });
+
+          if (shouldCreditPartner && partnerRef) {
+            const isRenewal = creditedOrders.length > 0 || Boolean(targetData.partnerCommissionCredited);
+            const commissionAmt = calculatePartnerCommission(
+              businessId ? 'business' : 'professional',
+              planId || targetData.planId || '',
+              isRenewal
+            );
+            tx.update(partnerRef, {
+              pendingCommission: FieldValue.increment(commissionAmt),
+              ...(isRenewal ? {} : { onboardedCount: FieldValue.increment(1) }),
+              updatedAt: new Date().toISOString(),
+            });
+            tx.set(adminDb.collection('partner_ledger').doc(orderId), {
+              partnerUid: partnerRef.id,
+              partnerCode: partnerCodeUpper,
+              entityType: businessId ? 'business' : 'professional',
+              entityId: businessId || professionalId,
+              entityName: targetData.name_en || targetData.fullName || payData.businessName || 'Listing',
+              commissionType: isRenewal ? 'renewal' : 'initial',
+              commissionAmount: commissionAmt,
+              orderId,
+              paymentId,
+              status: 'pending_payout',
+              createdAt: FieldValue.serverTimestamp(),
+            });
+          }
+        }
+
+        // Standardize status to 'paid' (same as /verify) for clean idempotency
+        tx.update(orderDocRef, {
+          status: 'paid',
+          paymentId,
+          expiresAt: expStr,
+          webhookEvent: event,
+          updatedAt: FieldValue.serverTimestamp(),
+        });
+      });
     }
 
     return NextResponse.json({ status: 'ok', received: true });
   } catch (error: any) {
     console.error('Razorpay webhook handler error:', error);
     return NextResponse.json(
-      { success: false, error: error.message || 'Webhook processing failed' },
+      { success: false, error: 'Webhook processing failed' },
       { status: 500 }
     );
   }

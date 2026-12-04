@@ -559,21 +559,31 @@ export default function ManageBusinessScreen({ navigation, route }: any) {
   };
 
   const handleSaveProfile = async () => {
-    if (!business) return;
+    if (!business || saving) return;
+    const cleanPhone = phone.replace(/[^0-9]/g, '').slice(-10);
+    if (!/^[6-9]\d{9}$/.test(cleanPhone)) {
+      Alert.alert('Invalid Phone', 'Please enter a valid 10-digit Indian mobile number.');
+      return;
+    }
+    if (!address.trim()) {
+      Alert.alert('Address Required', 'Please enter your business street/area address.');
+      return;
+    }
     setSaving(true);
     try {
       let cleanWebsite = website.trim();
       if (cleanWebsite && !cleanWebsite.startsWith('http://') && !cleanWebsite.startsWith('https://')) {
         cleanWebsite = `https://${cleanWebsite}`;
       }
+      const cleanWa = whatsapp.trim() ? whatsapp.replace(/[^0-9]/g, '').slice(-10) : cleanPhone;
 
       await updateBusinessProfile(business.id, {
-        phone: phone.trim(),
-        whatsapp: whatsapp.trim(),
+        phone: cleanPhone,
+        whatsapp: cleanWa,
         timing: summarizeOperatingHours(operatingHours, timing),
         operatingHours: operatingHours,
-        address: address.trim(),
-        landmark: landmark.trim(),
+        address: address.trim().slice(0, 300),
+        landmark: landmark.trim().slice(0, 150),
         website: cleanWebsite,
         googleMapsUrl: googleMapsUrl.trim(),
         socialLinks: {
@@ -583,7 +593,7 @@ export default function ManageBusinessScreen({ navigation, route }: any) {
           youtube: youtube.trim() || undefined,
           linkedin: linkedin.trim() || undefined,
         },
-        description_en: description.trim(),
+        description_en: description.trim().slice(0, 2000),
         amenities: selectedAmenities,
       });
 

@@ -97,27 +97,33 @@ export default function RegisterBusinessPage() {
   const [tagline, setTagline] = useState('');
   const [description, setDescription] = useState('');
 
-  // Auto-slugify when name changes (unless user typed a custom slug)
+  // Debounced server-side partner referral code check (zero PII exposed)
   useEffect(() => {
     const code = partnerCode.trim().toUpperCase();
-    if (code.length >= 4) {
-      setCheckingPartner(true);
-      const q = query(collection(db, 'partners'), where('partnerCode', '==', code));
-      getDocs(q).then((snap) => {
-        if (!snap.empty) {
-          const p = snap.docs[0].data();
-          setPartnerVerifiedName(`${p.fullName || 'Registered Partner'} (${p.area || 'Kurnool'})`);
-        } else {
-          setPartnerVerifiedName(null);
-        }
-      }).catch(() => {
-        setPartnerVerifiedName(null);
-      }).finally(() => {
-        setCheckingPartner(false);
-      });
-    } else {
+    if (code.length < 4) {
       setPartnerVerifiedName(null);
+      setCheckingPartner(false);
+      return;
     }
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      setCheckingPartner(true);
+      try {
+        const res = await fetch(`/api/partners/validate-code?code=${encodeURIComponent(code)}`);
+        const data = await res.json();
+        if (!cancelled) {
+          setPartnerVerifiedName(data?.valid ? `${data.partnerName || 'Verified Partner'}` : null);
+        }
+      } catch {
+        if (!cancelled) setPartnerVerifiedName(null);
+      } finally {
+        if (!cancelled) setCheckingPartner(false);
+      }
+    }, 400);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
   }, [partnerCode]);
 
   useEffect(() => {
@@ -191,9 +197,22 @@ export default function RegisterBusinessPage() {
   const [galleryPreviews, setGalleryPreviews] = useState<string[]>([]);
   const [youtubeVideoUrl, setYoutubeVideoUrl] = useState('');
 
+  const validateImageFile = (file: File): boolean => {
+    if (!file.type.startsWith('image/')) {
+      setErrorMsg('Please select a valid image file (JPG, PNG, or WebP).');
+      return false;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      setErrorMsg(`"${file.name}" exceeds the 10 MB image size limit.`);
+      return false;
+    }
+    return true;
+  };
+
   const handleLogoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
       const file = e.target.files[0];
+      if (!validateImageFile(file)) return;
       setLogoFile(file);
       setLogoPreview(URL.createObjectURL(file));
     }
@@ -202,6 +221,7 @@ export default function RegisterBusinessPage() {
   const handleThumbChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
       const file = e.target.files[0];
+      if (!validateImageFile(file)) return;
       setThumbFile(file);
       setThumbPreview(URL.createObjectURL(file));
     }
@@ -210,6 +230,7 @@ export default function RegisterBusinessPage() {
   const handleBannerChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
       const file = e.target.files[0];
+      if (!validateImageFile(file)) return;
       setBannerFile(file);
       setBannerPreview(URL.createObjectURL(file));
     }
@@ -217,7 +238,10 @@ export default function RegisterBusinessPage() {
 
   const handleGalleryChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files) {
-      const files = Array.from(e.target.files);
+      const incoming = Array.from(e.target.files).filter(validateImageFile);
+      const remaining = Math.max(0, 10 - galleryFiles.length);
+      const files = incoming.slice(0, remaining);
+      if (files.length === 0) return;
       setGalleryFiles((prev) => [...prev, ...files]);
       const newPreviews = files.map((f) => URL.createObjectURL(f));
       setGalleryPreviews((prev) => [...prev, ...newPreviews]);
@@ -234,7 +258,7 @@ export default function RegisterBusinessPage() {
   const [metaDescription, setMetaDescription] = useState('');
 
   // ─── FEATURES & AMENITIES ─────────────────────────────────────────────────
-  const [selectedAmenities, setSelectedAmenities] = useState<string[]>(['parking', 'card_payment']);
+  const [selectedAmenities, setSelectedAmenities] = useState<string[]>(['Parking', 'Card Payment']);
   const [customFeatures, setCustomFeatures] = useState<string[]>([]);
   const [customFeatureInput, setCustomFeatureInput] = useState('');
 
@@ -285,14 +309,16 @@ export default function RegisterBusinessPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (loading) return;
     setErrorMsg('');
 
     if (!nameEn.trim()) {
       setErrorMsg('Please enter the Business Name');
       return;
     }
-    if (!phone.trim()) {
-      setErrorMsg('Please enter a primary Phone Number for customer calls');
+    const cleanPhone = phone.replace(/\D/g, '').slice(-10);
+    if (!/^[6-9]\d{9}$/.test(cleanPhone)) {
+      setErrorMsg('Please enter a valid 10-digit Indian mobile number for customer calls');
       return;
     }
     if (!address.trim()) {
@@ -448,9 +474,13 @@ export default function RegisterBusinessPage() {
         handler: async function (response: any) {
           // Verify payment on server before activating paid plan
           try {
+            const verifyToken = user ? await user.getIdToken() : idToken;
             const verifyRes = await fetch('/api/payments/verify', {
               method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
+              headers: {
+                'Content-Type': 'application/json',
+                Authorization: `Bearer ${verifyToken}`,
+              },
               body: JSON.stringify({
                 orderId: response.razorpay_order_id,
                 paymentId: response.razorpay_payment_id,
@@ -725,6 +755,7 @@ export default function RegisterBusinessPage() {
               <input
                 type="text"
                 required
+                maxLength={100}
                 placeholder="e.g. Mourya Inn Restaurant & Hotel"
                 value={nameEn}
                 onChange={(e) => setNameEn(e.target.value)}
@@ -738,6 +769,7 @@ export default function RegisterBusinessPage() {
               </label>
               <input
                 type="text"
+                maxLength={100}
                 placeholder="ఉదా: మౌర్య ఇన్ రెస్టారెంట్"
                 value={nameTe}
                 onChange={(e) => setNameTe(e.target.value)}
@@ -752,10 +784,11 @@ export default function RegisterBusinessPage() {
                 Slug (URL Identifier) *
               </label>
               <div className="flex items-center rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs">
-                <span className="text-slate-400 font-medium">kurnoolone.in/business/</span>
+                <span className="text-slate-400 font-medium whitespace-nowrap">kurnoolone.com/business/</span>
                 <input
                   type="text"
                   required
+                  maxLength={80}
                   placeholder="mourya-inn"
                   value={slug}
                   onChange={(e) => {
@@ -1356,7 +1389,7 @@ export default function RegisterBusinessPage() {
             )}
           </div>
           <p className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3.5 py-2.5 leading-relaxed">
-            <strong>Important Notice:</strong> All Kurnool One listing payments must be made ONLY inside the official Kurnool One App or Website via Razorpay. Kurnool One is NOT responsible if any Partner or individual collects cash or direct UPI transfers in our name.
+            <strong>Important Notice:</strong> All Kurnool One paid listing plans must be purchased ONLY on the official Kurnool One website (kurnoolone.com) via Razorpay. Kurnool One is NOT responsible if any Partner or individual collects cash or direct UPI transfers in our name.
           </p>
         </div>
 
@@ -1378,14 +1411,16 @@ export default function RegisterBusinessPage() {
               <span className="text-xs font-medium text-slate-500">({activePlan.name} • {activePlan.period})</span>
             </div>
             <p className="text-xs text-slate-500 mt-1">
-              Secure payments via Razorpay (UPI, Credit/Debit Cards, NetBanking)
+              {selectedPlanId === 'biz_free'
+                ? 'Free listing — instant activation with no payment required.'
+                : 'Secure payments via Razorpay (UPI, Credit/Debit Cards, NetBanking) • Final price, inclusive of taxes.'}
             </p>
           </div>
 
           <button
             type="submit"
             disabled={loading}
-            className="w-full sm:w-auto px-10 py-4 bg-gradient-to-r from-blue-700 via-indigo-700 to-blue-600 hover:from-blue-600 hover:to-indigo-600 text-white font-bold text-sm rounded-2xl shadow-md transition transform hover:scale-[1.02] flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+            className="w-full sm:w-auto px-10 py-4 bg-gradient-to-r from-blue-700 via-indigo-700 to-blue-600 hover:from-blue-600 hover:to-indigo-600 text-white font-bold text-sm rounded-2xl shadow-md transition transform hover:scale-[1.02] flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 whitespace-nowrap"
           >
             {loading ? (
               <>
@@ -1394,7 +1429,11 @@ export default function RegisterBusinessPage() {
               </>
             ) : (
               <>
-                <span>Publish Business & Pay ₹{activePlan.price}</span>
+                <span>
+                  {selectedPlanId === 'biz_free'
+                    ? 'Publish Business for Free'
+                    : `Publish Business & Pay ₹${activePlan.price}`}
+                </span>
                 <ArrowRight className="w-5 h-5" />
               </>
             )}

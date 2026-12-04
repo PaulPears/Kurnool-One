@@ -99,6 +99,7 @@ export default function ReportListingButton({
               </div>
               <button
                 type="button"
+                aria-label="Close report dialog"
                 onClick={() => setOpen(false)}
                 className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
               >
@@ -156,6 +157,7 @@ export default function ReportListingButton({
                     value={details}
                     onChange={(e) => setDetails(e.target.value)}
                     rows={3}
+                    maxLength={500}
                     placeholder="Share any helpful context for our moderation team..."
                     className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-red-500/30 focus:border-red-400"
                   />

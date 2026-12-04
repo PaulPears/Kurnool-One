@@ -5,6 +5,7 @@ import { Mail, Phone, MapPin, ArrowLeft, ShieldCheck, Clock, MessageCircle } fro
 export const metadata = {
   title: 'Contact Us & Grievance Redressal | Kurnool One',
   description: 'Official contact and Grievance Officer details for Kurnool One.',
+  alternates: { canonical: 'https://kurnoolone.com/contact' },
 };
 
 export default function ContactPage() {

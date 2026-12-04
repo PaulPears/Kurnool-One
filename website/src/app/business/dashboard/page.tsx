@@ -291,7 +291,16 @@ export default function BusinessDashboardPage() {
 
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedBiz) return;
+    if (!selectedBiz || savingProfile) return;
+    const cleanPhone = phone.replace(/\D/g, '').slice(-10);
+    if (!/^[6-9]\d{9}$/.test(cleanPhone)) {
+      alert('Please enter a valid 10-digit Indian mobile number.');
+      return;
+    }
+    if (!address.trim()) {
+      alert('Please enter your business address.');
+      return;
+    }
     setSavingProfile(true);
     setProfileSuccess(false);
     try {
@@ -299,16 +308,17 @@ export default function BusinessDashboardPage() {
       if (cleanWebsite && !cleanWebsite.startsWith('http://') && !cleanWebsite.startsWith('https://')) {
         cleanWebsite = `https://${cleanWebsite}`;
       }
+      const cleanWa = whatsapp.trim() ? whatsapp.replace(/\D/g, '').slice(-10) : cleanPhone;
 
       await updateBusinessProfile(selectedBiz.id, {
-        phone: phone.trim(),
-        whatsapp: whatsapp.trim(),
-        timing: timing.trim(),
-        address: address.trim(),
-        landmark: landmark.trim(),
+        phone: cleanPhone,
+        whatsapp: cleanWa,
+        timing: timing.trim().slice(0, 100),
+        address: address.trim().slice(0, 300),
+        landmark: landmark.trim().slice(0, 150),
         website: cleanWebsite,
         googleMapsUrl: googleMapsUrl.trim(),
-        description_en: description.trim(),
+        description_en: description.trim().slice(0, 2000),
         operatingHours,
         socialLinks: {
           facebook: facebook.trim(),

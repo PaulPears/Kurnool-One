@@ -116,7 +116,6 @@ export default async function BusinessDetailPage({ params }: PageProps) {
       streetAddress: business.address,
       addressLocality: 'Kurnool',
       addressRegion: 'Andhra Pradesh',
-      postalCode: '518001',
       addressCountry: 'IN',
     },
     ...(business.ratingCount && business.ratingCount > 0
@@ -132,12 +131,13 @@ export default async function BusinessDetailPage({ params }: PageProps) {
     image: allPhotos[0] || undefined,
   };
 
-  const mapsUrl =
+  const rawMapsUrl =
     business.googleMapsUrl?.trim() ||
     business.googleMapsLocation?.trim() ||
     (business.latitude && business.longitude
       ? `https://www.google.com/maps/dir/?api=1&destination=${business.latitude},${business.longitude}`
       : '');
+  const mapsUrl = /^https?:\/\//i.test(rawMapsUrl) ? rawMapsUrl : '';
 
   const ratingCount = business.ratingCount || 0;
   const ratingAvg = ratingCount > 0 ? Number(business.ratingAvg || 5.0) : 0;
@@ -148,7 +148,7 @@ export default async function BusinessDetailPage({ params }: PageProps) {
       {/* Structured Data for Search Engines */}
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }}
       />
 
       <div className="max-w-5xl mx-auto px-4 sm:px-8 space-y-6">

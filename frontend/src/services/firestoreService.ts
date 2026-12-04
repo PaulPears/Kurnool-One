@@ -72,127 +72,25 @@ export const updateUserProfile = async (uid: string, data: any) => {
   await updateDoc(doc(db, 'users', uid), data);
 };
 
-export const deleteUserAccount = async (uid: string, userPhone?: string) => {
+export const deleteUserAccount = async (uid: string, _userPhone?: string) => {
   try {
-    // 1. Fetch user's registered phone if not passed
-    let phoneToRelease = userPhone || auth.currentUser?.phoneNumber || '';
-    try {
-      const userDocSnap = await getDoc(doc(db, 'users', uid));
-      if (userDocSnap.exists()) {
-        const uData = userDocSnap.data();
-        if (uData.phone && !phoneToRelease) phoneToRelease = uData.phone;
-      }
-    } catch (e) {
-      console.warn('Could not read user profile for deletion:', e);
+    // Server-side Admin SDK erasure (purges all owned Firestore docs + Firebase Auth cleanly)
+    const currentUser = auth.currentUser;
+    if (!currentUser) {
+      throw new Error('You must be signed in to delete your account.');
     }
-
-    const batch = writeBatch(db);
-    const businessIdsToDelete: string[] = [];
-
-    // 2. Find and delete all Commercial Businesses owned by this user
-    try {
-      const bizQ = query(collection(db, 'businesses'), where('ownerUid', '==', uid));
-      const bizSnap = await getDocs(bizQ);
-      bizSnap.forEach(d => {
-        businessIdsToDelete.push(d.id);
-        batch.delete(d.ref);
-      });
-
-      if (auth.currentUser?.email) {
-        const bizEmailQ = query(collection(db, 'businesses'), where('ownerEmail', '==', auth.currentUser.email));
-        const bizEmailSnap = await getDocs(bizEmailQ);
-        bizEmailSnap.forEach(d => {
-          if (!businessIdsToDelete.includes(d.id)) {
-            businessIdsToDelete.push(d.id);
-            batch.delete(d.ref);
-          }
-        });
-      }
-    } catch (e) {
-      console.warn('Error queuing businesses for deletion:', e);
-    }
-
-    // 3. Delete all promotions/offers associated with user's businesses
-    for (const bId of businessIdsToDelete) {
-      try {
-        const promoQ = query(collection(db, 'promotions'), where('businessId', '==', bId));
-        const promoSnap = await getDocs(promoQ);
-        promoSnap.forEach(p => batch.delete(p.ref));
-      } catch (e) {
-        console.warn('Error deleting business promos:', e);
-      }
-    }
-
-    // 4. Find and delete all Professional profiles owned by this user
-    try {
-      const proQ = query(collection(db, 'professionals'), where('userId', '==', uid));
-      const proSnap = await getDocs(proQ);
-      proSnap.forEach(d => batch.delete(d.ref));
-    } catch (e) {
-      console.warn('Error queuing professionals for deletion:', e);
-    }
-
-    // 5. Delete community posts
-    try {
-      const postsQ = query(collection(db, 'posts'), where('userId', '==', uid));
-      const postSnap = await getDocs(postsQ);
-      postSnap.forEach(p => batch.delete(p.ref));
-    } catch (e) {
-      console.warn('Error queuing posts for deletion:', e);
-    }
-
-    // 6. Delete house rentals
-    try {
-      const rentQ = query(collection(db, 'house_rentals'), where('ownerUid', '==', uid));
-      const rentSnap = await getDocs(rentQ);
-      rentSnap.forEach(r => batch.delete(r.ref));
-    } catch (e) {
-      console.warn('Error queuing rentals for deletion:', e);
-    }
-
-    // 7. Delete classifieds / marketplace items
-    try {
-      const marketQ = query(collection(db, 'marketplace'), where('sellerUid', '==', uid));
-      const marketSnap = await getDocs(marketQ);
-      marketSnap.forEach(m => batch.delete(m.ref));
-
-      const marketItemsQ = query(collection(db, 'marketplace_items'), where('sellerUid', '==', uid));
-      const marketItemsSnap = await getDocs(marketItemsQ);
-      marketItemsSnap.forEach(m => batch.delete(m.ref));
-    } catch (e) {
-      console.warn('Error queuing marketplace items for deletion:', e);
-    }
-
-    // 8. Release registered phone role from 'registered_phones'
-    if (phoneToRelease) {
-      try {
-        const formatted = sanitizePhone(phoneToRelease);
-        batch.delete(doc(db, 'registered_phones', formatted));
-      } catch (e) {
-        console.warn('Error releasing registered phone:', e);
-      }
-    }
-
-    // 10. Delete linked Partner Program account (preserve partner_ledger for tax/accounting audit)
-    try {
-      batch.delete(doc(db, 'partners', uid));
-    } catch (e) {
-      console.warn('Error queuing partner account for deletion:', e);
-    }
-
-    // 11. Delete user profile doc
-    batch.delete(doc(db, 'users', uid));
-
-    // Commit all deletions in Firestore atomically
-    await batch.commit();
-
-    // 11. Delete Firebase Auth user
-    if (auth.currentUser) {
-      try {
-        await deleteUser(auth.currentUser);
-      } catch (authErr) {
-        console.warn('Auth user deletion requires recent sign-in:', authErr);
-      }
+    const idToken = await currentUser.getIdToken(true);
+    const res = await fetch('https://kurnoolone.com/api/account/delete', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${idToken}`,
+      },
+      body: JSON.stringify({ targetUid: uid }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data?.success) {
+      throw new Error(data?.error || 'Could not complete account deletion. Please try again.');
     }
   } catch (err) {
     console.error('deleteUserAccount critical error:', err);
@@ -393,6 +291,7 @@ export const fetchUserPosts = async (uid: string): Promise<any[]> => {
     collection(db, 'posts'),
     where('userId', '==', uid),
     orderBy('createdAt', 'desc'),
+    limit(50),
   );
   const snap = await getDocs(q);
   return snap.docs.map(d => mapPost(d.id, d.data()));
@@ -404,6 +303,7 @@ export const fetchPendingPromotions = async (): Promise<any[]> => {
     where('isPromotion', '==', true),
     where('status', '==', 'pending'),
     orderBy('createdAt', 'asc'),
+    limit(50),
   );
   const snap = await getDocs(q);
   return snap.docs.map(d => mapPost(d.id, d.data()));
@@ -499,6 +399,7 @@ export const getComments = async (postId: string) => {
   const q = query(
     collection(db, 'posts', postId, 'comments'),
     orderBy('createdAt', 'asc'),
+    limit(50),
   );
   const snap = await getDocs(q);
   return snap.docs.map(d => ({
@@ -544,7 +445,7 @@ export const reportPost = async (postId: string, uid: string, reason?: string) =
 };
 
 export const fetchReportedPosts = async () => {
-  const q = query(collection(db, 'posts'), where('reportCount', '>', 0));
+  const q = query(collection(db, 'posts'), where('reportCount', '>', 0), limit(50));
   const snap = await getDocs(q);
   return snap.docs.map(d => mapPost(d.id, d.data()));
 };
@@ -600,7 +501,7 @@ export const checkIsSaved = async (uid: string, postId: string) => {
 };
 
 export const fetchSavedPosts = async (uid: string) => {
-  const q = query(collection(db, 'users', uid, 'savedPosts'), orderBy('createdAt', 'desc'));
+  const q = query(collection(db, 'users', uid, 'savedPosts'), orderBy('createdAt', 'desc'), limit(50));
   const snap = await getDocs(q);
   const postPromises = snap.docs.map(async (d) => {
     const postSnap = await getDoc(doc(db, 'posts', d.id));
@@ -648,14 +549,22 @@ export const getNotifications = async (uid: string) => {
 };
 
 export const markNotificationsRead = async (uid: string) => {
-  const q = query(
-    collection(db, 'users', uid, 'notifications'),
-    where('isRead', '==', false),
-  );
-  const snap = await getDocs(q);
-  const batch = writeBatch(db);
-  snap.forEach(d => batch.update(d.ref, { isRead: true }));
-  await batch.commit();
+  const [unreadIsReadSnap, unreadReadSnap] = await Promise.all([
+    getDocs(query(collection(db, 'users', uid, 'notifications'), where('isRead', '==', false), limit(200))),
+    getDocs(query(collection(db, 'users', uid, 'notifications'), where('read', '==', false), limit(200))),
+  ]);
+
+  const refMap = new Map<string, any>();
+  unreadIsReadSnap.forEach((d) => refMap.set(d.id, d.ref));
+  unreadReadSnap.forEach((d) => refMap.set(d.id, d.ref));
+
+  const refs = Array.from(refMap.values());
+  for (let i = 0; i < refs.length; i += 400) {
+    const chunk = refs.slice(i, i + 400);
+    const batch = writeBatch(db);
+    chunk.forEach((r) => batch.update(r, { isRead: true, read: true }));
+    await batch.commit();
+  }
 };
 
 export const getBroadcastNotifications = async (limitCount = 30) => {
@@ -721,7 +630,7 @@ export const getAdminStats = async () => {
 };
 
 export const fetchAllUsers = async () => {
-  const q = query(collection(db, 'users'), orderBy('createdAt', 'desc'));
+  const q = query(collection(db, 'users'), orderBy('createdAt', 'desc'), limit(50));
   const snap = await getDocs(q);
   return snap.docs.map(d => ({ id: d.id, ...d.data() }));
 };
@@ -771,7 +680,7 @@ export const signInAnon = async () => {
 // ─── PROMOTION BANNERS (Admin Controlled) ────────────────────────────────────
 
 export const fetchPromotionBanners = async () => {
-  const q = query(collection(db, 'promotionBanners'), orderBy('createdAt', 'desc'));
+  const q = query(collection(db, 'promotionBanners'), orderBy('createdAt', 'desc'), limit(25));
   const snap = await getDocs(q);
   return snap.docs.map(d => ({ id: d.id, ...d.data() }));
 };

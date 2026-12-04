@@ -29,11 +29,15 @@ export default function SearchScreen({ navigation }: any) {
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    if (searchQuery.length >= 2) {
-      performSearch(searchQuery);
-    } else {
+    if (searchQuery.trim().length < 2) {
       setResults([]);
+      setLoading(false);
+      return;
     }
+    const timer = setTimeout(() => {
+      performSearch(searchQuery.trim());
+    }, 350);
+    return () => clearTimeout(timer);
   }, [searchQuery, activeFilter]);
 
   const performSearch = async (text: string) => {
@@ -111,7 +115,7 @@ export default function SearchScreen({ navigation }: any) {
     } else if (item.type === 'professional') {
       navigation.navigate('ProfessionalDetail', { pro: item.raw });
     } else {
-      navigation.navigate('Explore');
+      navigation.navigate('Main', { screen: 'Explore' });
     }
   };
 

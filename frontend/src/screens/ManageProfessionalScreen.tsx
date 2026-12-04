@@ -487,18 +487,28 @@ export default function ManageProfessionalScreen({ navigation, route }: any) {
   };
 
   const handleSaveProfile = async () => {
-    if (!profile) return;
+    if (!profile || saving) return;
+    if (!fullName.trim()) {
+      Alert.alert('Name Required', 'Please enter your full name.');
+      return;
+    }
+    const cleanPhone = phone.replace(/[^0-9]/g, '').slice(-10);
+    if (!/^[6-9]\d{9}$/.test(cleanPhone)) {
+      Alert.alert('Invalid Phone', 'Please enter a valid 10-digit Indian mobile number.');
+      return;
+    }
     setSaving(true);
     try {
       const areas = serviceAreas.split(',').map(s => s.trim()).filter(Boolean);
+      const cleanWa = whatsapp.trim() ? whatsapp.replace(/[^0-9]/g, '').slice(-10) : cleanPhone;
       await updateProfessionalProfile(profile.id, {
-        fullName: fullName.trim(),
-        phone: phone.trim(),
-        whatsapp: whatsapp.trim() || phone.trim(),
-        experienceYears: parseInt(experienceYears, 10) || 1,
+        fullName: fullName.trim().slice(0, 100),
+        phone: cleanPhone,
+        whatsapp: cleanWa,
+        experienceYears: Math.max(0, Math.min(70, parseInt(experienceYears, 10) || 1)),
         serviceAreas: areas.length > 0 ? areas : ['All Kurnool'],
-        visitingCharges: visitingCharges.trim(),
-        hourlyRate: hourlyRate.trim(),
+        visitingCharges: visitingCharges.trim().slice(0, 50),
+        hourlyRate: hourlyRate.trim().slice(0, 50),
         operatingHours: operatingHours,
         avatarUrl: avatarUrl.trim(),
         instagramUrl: instagramUrl.trim(),
@@ -507,7 +517,7 @@ export default function ManageProfessionalScreen({ navigation, route }: any) {
         twitterUrl: twitterUrl.trim(),
         facebookUrl: facebookUrl.trim(),
         websiteUrl: websiteUrl.trim(),
-        description: description.trim(),
+        description: description.trim().slice(0, 1500),
       });
 
       Alert.alert('Success', 'Professional profile & rates updated live on Kurnool One!');

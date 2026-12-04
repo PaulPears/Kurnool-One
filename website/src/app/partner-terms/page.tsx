@@ -6,6 +6,7 @@ import { ArrowLeft, Handshake, ShieldCheck } from 'lucide-react';
 export const metadata: Metadata = {
   title: 'Partner Program Terms & Conditions | Kurnool One',
   description: 'Official Terms & Conditions for the Kurnool One Partner Referral Program including commission tiers, payout schedules, and anti-fraud rules.',
+  alternates: { canonical: 'https://kurnoolone.com/partner-terms' },
 };
 
 export default function PartnerTermsPage() {
@@ -13,11 +14,11 @@ export default function PartnerTermsPage() {
     <div className="min-h-screen bg-slate-100 py-10 px-4 sm:px-8">
       <div className="max-w-3xl mx-auto space-y-6">
         <Link
-          href="/profile"
+          href="/partner"
           className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 hover:text-blue-600 transition"
         >
           <ArrowLeft className="w-4 h-4" />
-          <span>Back to Profile</span>
+          <span>Back to Partner Dashboard</span>
         </Link>
 
         <div className="bg-white border border-slate-200 rounded-3xl p-6 sm:p-10 shadow-sm space-y-6">
@@ -42,7 +43,7 @@ export default function PartnerTermsPage() {
           </section>
 
           <section className="space-y-2">
-            <h2 className="text-base font-bold text-slate-900">2. Commission Structure (Option A Tiered Rates)</h2>
+            <h2 className="text-base font-bold text-slate-900">2. Commission Structure &amp; Tiered Rates</h2>
             <p className="text-xs text-slate-600 leading-relaxed">
               Commissions are credited only when a referred Business or Skilled Professional registers using your valid referral code (<code>KNL-XXXX</code>) and completes a verified, non-refunded online subscription payment via Razorpay:
             </p>

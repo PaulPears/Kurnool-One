@@ -201,8 +201,9 @@ export default function BusinessReviews({
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-fade-in">
           <div className="bg-white rounded-3xl max-w-lg w-full border border-slate-200 shadow-2xl p-6 sm:p-8 relative">
             <button
+              type="button"
               onClick={() => setModalOpen(false)}
-              className="absolute top-5 right-5 p-2 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition"
+              className="absolute top-5 right-5 p-2 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition cursor-pointer"
               aria-label="Close"
             >
               <X className="w-5 h-5" />
@@ -225,7 +226,7 @@ export default function BusinessReviews({
                   </p>
                 </div>
                 <Link
-                  href="/login"
+                  href={`/login?returnUrl=/business/${businessId}`}
                   className="inline-flex items-center justify-center px-6 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-black shadow-md transition"
                 >
                   {t('Sign In Now', 'ఇప్పుడే లాగిన్ అవ్వండి')}
@@ -262,6 +263,7 @@ export default function BusinessReviews({
                       <button
                         type="button"
                         key={star}
+                        aria-label={`Rate ${star} out of 5 stars`}
                         onMouseEnter={() => setHoverRating(star)}
                         onMouseLeave={() => setHoverRating(0)}
                         onClick={() => setRating(star)}
@@ -289,6 +291,7 @@ export default function BusinessReviews({
                   </label>
                   <textarea
                     rows={4}
+                    maxLength={500}
                     value={comment}
                     onChange={(e) => setComment(e.target.value)}
                     placeholder={t(

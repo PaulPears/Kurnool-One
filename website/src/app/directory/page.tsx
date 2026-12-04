@@ -144,7 +144,7 @@ export default async function DirectoryPage({
             </div>
             <button
               type="submit"
-              className="bg-blue-600 hover:bg-blue-700 text-white font-bold px-6 py-3 rounded-xl transition text-xs sm:text-sm shadow-sm cursor-pointer"
+              className="bg-blue-600 hover:bg-blue-700 text-white font-bold px-6 py-3 rounded-xl transition text-xs sm:text-sm shadow-sm cursor-pointer whitespace-nowrap shrink-0"
             >
               Search
             </button>
@@ -156,24 +156,24 @@ export default async function DirectoryPage({
       <div className="flex items-center gap-2 sm:gap-3 border-b border-slate-200 pb-4 overflow-x-auto no-scrollbar -mx-4 px-4 sm:mx-0 sm:px-0">
         <Link
           href={`/directory?tab=businesses${q ? `&q=${encodeURIComponent(q)}` : ''}`}
-          className={`flex items-center gap-2 px-4 sm:px-5 py-2.5 sm:py-3 rounded-2xl text-xs sm:text-sm font-bold transition shrink-0 ${tab !== 'professionals'
+          className={`flex items-center gap-2 px-4 sm:px-5 py-2.5 sm:py-3 rounded-2xl text-xs sm:text-sm font-bold transition shrink-0 whitespace-nowrap ${tab !== 'professionals'
               ? 'bg-blue-600 text-white shadow-md'
               : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
             }`}
         >
-          <Building2 className="w-4 h-4" />
+          <Building2 className="w-4 h-4 shrink-0" />
           <span>Businesses ({businesses.length})</span>
         </Link>
 
         <Link
           href={`/directory?tab=professionals${q ? `&q=${encodeURIComponent(q)}` : ''}`}
-          className={`flex items-center gap-2 px-4 sm:px-5 py-2.5 sm:py-3 rounded-2xl text-xs sm:text-sm font-bold transition shrink-0 ${tab === 'professionals'
+          className={`flex items-center gap-2 px-4 sm:px-5 py-2.5 sm:py-3 rounded-2xl text-xs sm:text-sm font-bold transition shrink-0 whitespace-nowrap ${tab === 'professionals'
               ? 'bg-blue-600 text-white shadow-md'
               : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
             }`}
         >
-          <UserCheck className="w-4 h-4" />
-          <span>Professionals ({professionals.length})</span>
+          <UserCheck className="w-4 h-4 shrink-0" />
+          <span>Professionals ({tab === 'professionals' ? filteredPros.length : professionals.length})</span>
         </Link>
       </div>
 
@@ -181,7 +181,7 @@ export default async function DirectoryPage({
       <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-2 -mx-4 px-4 sm:mx-0 sm:px-0">
         <Link
           href={`/directory?tab=${tab}${q ? `&q=${encodeURIComponent(q)}` : ''}`}
-          className={`px-4 py-2 rounded-xl text-xs font-bold shrink-0 transition ${category === 'all'
+          className={`px-4 py-2 rounded-xl text-xs font-bold shrink-0 whitespace-nowrap transition ${category === 'all'
               ? 'bg-blue-600 text-white shadow-sm'
               : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
             }`}
@@ -194,7 +194,7 @@ export default async function DirectoryPage({
             <Link
               key={cat.id}
               href={`/directory?tab=professionals&category=${cat.id}${q ? `&q=${encodeURIComponent(q)}` : ''}`}
-              className={`px-4 py-2 rounded-xl text-xs font-bold shrink-0 transition ${category === cat.id
+              className={`px-4 py-2 rounded-xl text-xs font-bold shrink-0 whitespace-nowrap transition ${category === cat.id
                   ? 'bg-teal-700 text-white shadow-sm'
                   : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
                 }`}
@@ -206,7 +206,7 @@ export default async function DirectoryPage({
             <Link
               key={cat.id}
               href={`/directory?tab=businesses&category=${cat.id}${q ? `&q=${encodeURIComponent(q)}` : ''}`}
-              className={`px-4 py-2 rounded-xl text-xs font-bold shrink-0 transition ${category === cat.id
+              className={`px-4 py-2 rounded-xl text-xs font-bold shrink-0 whitespace-nowrap transition ${category === cat.id
                   ? 'bg-blue-600 text-white shadow-sm'
                   : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
                 }`}
@@ -217,17 +217,17 @@ export default async function DirectoryPage({
       </div>
 
       {/* Results Header */}
-      <div className="flex items-center justify-between border-b border-slate-200 pb-4">
+      <div className="flex items-center justify-between gap-3 border-b border-slate-200 pb-4">
         <div className="text-xs sm:text-sm font-semibold text-slate-500">
           Showing <span className="text-slate-900 font-bold">{tab === 'professionals' ? filteredPros.length : businesses.length}</span> listings
           {q && <span> for &ldquo;{q}&rdquo;</span>}
         </div>
         <Link
           href={tab === 'professionals' ? '/register-professional' : '/register-business'}
-          className="text-xs font-bold text-blue-700 hover:text-blue-900 flex items-center gap-1 transition"
+          className="text-xs font-bold text-blue-700 hover:text-blue-900 flex items-center gap-1 transition whitespace-nowrap shrink-0"
         >
-          <span>{tab === 'professionals' ? '+ Add Professionals' : '+ Add your business here'}</span>
-          <ArrowRight className="w-3.5 h-3.5" />
+          <span>{tab === 'professionals' ? '+ Add Professional' : '+ Add your business here'}</span>
+          <ArrowRight className="w-3.5 h-3.5 shrink-0" />
         </Link>
       </div>
 

@@ -21,12 +21,29 @@ service cloud.firestore {
       );
     }
 
-    function isValidPublicMetricUpdate() {
+    // Strict +1 public counter increment only (prevents anonymous metric corruption / negative values)
+    function isValidSingleCounterIncrement(field) {
+      return request.resource.data[field] is int &&
+        request.resource.data[field] == resource.data.get(field, 0) + 1;
+    }
+
+    function isValidPublicCounterUpdate() {
       let affected = request.resource.data.diff(resource.data).affectedKeys();
-      let onlyMetrics = affected.hasOnly(['viewCount', 'views', 'callCount', 'whatsappCount', 'ratingAvg', 'ratingCount']);
-      let ratingOk = !affected.hasAny(['ratingAvg']) || (request.resource.data.ratingAvg >= 1 && request.resource.data.ratingAvg <= 5);
-      let countOk = !affected.hasAny(['ratingCount']) || (request.resource.data.ratingCount >= 0);
-      return onlyMetrics && ratingOk && countOk;
+      let onlyCounters = affected.hasOnly(['viewCount', 'views', 'callCount', 'whatsappCount']);
+      let viewOk = !affected.hasAny(['viewCount']) || isValidSingleCounterIncrement('viewCount');
+      let viewsOk = !affected.hasAny(['views']) || isValidSingleCounterIncrement('views');
+      let callOk = !affected.hasAny(['callCount']) || isValidSingleCounterIncrement('callCount');
+      let waOk = !affected.hasAny(['whatsappCount']) || isValidSingleCounterIncrement('whatsappCount');
+      return onlyCounters && affected.size() > 0 && viewOk && viewsOk && callOk && waOk;
+    }
+
+    // Authenticated-only rating aggregation update (after posting/editing a review)
+    function isValidAuthenticatedRatingUpdate() {
+      let affected = request.resource.data.diff(resource.data).affectedKeys();
+      let onlyRatings = affected.hasOnly(['ratingAvg', 'ratingCount']);
+      let avgOk = !affected.hasAny(['ratingAvg']) || (request.resource.data.ratingAvg is number && request.resource.data.ratingAvg >= 1 && request.resource.data.ratingAvg <= 5);
+      let countOk = !affected.hasAny(['ratingCount']) || (request.resource.data.ratingCount is int && request.resource.data.ratingCount >= 0 && request.resource.data.ratingCount <= resource.data.get('ratingCount', 0) + 1);
+      return isAuthenticated() && onlyRatings && affected.size() > 0 && avgOk && countOk;
     }
 
     // User accounts
@@ -46,7 +63,12 @@ service cloud.firestore {
 
       match /notifications/{notifId} {
         allow read, update, delete: if isAuthenticated() && (request.auth.uid == userId || isAdmin());
-        allow create: if isAuthenticated();
+        allow create: if isAuthenticated() && (
+          isAdmin() ||
+          request.auth.uid == userId ||
+          request.resource.data.get('actorId', '') == request.auth.uid ||
+          request.resource.data.get('actionType', '') in ['call', 'whatsapp', 'view', 'quote']
+        );
       }
 
       match /{subcollection}/{docId} {
@@ -67,32 +89,40 @@ service cloud.firestore {
       allow create, update, delete: if isAdmin();
     }
 
-    // Customer Leads (citizens can log inquiries; strictly owner or admin can read/delete)
+    // Customer Leads (citizens can log bounded inquiries; strictly owner or admin can read/delete)
     match /leads/{leadId} {
-      allow create: if true;
+      allow create: if request.resource.data.keys().size() <= 20 &&
+        request.resource.data.get('actionType', '') in ['call', 'whatsapp', 'view', 'quote'] &&
+        request.resource.data.get('targetId', '') is string &&
+        request.resource.data.get('targetId', '').size() > 0 &&
+        request.resource.data.get('targetId', '').size() <= 128;
       allow read: if isAuthenticated() && (resource.data.targetOwnerUid == request.auth.uid || isAdmin());
       allow update: if isAdmin();
       allow delete: if isAuthenticated() && (resource.data.targetOwnerUid == request.auth.uid || isAdmin());
     }
 
-    // Businesses directory (protected billing/badge/tier fields locked to Admin / Server SDK only)
+    // Businesses directory (protected billing/badge/tier/status/owner fields locked to Admin / Server SDK)
     match /businesses/{businessId} {
       allow read: if true;
       allow create: if isAuthenticated() && (
         isAdmin() ||
         (
+          request.resource.data.ownerUid == request.auth.uid &&
           (!request.resource.data.keys().hasAny(['paymentStatus']) || request.resource.data.paymentStatus in ['free', 'unpaid']) &&
           (!request.resource.data.keys().hasAny(['tier']) || request.resource.data.tier == 'free') &&
           (!request.resource.data.keys().hasAny(['verificationBadge']) || request.resource.data.verificationBadge == 'none') &&
-          !request.resource.data.keys().hasAny(['planExpiresAt', 'paymentId', 'orderId', 'paidAt'])
+          (!request.resource.data.keys().hasAny(['status']) || request.resource.data.status in ['published', 'pending_approval']) &&
+          !request.resource.data.keys().hasAny(['planExpiresAt', 'paymentId', 'orderId', 'paidAt', 'creditedOrderIds', 'partnerCommissionCredited'])
         )
       );
       allow update: if
-        isValidPublicMetricUpdate() ||
+        isValidPublicCounterUpdate() ||
+        isValidAuthenticatedRatingUpdate() ||
         (isAuthenticated() && (
           isAdmin() ||
           (resource.data.ownerUid == request.auth.uid &&
             !request.resource.data.diff(resource.data).affectedKeys().hasAny([
+              'ownerUid', 'status', 'partnerCode',
               'tier', 'planId', 'paymentStatus', 'planExpiresAt', 'verificationBadge',
               'paymentId', 'orderId', 'paidAt', 'creditedOrderIds', 'partnerCommissionCredited'
             ]))
@@ -106,24 +136,28 @@ service cloud.firestore {
       }
     }
 
-    // Professionals (protected billing/badge/tier fields locked to Admin / Server SDK only)
+    // Professionals (protected billing/badge/tier/status/owner fields locked to Admin / Server SDK)
     match /professionals/{proId} {
       allow read: if true;
       allow create: if isAuthenticated() && (
         isAdmin() ||
         (
+          (request.resource.data.get('userId', '') == request.auth.uid || request.resource.data.get('ownerUid', '') == request.auth.uid) &&
           (!request.resource.data.keys().hasAny(['paymentStatus']) || request.resource.data.paymentStatus in ['free', 'unpaid']) &&
           (!request.resource.data.keys().hasAny(['tier']) || request.resource.data.tier == 'free') &&
           (!request.resource.data.keys().hasAny(['verifiedProfessional']) || request.resource.data.verifiedProfessional == false) &&
-          !request.resource.data.keys().hasAny(['planExpiresAt', 'paymentId', 'orderId', 'paidAt'])
+          (!request.resource.data.keys().hasAny(['status']) || request.resource.data.status in ['active', 'published', 'pending_approval']) &&
+          !request.resource.data.keys().hasAny(['planExpiresAt', 'paymentId', 'orderId', 'paidAt', 'creditedOrderIds', 'partnerCommissionCredited'])
         )
       );
       allow update: if
-        isValidPublicMetricUpdate() ||
+        isValidPublicCounterUpdate() ||
+        isValidAuthenticatedRatingUpdate() ||
         (isAuthenticated() && (
           isAdmin() ||
           ((resource.data.userId == request.auth.uid || resource.data.ownerUid == request.auth.uid) &&
             !request.resource.data.diff(resource.data).affectedKeys().hasAny([
+              'userId', 'ownerUid', 'status', 'partnerCode',
               'tier', 'planId', 'paymentStatus', 'planExpiresAt', 'verifiedProfessional',
               'paymentId', 'orderId', 'paidAt', 'creditedOrderIds', 'partnerCommissionCredited'
             ]))
@@ -140,9 +174,9 @@ service cloud.firestore {
     // Marketplace items (buy & sell - Kurnool Bazaar)
     match /marketplace/{itemId} {
       allow read: if true;
-      allow create: if isAuthenticated();
+      allow create: if isAuthenticated() && (isAdmin() || request.resource.data.sellerUid == request.auth.uid);
       allow update: if
-        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['viewCount', 'views', 'callCount', 'whatsappCount']) ||
+        isValidPublicCounterUpdate() ||
         (isAuthenticated() && (resource.data.sellerUid == request.auth.uid || isAdmin()));
       allow delete: if isAuthenticated() && (resource.data.sellerUid == request.auth.uid || isAdmin());
     }
@@ -150,7 +184,7 @@ service cloud.firestore {
     // House Rentals (To-Let)
     match /house_rentals/{rentalId} {
       allow read: if true;
-      allow create: if isAuthenticated();
+      allow create: if isAuthenticated() && (isAdmin() || request.resource.data.ownerUid == request.auth.uid);
       allow update, delete: if isAuthenticated() && (resource.data.ownerUid == request.auth.uid || isAdmin());
     }
 
@@ -169,9 +203,9 @@ service cloud.firestore {
     // Offers and promotions (Hot Deals)
     match /promotions/{promoId} {
       allow read: if true;
-      allow create: if isAuthenticated();
+      allow create: if isAuthenticated() && (isAdmin() || request.resource.data.ownerUid == request.auth.uid);
       allow update: if
-        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['viewCount', 'views', 'callCount', 'whatsappCount']) ||
+        isValidPublicCounterUpdate() ||
         (isAuthenticated() && (resource.data.ownerUid == request.auth.uid || isAdmin()));
       allow delete: if isAuthenticated() && (resource.data.ownerUid == request.auth.uid || isAdmin());
     }
@@ -189,20 +223,24 @@ service cloud.firestore {
       allow update, delete: if isAdmin();
     }
 
-    // Moderation reports
+    // Moderation reports (bounded schema)
     match /reports/{reportId} {
-      allow create: if true;
+      allow create: if request.resource.data.keys().size() <= 16;
       allow read, update, delete: if isAdmin();
     }
 
     match /reported_content/{reportId} {
-      allow create: if true;
+      allow create: if request.resource.data.keys().size() <= 16;
       allow read, update, delete: if isAdmin();
     }
 
-    // Account deletion requests (Google Play web erasure compliance)
+    // Account deletion requests (Google Play web erasure compliance — bounded schema)
     match /deletion_requests/{reqId} {
-      allow create: if true;
+      allow create: if request.resource.data.keys().size() <= 12 &&
+        request.resource.data.get('identifier', '') is string &&
+        request.resource.data.get('identifier', '').size() >= 5 &&
+        request.resource.data.get('identifier', '').size() <= 160 &&
+        request.resource.data.get('status', '') == 'pending';
       allow read, update, delete: if isAdmin();
     }
 
@@ -215,7 +253,7 @@ service cloud.firestore {
     // Existing social posts (backwards compatibility)
     match /posts/{postId} {
       allow read: if true;
-      allow create: if isAuthenticated();
+      allow create: if isAuthenticated() && (isAdmin() || request.resource.data.userId == request.auth.uid);
       allow update, delete: if isAuthenticated() && (resource.data.userId == request.auth.uid || isAdmin());
 
       match /likes/{userId} {
@@ -225,7 +263,7 @@ service cloud.firestore {
 
       match /comments/{commentId} {
         allow read: if true;
-        allow create: if isAuthenticated();
+        allow create: if isAuthenticated() && (isAdmin() || request.resource.data.userId == request.auth.uid);
         allow update, delete: if isAuthenticated() && (resource.data.userId == request.auth.uid || isAdmin());
       }
 
@@ -247,7 +285,7 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
-    // City news & citizen journalism
+    // City updates & community submissions
     match /news/{newsId} {
       allow read: if true;
       allow create: if isAuthenticated() && (request.resource.data.status == 'pending_approval' || isAdmin());
@@ -259,16 +297,16 @@ service cloud.firestore {
       allow read, write: if isAdmin();
     }
 
-    // Broadcast Notifications (Admins can post anything; merchants can only post category == 'deal')
+    // Broadcast Notifications (Admin-only or verified deal creation)
     match /broadcast_notifications/{notifId} {
       allow read: if true;
-      allow create: if isAdmin() || (isAuthenticated() && request.resource.data.category == 'deal');
+      allow create: if isAdmin() || (isAuthenticated() && request.resource.data.category == 'deal' && request.resource.data.keys().size() <= 12);
       allow update, delete: if isAdmin();
     }
 
-    // Kurnool One Partner Program profiles & referral codes
+    // Kurnool One Partner Program profiles (strict owner/admin read — prevents PII exposure; code validation via /api/partners/validate-code)
     match /partners/{partnerId} {
-      allow read: if isAuthenticated();
+      allow read: if isAuthenticated() && (request.auth.uid == partnerId || isAdmin());
       allow create: if isAuthenticated() && (
         isAdmin() ||
         (request.auth.uid == partnerId &&
@@ -281,7 +319,7 @@ service cloud.firestore {
         (request.auth.uid == partnerId &&
           !request.resource.data.diff(resource.data).affectedKeys().hasAny(['pendingCommission', 'earnedCommission', 'onboardedCount', 'payoutStatus', 'partnerCode', 'status']))
       );
-      allow delete: if isAdmin();
+      allow delete: if isAuthenticated() && (request.auth.uid == partnerId || isAdmin());
 
       match /audit_history/{historyId} {
         allow read: if isAuthenticated() && (partnerId == request.auth.uid || isAdmin());
@@ -304,7 +342,7 @@ service cloud.firestore {
 
     // User activity logs
     match /activity_logs/{logId} {
-      allow create: if isAuthenticated();
+      allow create: if isAuthenticated() && (isAdmin() || request.resource.data.get('userId', request.auth.uid) == request.auth.uid);
       allow read, update, delete: if isAdmin();
     }
   }

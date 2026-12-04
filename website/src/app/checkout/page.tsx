@@ -19,7 +19,10 @@ function CheckoutRunner() {
   const entityName = searchParams.get('entityName') || 'Kurnool One';
   const phone = searchParams.get('phone') || '';
   const email = searchParams.get('email') || '';
-  const redirectUrl = searchParams.get('redirectUrl') || 'kurnoolone://payment-callback';
+  const rawRedirectUrl = (searchParams.get('redirectUrl') || '').trim();
+  const redirectUrl = /^kurnoolone:\/\/[a-zA-Z0-9_/-]+$/.test(rawRedirectUrl)
+    ? rawRedirectUrl
+    : 'kurnoolone://payment-callback';
 
   const [status, setStatus] = useState<'loading' | 'opened' | 'success' | 'cancelled' | 'error'>('loading');
   const [errorMsg, setErrorMsg] = useState('');
@@ -157,6 +160,7 @@ function CheckoutRunner() {
         {(status === 'opened' || status === 'cancelled' || status === 'error') && (
           <div className="flex flex-col gap-2.5 pt-2">
             <button
+              type="button"
               onClick={launchRazorpay}
               className="w-full py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm transition"
             >

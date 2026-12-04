@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getAdminAuth, getAdminDb } from '@/config/firebaseAdmin';
+import { getAdminAuth, getAdminDb, FieldValue } from '@/config/firebaseAdmin';
 
 const ADMIN_EMAILS = [
   'kurnoolone1@gmail.com',
@@ -41,6 +41,7 @@ export async function POST(req: NextRequest) {
     const title = String(body.title || '').trim().slice(0, 120);
     const message = String(body.body || body.message || '').trim().slice(0, 500);
     const targetScreen = String(body.targetScreen || 'Home').slice(0, 40);
+    const targetAudience = String(body.targetAudience || 'all').toLowerCase();
     const rawImg = body.imageUrl ? String(body.imageUrl).trim() : '';
     const imageUrl = rawImg.startsWith('https://') ? rawImg.slice(0, 500) : undefined;
 
@@ -48,11 +49,27 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: false, error: 'Title and message are required' }, { status: 400 });
     }
 
-    // Gather unique valid Expo push tokens from users collection
-    const usersSnap = await adminDb.collection('users').get();
+    // Cost-optimized token query: fetch ONLY users who have an expoPushToken (projecting only needed fields)
+    const usersSnap = await adminDb
+      .collection('users')
+      .where('expoPushToken', '>', '')
+      .select('expoPushToken', 'pushToken', 'role', 'hasBusiness', 'hasProfessional')
+      .get();
+
     const tokensSet = new Set<string>();
     usersSnap.forEach((docSnap) => {
       const data = docSnap.data();
+      // Respect targetAudience filter when specified
+      if (targetAudience === 'businesses' || targetAudience === 'business') {
+        if (!data?.hasBusiness && data?.role !== 'business' && data?.role !== 'merchant') return;
+      } else if (targetAudience === 'professionals' || targetAudience === 'professional') {
+        if (!data?.hasProfessional && data?.role !== 'professional') return;
+      } else if (targetAudience === 'citizens' || targetAudience === 'citizen') {
+        if (data?.hasBusiness || data?.hasProfessional || data?.role === 'business' || data?.role === 'professional') {
+          return;
+        }
+      }
+
       const token = data?.expoPushToken || data?.pushToken;
       if (
         typeof token === 'string' &&
@@ -68,7 +85,7 @@ export async function POST(req: NextRequest) {
         success: true,
         totalTokens: 0,
         sentCount: 0,
-        note: 'Announcement saved in-app; no mobile devices have registered push tokens yet.',
+        note: 'Announcement saved in-app; no matching mobile devices have registered push tokens yet.',
       });
     }
 
@@ -100,6 +117,21 @@ export async function POST(req: NextRequest) {
       if (expoRes.ok) {
         sentCount += chunk.length;
       }
+    }
+
+    // Record server-side audit trail
+    try {
+      await adminDb.collection('admin_audit_logs').add({
+        adminEmail: decoded.email || decoded.uid,
+        action: 'broadcast_push',
+        targetType: 'push_api',
+        targetId: targetAudience,
+        targetName: title,
+        details: `Delivered push "${title}" to ${sentCount}/${tokens.length} devices (audience: ${targetAudience})`,
+        timestamp: FieldValue.serverTimestamp(),
+      });
+    } catch {
+      // non-fatal audit log
     }
 
     return NextResponse.json({

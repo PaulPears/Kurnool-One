@@ -42,7 +42,7 @@ export default function AdminDashboardScreen({ navigation }: any) {
         const res = await getAdminStats();
         setStats(res);
       } else if (activeTab === 'businesses') {
-        const snap = await getDocs(query(collection(db, 'businesses'), where('status', '==', 'pending_approval')));
+        const snap = await getDocs(query(collection(db, 'businesses'), where('status', '==', 'pending_approval'), limit(50)));
         setData(snap.docs.map(d => ({ id: d.id, ...d.data() })));
       } else if (activeTab === 'promotions') {
         const res = await fetchPendingPromotions();
@@ -79,7 +79,7 @@ export default function AdminDashboardScreen({ navigation }: any) {
     try {
       await updateDoc(doc(db, 'businesses', id), {
         status: action === 'approve' ? 'published' : 'suspended',
-        verificationBadge: action === 'approve' ? 'verified_business' : 'none',
+        verificationBadge: action === 'approve' ? 'verified' : 'none',
       });
       Alert.alert('Success', `Business ${action === 'approve' ? 'Approved & Published' : 'Rejected'}`);
       fetchData();

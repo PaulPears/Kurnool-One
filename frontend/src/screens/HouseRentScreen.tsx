@@ -133,7 +133,10 @@ export default function HouseRentScreen({ navigation }: any) {
   const handleWhatsApp = (phoneNumber?: string, houseTitle?: string) => {
     if (!phoneNumber) return;
     const cleanPhone = phoneNumber.replace(/[^0-9]/g, '');
-    const waNumber = cleanPhone.startsWith('91') ? cleanPhone : `91${cleanPhone}`;
+    const waNumber =
+      cleanPhone.length === 12 && cleanPhone.startsWith('91')
+        ? cleanPhone
+        : `91${cleanPhone.slice(-10)}`;
     const text = `Hi, I saw your rental listing "${houseTitle || 'House for Rent'}" on the Kurnool One App. Is it still available?`;
     Linking.openURL(`whatsapp://send?phone=${waNumber}&text=${encodeURIComponent(text)}`).catch(() => {
       Linking.openURL(`https://wa.me/${waNumber}?text=${encodeURIComponent(text)}`).catch(() => { });
@@ -221,20 +224,21 @@ export default function HouseRentScreen({ navigation }: any) {
   };
 
   const handleSubmitPost = async () => {
+    if (posting) return;
     if (!title.trim() || !monthlyRent.trim() || !area.trim() || !phone.trim()) {
       Alert.alert('Required Fields', 'Please enter Title, Monthly Rent, Locality/Area, and Contact Phone.');
       return;
     }
 
     const rentNum = parseInt(monthlyRent.replace(/[^0-9]/g, ''), 10);
-    if (!rentNum || isNaN(rentNum)) {
+    if (!rentNum || isNaN(rentNum) || rentNum <= 0) {
       Alert.alert('Invalid Rent', 'Please enter a valid monthly rent amount in Rupees.');
       return;
     }
 
-    const cleanPhone = phone.replace(/[^0-9]/g, '');
-    if (cleanPhone.length < 10) {
-      Alert.alert('Invalid Phone', 'Please enter a valid 10-digit mobile number.');
+    const cleanPhone = phone.replace(/[^0-9]/g, '').slice(-10);
+    if (!/^[6-9]\d{9}$/.test(cleanPhone)) {
+      Alert.alert('Invalid Phone', 'Please enter a valid 10-digit Indian mobile number.');
       return;
     }
 

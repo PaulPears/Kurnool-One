@@ -77,8 +77,6 @@ export interface MarketItem {
   viewCount?: number;
 }
 
-const SEED_MARKET_ITEMS: MarketItem[] = [];
-
 export default function OffersScreen({ route, navigation }: any) {
   const { language } = useLanguage();
   const initialTab = route?.params?.initialTab;
@@ -354,17 +352,9 @@ export default function OffersScreen({ route, navigation }: any) {
     try {
       if (activeTab === 'offers') {
         const data = await fetchOffers(forceRefresh);
-        const todayStr = new Date().toISOString().split('T')[0];
-        const activeOffers = data.filter(offer => {
-          if (!offer.validUntil) return true;
-          const offerDate = new Date(offer.validUntil).getTime();
-          const todayDate = new Date(todayStr).getTime();
-          if (isNaN(offerDate)) return true;
-          return offerDate >= todayDate;
-        });
-        setOffers(activeOffers);
+        setOffers(data || []);
       } else {
-        const liveItems = await fetchMarketplaceItems();
+        const liveItems = await fetchMarketplaceItems(forceRefresh);
         setMarketItems(liveItems || []);
       }
     } catch (e) {
@@ -469,6 +459,7 @@ export default function OffersScreen({ route, navigation }: any) {
   };
 
   const handleSubmitPost = async () => {
+    if (posting) return;
     if (!postTitle.trim() || !postPrice.trim() || !postPhone.trim()) {
       Alert.alert(
         language === 'en' ? 'Required Fields' : 'తప్పనిసరి వివరాలు',
@@ -478,9 +469,15 @@ export default function OffersScreen({ route, navigation }: any) {
       );
       return;
     }
-    const cleanPhone = postPhone.replace(/[^0-9]/g, '');
-    if (cleanPhone.length < 10) {
-      Alert.alert('Invalid Phone', 'Please enter a valid 10-digit mobile number.');
+    const cleanPriceDigits = postPrice.replace(/[^0-9.]/g, '');
+    const numericPrice = Number(cleanPriceDigits);
+    if (!cleanPriceDigits || !Number.isFinite(numericPrice) || numericPrice <= 0) {
+      Alert.alert('Invalid Price', 'Please enter a valid numeric price in Rupees (e.g. 15000).');
+      return;
+    }
+    const cleanPhone = postPhone.replace(/[^0-9]/g, '').slice(-10);
+    if (!/^[6-9]\d{9}$/.test(cleanPhone)) {
+      Alert.alert('Invalid Phone', 'Please enter a valid 10-digit Indian mobile number.');
       return;
     }
     setPosting(true);

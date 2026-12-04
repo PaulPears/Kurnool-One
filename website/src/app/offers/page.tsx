@@ -176,6 +176,11 @@ export default function OffersPage() {
   const [reporting, setReporting] = useState(false);
   const [reportDone, setReportDone] = useState(false);
 
+  const [loadedTabs, setLoadedTabs] = useState<{ deals: boolean; market: boolean }>({
+    deals: false,
+    market: false,
+  });
+
   // Read ?tab=bazaar or ?tab=marketplace from URL on initial mount
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -188,18 +193,24 @@ export default function OffersPage() {
   }, []);
 
   useEffect(() => {
-    loadData();
+    loadData(false);
   }, [activeTab]);
 
-  const loadData = async () => {
+  const loadData = async (force = false) => {
+    if (!force && loadedTabs[activeTab]) {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     try {
       if (activeTab === 'deals') {
         const data = await fetchOffers();
         setOffers(data || []);
+        setLoadedTabs((prev) => ({ ...prev, deals: true }));
       } else {
         const data = await fetchMarketplaceItems();
         setMarketItems((data || []).filter((i) => i.status !== 'suspended'));
+        setLoadedTabs((prev) => ({ ...prev, market: true }));
       }
     } catch (err) {
       console.error(err);
@@ -312,7 +323,7 @@ export default function OffersPage() {
 
   const handleOpenSellModal = () => {
     if (!user) {
-      window.location.href = '/login?returnUrl=/offers?tab=bazaar';
+      window.location.href = `/login?returnUrl=${encodeURIComponent('/offers?tab=bazaar')}`;
       return;
     }
     if (!postPhone && user.phoneNumber) {
@@ -338,8 +349,9 @@ export default function OffersPage() {
 
   const handlePostItem = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting) return;
     if (!user) {
-      window.location.href = '/login?returnUrl=/offers?tab=bazaar';
+      window.location.href = `/login?returnUrl=${encodeURIComponent('/offers?tab=bazaar')}`;
       return;
     }
     if (!postTitle.trim() || !postPrice.trim() || !postArea.trim() || !postPhone.trim()) {
@@ -351,8 +363,19 @@ export default function OffersPage() {
       );
       return;
     }
+    const cleanPriceDigits = postPrice.replace(/[^0-9.]/g, '');
+    const numericPrice = Number(cleanPriceDigits);
+    if (!cleanPriceDigits || !Number.isFinite(numericPrice) || numericPrice <= 0) {
+      alert(
+        t(
+          'Please enter a valid numeric price (e.g. 15000).',
+          'దయచేసి సరైన సంఖ్యా ధరను నమోదు చేయండి (ఉదా: 15000).'
+        )
+      );
+      return;
+    }
     const cleanPhone = postPhone.replace(/\D/g, '').slice(-10);
-    if (cleanPhone.length !== 10) {
+    if (!/^[6-9]\d{9}$/.test(cleanPhone)) {
       alert(
         t(
           'Please enter a valid 10-digit mobile number.',
@@ -402,7 +425,7 @@ export default function OffersPage() {
         setPostCondition('Good Condition');
         setPostFiles([]);
         setPostPreviews([]);
-        loadData();
+        loadData(true);
       }, 1200);
     } catch (err) {
       console.error(err);
@@ -520,26 +543,26 @@ export default function OffersPage() {
             <button
               type="button"
               onClick={() => setActiveTab('deals')}
-              className={`flex items-center gap-2 px-6 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold transition cursor-pointer ${
+              className={`flex items-center gap-2 px-5 sm:px-6 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold transition cursor-pointer whitespace-nowrap ${
                 activeTab === 'deals'
                   ? 'bg-rose-600 text-white shadow-md'
                   : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
               }`}
             >
-              <Flame className="w-4 h-4" />
+              <Flame className="w-4 h-4 shrink-0" />
               <span>{t('Hot Deals & Offers', 'హాట్ డీల్స్ & ఆఫర్లు')}</span>
             </button>
 
             <button
               type="button"
               onClick={() => setActiveTab('market')}
-              className={`flex items-center gap-2 px-6 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold transition cursor-pointer ${
+              className={`flex items-center gap-2 px-5 sm:px-6 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold transition cursor-pointer whitespace-nowrap ${
                 activeTab === 'market'
                   ? 'bg-emerald-600 text-white shadow-md'
                   : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
               }`}
             >
-              <ShoppingBag className="w-4 h-4" />
+              <ShoppingBag className="w-4 h-4 shrink-0" />
               <span>{t('Kurnool Bazaar', 'కర్నూలు బజార్')}</span>
             </button>
           </div>
@@ -1503,6 +1526,7 @@ export default function OffersPage() {
                 </select>
                 <textarea
                   rows={3}
+                  maxLength={500}
                   value={reportDetails}
                   onChange={(e) => setReportDetails(e.target.value)}
                   placeholder="Optional details..."

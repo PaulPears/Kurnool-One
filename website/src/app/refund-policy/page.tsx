@@ -1,10 +1,11 @@
 import React from 'react';
 import Link from 'next/link';
-import { CreditCard, ArrowLeft, RefreshCw, AlertCircle } from 'lucide-react';
+import { CreditCard, ArrowLeft } from 'lucide-react';
 
 export const metadata = {
   title: 'Refund & Cancellation Policy | Kurnool One',
-  description: 'Pricing, renewal, and refund policies for Kurnool One directory listings.',
+  description: 'Pricing (inclusive of all applicable taxes), renewal, and refund policies for Kurnool One directory listings.',
+  alternates: { canonical: 'https://kurnoolone.com/refund-policy' },
 };
 
 export default function RefundPolicyPage() {

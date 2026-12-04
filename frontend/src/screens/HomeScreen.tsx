@@ -64,9 +64,19 @@ export default function HomeScreen({ navigation }: any) {
 
   const onRefresh = async () => {
     setRefreshing(true);
-    await loadHomeData();
+    await loadHomeData(true);
     setRefreshing(false);
   };
+
+  const prosDragTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const featuredDragTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (prosDragTimeoutRef.current) clearTimeout(prosDragTimeoutRef.current);
+      if (featuredDragTimeoutRef.current) clearTimeout(featuredDragTimeoutRef.current);
+    };
+  }, []);
 
   // Auto-scroll Featured Businesses every 3.0s
   useEffect(() => {
@@ -127,14 +137,14 @@ export default function HomeScreen({ navigation }: any) {
     }, [])
   );
 
-  const loadHomeData = async () => {
+  const loadHomeData = async (forceRefresh = false) => {
     try {
       loadUserPhoto();
       const [bizs, pros, offs, mkt] = await Promise.all([
-        fetchBusinesses().catch(() => []),
-        fetchProfessionals().catch(() => []),
-        fetchOffers().catch(() => []),
-        fetchMarketplaceItems().catch(() => []),
+        fetchBusinesses(undefined, undefined, forceRefresh).catch(() => []),
+        fetchProfessionals(undefined, undefined, forceRefresh).catch(() => []),
+        fetchOffers(forceRefresh).catch(() => []),
+        fetchMarketplaceItems(forceRefresh).catch(() => []),
       ]);
       if (offs && offs.length > 0) {
         setOffers(offs.slice(0, 6));
@@ -366,7 +376,8 @@ export default function HomeScreen({ navigation }: any) {
             isProsDraggingRef.current = true;
           }}
           onScrollEndDrag={() => {
-            setTimeout(() => {
+            if (prosDragTimeoutRef.current) clearTimeout(prosDragTimeoutRef.current);
+            prosDragTimeoutRef.current = setTimeout(() => {
               isProsDraggingRef.current = false;
             }, 2000);
           }}
@@ -386,7 +397,7 @@ export default function HomeScreen({ navigation }: any) {
                 )}
               </View>
               <Text style={styles.proName} numberOfLines={1}>{pro.fullName || 'Professional'}</Text>
-              <Text style={styles.proCategory}>{pro.category || 'Expert'}</Text>
+              <Text style={styles.proCategory} numberOfLines={1}>{pro.category || 'Expert'}</Text>
               <View style={styles.proRatingRow}>
                 <Ionicons name="star" size={12} color="#F59E0B" />
                 <Text style={styles.proRatingText}>{Number(pro.ratingAvg || 5.0).toFixed(1)}</Text>
@@ -425,7 +436,8 @@ export default function HomeScreen({ navigation }: any) {
             isUserDraggingRef.current = true;
           }}
           onScrollEndDrag={() => {
-            setTimeout(() => {
+            if (featuredDragTimeoutRef.current) clearTimeout(featuredDragTimeoutRef.current);
+            featuredDragTimeoutRef.current = setTimeout(() => {
               isUserDraggingRef.current = false;
             }, 3000);
           }}

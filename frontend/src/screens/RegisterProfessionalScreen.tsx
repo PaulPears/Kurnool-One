@@ -98,7 +98,7 @@ export default function RegisterProfessionalScreen({ navigation }: any) {
   }, [isFocused]);
 
   const isUserAuthenticated = !!(currentUser || localUser);
-  const [selectedPlan, setSelectedPlan] = useState<'pro_free' | 'pro_standard' | 'pro_elite'>('pro_standard');
+  const [selectedPlan, setSelectedPlan] = useState<'pro_free' | 'pro_standard' | 'pro_elite'>('pro_free');
 
   const getPlanDetails = () => {
     if (selectedPlan === 'pro_free') return { amount: 0, name: 'Free Basic Profile (₹0)' };
@@ -132,24 +132,30 @@ export default function RegisterProfessionalScreen({ navigation }: any) {
 
   useEffect(() => {
     const code = partnerCode.trim().toUpperCase();
-    if (code.length >= 4) {
-      setCheckingPartner(true);
-      const q = query(collection(db, 'partners'), where('partnerCode', '==', code));
-      getDocs(q).then(snap => {
-        if (!snap.empty) {
-          const p = snap.docs[0].data();
-          setPartnerVerifiedName(`${p.fullName || 'Registered Partner'} (${p.area || 'Kurnool'})`);
-        } else {
-          setPartnerVerifiedName(null);
-        }
-      }).catch(() => {
-        setPartnerVerifiedName(null);
-      }).finally(() => {
-        setCheckingPartner(false);
-      });
-    } else {
+    if (code.length < 4) {
       setPartnerVerifiedName(null);
+      setCheckingPartner(false);
+      return;
     }
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      setCheckingPartner(true);
+      try {
+        const res = await fetch(`https://kurnoolone.com/api/partners/validate-code?code=${encodeURIComponent(code)}`);
+        const data = await res.json();
+        if (!cancelled) {
+          setPartnerVerifiedName(data?.valid ? `${data.partnerName || 'Verified Partner'}` : null);
+        }
+      } catch {
+        if (!cancelled) setPartnerVerifiedName(null);
+      } finally {
+        if (!cancelled) setCheckingPartner(false);
+      }
+    }, 400);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
   }, [partnerCode]);
 
   // Daily Operating / Working Hours
@@ -191,6 +197,7 @@ export default function RegisterProfessionalScreen({ navigation }: any) {
   };
 
   const handleInitiatePayment = async () => {
+    if (loading) return;
     if (!isUserAuthenticated) {
       Alert.alert('Login Required', 'You must log in to your profile before listing a professional profile.');
       return;
@@ -198,8 +205,9 @@ export default function RegisterProfessionalScreen({ navigation }: any) {
 
     const errors: { [key: string]: string } = {};
     if (!fullName.trim()) errors.fullName = 'Full name is required';
-    if (!phone.trim() || phone.replace(/[^0-9]/g, '').length < 10) {
-      errors.phone = 'Valid 10-digit mobile number is required';
+    const cleanPhone = phone.replace(/[^0-9]/g, '');
+    if (!cleanPhone || !/^[6-9]\d{9}$/.test(cleanPhone)) {
+      errors.phone = 'Valid 10-digit Indian mobile number (6-9) is required';
     }
     if (!experienceYears.trim()) errors.experienceYears = 'Experience in years is required';
     if (!serviceAreas.trim()) errors.serviceAreas = 'Service localities in Kurnool are required';
@@ -223,6 +231,7 @@ export default function RegisterProfessionalScreen({ navigation }: any) {
   };
 
   const handlePaymentSuccess = async (paymentData: any) => {
+    if (loading) return;
     setShowRazorpayModal(false);
     setLoading(true);
     try {
@@ -301,7 +310,9 @@ export default function RegisterProfessionalScreen({ navigation }: any) {
       } catch {}
 
       Alert.alert(
-        language === 'en' ? 'Payment Verified & Profile Published! 🛡️' : 'చెల్లింపు పూర్తయింది & ప్రొఫైల్ ప్రచురించబడింది!',
+        selectedPlan === 'pro_free'
+          ? (language === 'en' ? 'Profile Published! 🛡️' : 'ప్రొఫైల్ ప్రచురించబడింది!')
+          : (language === 'en' ? 'Payment Verified & Profile Published! 🛡️' : 'చెల్లింపు పూర్తయింది & ప్రొఫైల్ ప్రచురించబడింది!'),
         language === 'en'
           ? `Your professional profile (${getPlanDetails().name}) is now live in Kurnool One.`
           : 'మీ ప్రొఫైల్ ఇప్పుడు కర్నూలు వన్‌లో ప్రత్యక్షంగా ఉంది.',

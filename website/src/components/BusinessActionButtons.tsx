@@ -96,9 +96,13 @@ export default function BusinessActionButtons({
         // User cancelled or share failed
       }
     } else {
-      await navigator.clipboard.writeText(url);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2500);
+      try {
+        await navigator.clipboard.writeText(url);
+        setCopied(true);
+        setTimeout(() => setCopied(false), 2500);
+      } catch {
+        // Fallback silently when clipboard API is blocked
+      }
     }
   };
 
@@ -166,6 +170,7 @@ export default function BusinessActionButtons({
       <button
         type="button"
         onClick={handleShareClick}
+        aria-label="Share Listing"
         className="p-3 bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 rounded-2xl transition cursor-pointer border border-slate-200"
         title="Share Business Listing"
       >

@@ -44,11 +44,13 @@ export default function ProfileScreen({ route, navigation }: any) {
   const [bizCount, setBizCount] = useState<number>(0);
   const [proCount, setProCount] = useState<number>(0);
   const [placeCount, setPlaceCount] = useState<number>(0);
+  const hasLoadedRef = React.useRef(false);
 
   useFocusEffect(
     React.useCallback(() => {
-      loadProfile(user !== null);
-    }, [paramUserId, user])
+      loadProfile(hasLoadedRef.current);
+      hasLoadedRef.current = true;
+    }, [paramUserId])
   );
 
   const loadProfile = async (silent = false) => {

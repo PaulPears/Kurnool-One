@@ -95,6 +95,8 @@ export default function PartnerProgramScreen({ navigation }: any) {
     }
   };
 
+  const UPI_REGEX = /^[a-zA-Z0-9._-]{2,256}@[a-zA-Z]{2,64}$/;
+
   const generateUniqueCode = async (): Promise<string> => {
     const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
     let unique = false;
@@ -108,9 +110,9 @@ export default function PartnerProgramScreen({ navigation }: any) {
       }
       code = `KNL-${randomStr}`;
       try {
-        const q = query(collection(db, 'partners'), where('partnerCode', '==', code));
-        const snap = await getDocs(q);
-        if (snap.empty) {
+        const res = await fetch(`https://kurnoolone.com/api/partners/validate-code?code=${encodeURIComponent(code)}`);
+        const data = await res.json();
+        if (!data?.exists) {
           unique = true;
         }
       } catch {
@@ -121,6 +123,7 @@ export default function PartnerProgramScreen({ navigation }: any) {
   };
 
   const handleRegisterPartner = async () => {
+    if (saving) return;
     if (!fullName.trim() || !phone.trim() || !upiId.trim()) {
       Alert.alert(
         language === 'en' ? 'Required Fields' : 'తప్పనిసరి వివరాలు',
@@ -131,7 +134,7 @@ export default function PartnerProgramScreen({ navigation }: any) {
       return;
     }
 
-    if (!upiId.includes('@')) {
+    if (!UPI_REGEX.test(upiId.trim())) {
       Alert.alert(
         language === 'en' ? 'Invalid UPI ID' : 'చెల్లని UPI ID',
         language === 'en'
@@ -154,10 +157,10 @@ export default function PartnerProgramScreen({ navigation }: any) {
     setSaving(true);
     try {
       const cleanPhone = phone.replace(/\D/g, '').slice(-10);
-      if (cleanPhone.length !== 10) {
+      if (!/^[6-9]\d{9}$/.test(cleanPhone)) {
         Alert.alert(
           language === 'en' ? 'Invalid Phone Number' : 'చెల్లని ఫోన్ నంబర్',
-          language === 'en' ? 'Please enter a valid 10-digit mobile number.' : 'దయచేసి సరైన 10 అంకెల మొబైల్ నంబర్‌ను నమోదు చేయండి.'
+          language === 'en' ? 'Please enter a valid 10-digit Indian mobile number.' : 'దయచేసి సరైన 10 అంకెల మొబైల్ నంబర్‌ను నమోదు చేయండి.'
         );
         setSaving(false);
         return;
@@ -442,7 +445,8 @@ export default function PartnerProgramScreen({ navigation }: any) {
                   />
                   <TouchableOpacity
                     onPress={async () => {
-                      if (!tempUpi.trim() || !tempUpi.includes('@')) {
+                      if (saving) return;
+                      if (!tempUpi.trim() || !UPI_REGEX.test(tempUpi.trim())) {
                         Alert.alert('Invalid UPI ID', 'Please enter a valid UPI ID (e.g. name@oksbi).');
                         return;
                       }
@@ -651,8 +655,8 @@ export default function PartnerProgramScreen({ navigation }: any) {
             <Ionicons name="alert-circle" size={16} color="#DC2626" />
             <Text style={{ fontSize: 11, color: '#991B1B', fontWeight: '700', flex: 1 }}>
               {language === 'en'
-                ? 'Zero-Cash Policy: Never collect cash. All subscriptions must be paid directly on Kurnool One app via online gateway.'
-                : 'నగదు స్వీకరణ నిషిద్ధం: వినియోగదారులు నేరుగా యాప్ ద్వారా మాత్రమే ఆన్‌లైన్ చెల్లింపులు చేయాలి.'}
+                ? 'Zero-Cash Policy: Never collect cash. All paid subscriptions must be purchased directly on kurnoolone.com via Razorpay.'
+                : 'నగదు స్వీకరణ నిషిద్ధం: వినియోగదారులు నేరుగా kurnoolone.com ద్వారా మాత్రమే ఆన్‌లైన్ చెల్లింపులు చేయాలి.'}
             </Text>
           </View>
         </View>
@@ -712,8 +716,8 @@ export default function PartnerProgramScreen({ navigation }: any) {
               </Text>
               <Text style={styles.kycNoticeText}>
                 {language === 'en'
-                  ? 'Your identity is authenticated via your verified phone number and bank-linked UPI ID. All payouts are sent directly to your UPI ID with an official 12-digit Bank UTR receipt.'
-                  : 'మీ ఫోన్ నంబర్ మరియు బ్యాంక్ లింక్డ్ UPI ID ద్వారా మీ గుర్తింపు సురక్షితంగా ధృవీకరించబడుతుంది. కమీషన్ నేరుగా మీ UPI ఖాతాకు జమ చేయబడుతుంది.'}
+                  ? 'Your partner account is linked to your signed-in Kurnool One account and bank-linked UPI ID. Eligible payouts (minimum ₹200 threshold) are settled monthly after a 7-day verification/refund window with a Bank UTR receipt.'
+                  : 'మీ పార్ట్‌నర్ ఖాతా మీ కర్నూలు వన్ ఖాతా మరియు బ్యాంక్ లింక్డ్ UPI ID తో అనుసంధానించబడుతుంది. కనీసం ₹200 పూర్తయిన తర్వాత 7 రోజుల ధృవీకరణ అనంతరం నెలవారీ UPI ద్వారా జమ చేయబడుతుంది.'}
               </Text>
             </View>
           </View>
@@ -767,7 +771,7 @@ export default function PartnerProgramScreen({ navigation }: any) {
             ⚠️ Important Payment & Cash Policy
           </Text>
           <Text style={{ fontSize: 11, color: '#7F1D1D', lineHeight: 16 }}>
-            All Kurnool One listing payments must be made ONLY inside the official Kurnool One App or Website via Razorpay. Kurnool One is NOT responsible if any Partner or individual collects cash or direct UPI transfers in our name.
+            All Kurnool One paid listing plans must be purchased ONLY on the official Kurnool One website (kurnoolone.com) via Razorpay. Kurnool One is NOT responsible if any Partner or individual collects cash or direct UPI transfers in our name.
           </Text>
         </View>
 
@@ -780,7 +784,7 @@ export default function PartnerProgramScreen({ navigation }: any) {
           </Text>
           <Text style={styles.faqQ}>When will I receive my commission payout?</Text>
           <Text style={styles.faqA}>
-            Commission payouts are settled monthly (after 1 month) directly to your registered UPI ID once the merchant's paid subscription is verified by the Kurnool One admin desk.
+            Commission payouts are settled monthly directly to your registered UPI ID once your verified balance reaches the ₹200 minimum payout threshold and clears the 7-day refund/verification window.
           </Text>
           <Text style={styles.faqQ}>Who can become a Kurnool One Partner?</Text>
           <Text style={styles.faqA}>

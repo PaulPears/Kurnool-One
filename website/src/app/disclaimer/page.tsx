@@ -1,10 +1,11 @@
 import React from 'react';
 import Link from 'next/link';
-import { AlertTriangle, ArrowLeft, ShieldCheck, Heart, Building, PhoneCall } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, Building } from 'lucide-react';
 
 export const metadata = {
   title: 'Legal Disclaimers | Kurnool One',
-  description: 'Official legal disclaimers, medical emergency notices, and directory platform policies for Kurnool One.',
+  description: 'Official legal disclaimers, non-affiliation statement, and directory platform policies for Kurnool One.',
+  alternates: { canonical: 'https://kurnoolone.com/disclaimer' },
 };
 
 export default function DisclaimerPage() {
@@ -68,6 +69,7 @@ export default function DisclaimerPage() {
               <p className="font-bold text-slate-900">M PAUL PEARS — Resident Grievance Officer, Kurnool One</p>
               <p>Email: <a href="mailto:kurnoolone1@gmail.com" className="text-blue-600 font-bold hover:underline">kurnoolone1@gmail.com</a></p>
               <p>Physical Address: 44-72-A2, Prakash Nagar, Kurnool, Andhra Pradesh – 518004, India</p>
+              <p>Response SLA: Acknowledged within 24 hours, resolved within 15 days.</p>
             </div>
           </section>
         </div>

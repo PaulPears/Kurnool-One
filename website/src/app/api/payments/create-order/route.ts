@@ -1,32 +1,44 @@
 import { NextRequest, NextResponse } from 'next/server';
 import Razorpay from 'razorpay';
-import { getAuth } from 'firebase-admin/auth';
-import { getAdminDb, FieldValue } from '@/config/firebaseAdmin';
+import { getAdminAuth, getAdminDb, FieldValue } from '@/config/firebaseAdmin';
 
-const PLAN_PRICES: Record<string, { amount: number; name: string }> = {
+const PLAN_PRICES: Record<string, { amount: number; name: string; targetType: 'business' | 'professional' }> = {
   // Primary Business Plans (synced with Mobile & Web UI)
-  biz_standard: { amount: 39900, name: 'Standard Business Listing (6 Months - ₹399)' },
-  biz_premium: { amount: 99900, name: 'Premium Featured Business (1 Year - ₹999)' },
+  biz_standard: { amount: 39900, name: 'Standard Business Listing (6 Months - ₹399)', targetType: 'business' },
+  biz_premium: { amount: 99900, name: 'Premium Featured Business (1 Year - ₹999)', targetType: 'business' },
 
   // Primary Professional Plans (synced with Mobile & Web UI: ₹199 / ₹499)
-  pro_standard: { amount: 19900, name: 'Standard Pro (6 Months - ₹199)' },
-  pro_premium: { amount: 49900, name: 'Elite Pro (1 Year - ₹499)' },
-  pro_elite: { amount: 49900, name: 'Elite Pro (1 Year - ₹499)' },
+  pro_standard: { amount: 19900, name: 'Standard Pro (6 Months - ₹199)', targetType: 'professional' },
+  pro_premium: { amount: 49900, name: 'Elite Pro (1 Year - ₹499)', targetType: 'professional' },
+  pro_elite: { amount: 49900, name: 'Elite Pro (1 Year - ₹499)', targetType: 'professional' },
 
   // Backward compatibility mappings
-  biz_monthly: { amount: 39900, name: 'Standard Business Listing (6 Months - ₹399)' },
-  biz_half_yearly: { amount: 39900, name: 'Standard Business Listing (6 Months - ₹399)' },
-  biz_yearly: { amount: 99900, name: 'Premium Featured Business (1 Year - ₹999)' },
-  pro_monthly: { amount: 19900, name: 'Standard Pro (6 Months - ₹199)' },
-  pro_half_yearly: { amount: 19900, name: 'Standard Pro (6 Months - ₹199)' },
-  pro_yearly: { amount: 49900, name: 'Elite Pro (1 Year - ₹499)' },
-  monthly: { amount: 39900, name: 'Standard Business Listing (6 Months - ₹399)' },
-  half_yearly: { amount: 39900, name: 'Standard Business Listing (6 Months - ₹399)' },
-  yearly: { amount: 99900, name: 'Premium Featured Business (1 Year - ₹999)' },
-  standard: { amount: 39900, name: 'Standard Business Listing (6 Months - ₹399)' },
-  verified: { amount: 39900, name: 'Standard Business Listing (6 Months - ₹399)' },
-  premium: { amount: 99900, name: 'Premium Featured Business (1 Year - ₹999)' },
+  biz_monthly: { amount: 39900, name: 'Standard Business Listing (6 Months - ₹399)', targetType: 'business' },
+  biz_half_yearly: { amount: 39900, name: 'Standard Business Listing (6 Months - ₹399)', targetType: 'business' },
+  biz_yearly: { amount: 99900, name: 'Premium Featured Business (1 Year - ₹999)', targetType: 'business' },
+  pro_monthly: { amount: 19900, name: 'Standard Pro (6 Months - ₹199)', targetType: 'professional' },
+  pro_half_yearly: { amount: 19900, name: 'Standard Pro (6 Months - ₹199)', targetType: 'professional' },
+  pro_yearly: { amount: 49900, name: 'Elite Pro (1 Year - ₹499)', targetType: 'professional' },
+  monthly: { amount: 39900, name: 'Standard Business Listing (6 Months - ₹399)', targetType: 'business' },
+  half_yearly: { amount: 39900, name: 'Standard Business Listing (6 Months - ₹399)', targetType: 'business' },
+  yearly: { amount: 99900, name: 'Premium Featured Business (1 Year - ₹999)', targetType: 'business' },
+  standard: { amount: 39900, name: 'Standard Business Listing (6 Months - ₹399)', targetType: 'business' },
+  verified: { amount: 39900, name: 'Standard Business Listing (6 Months - ₹399)', targetType: 'business' },
+  premium: { amount: 99900, name: 'Premium Featured Business (1 Year - ₹999)', targetType: 'business' },
 };
+
+// Sliding-window rate limiter per authenticated UID (prevents order creation spam)
+const uidOrderHits = new Map<string, { count: number; resetAt: number }>();
+function isOrderRateLimited(uid: string): boolean {
+  const now = Date.now();
+  const entry = uidOrderHits.get(uid);
+  if (!entry || now > entry.resetAt) {
+    uidOrderHits.set(uid, { count: 1, resetAt: now + 60_000 });
+    return false;
+  }
+  entry.count += 1;
+  return entry.count > 12;
+}
 
 export async function POST(req: NextRequest) {
   try {
@@ -39,15 +51,23 @@ export async function POST(req: NextRequest) {
         { status: 401 }
       );
     }
+
+    const adminDb = getAdminDb();
+    const adminAuth = getAdminAuth();
     let decoded;
     try {
-      // Ensure Admin app is initialized via getAdminDb() before calling getAuth()
-      getAdminDb();
-      decoded = await getAuth().verifyIdToken(idToken);
+      decoded = await adminAuth.verifyIdToken(idToken);
     } catch {
       return NextResponse.json(
         { success: false, error: 'Invalid or expired session. Please sign in again.' },
         { status: 401 }
+      );
+    }
+
+    if (isOrderRateLimited(decoded.uid)) {
+      return NextResponse.json(
+        { success: false, error: 'Too many payment attempts. Please wait a minute and try again.' },
+        { status: 429 }
       );
     }
 
@@ -63,36 +83,64 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const adminDb = getAdminDb();
+    if (targetBizId && targetProId) {
+      return NextResponse.json(
+        { success: false, error: 'Specify either a business or a professional listing, not both.' },
+        { status: 400 }
+      );
+    }
 
-    // Verify ownership of the target listing (if provided)
+    const plan = PLAN_PRICES[planId];
+
+    // Prevent cross-entity plan price arbitrage (e.g., applying ₹199 Pro plan to a ₹399 Business)
+    if (targetBizId && plan.targetType !== 'business') {
+      return NextResponse.json(
+        { success: false, error: 'Selected plan is only valid for professional profiles.' },
+        { status: 400 }
+      );
+    }
+    if (targetProId && plan.targetType !== 'professional') {
+      return NextResponse.json(
+        { success: false, error: 'Selected plan is only valid for business listings.' },
+        { status: 400 }
+      );
+    }
+
+    // Strict ownership verification (fail closed when listing ID is provided)
     if (targetBizId) {
       const bizSnap = await adminDb.collection('businesses').doc(targetBizId).get();
-      if (bizSnap.exists) {
-        const bizOwner = bizSnap.data()?.ownerUid;
-        if (bizOwner && bizOwner !== decoded.uid) {
-          return NextResponse.json(
-            { success: false, error: 'You do not have permission to pay for this business.' },
-            { status: 403 }
-          );
-        }
+      if (!bizSnap.exists) {
+        return NextResponse.json(
+          { success: false, error: 'Business listing not found.' },
+          { status: 404 }
+        );
+      }
+      const bizOwner = bizSnap.data()?.ownerUid;
+      if (!bizOwner || bizOwner !== decoded.uid) {
+        return NextResponse.json(
+          { success: false, error: 'You do not have permission to pay for this business.' },
+          { status: 403 }
+        );
       }
     }
     if (targetProId) {
       const proSnap = await adminDb.collection('professionals').doc(targetProId).get();
-      if (proSnap.exists) {
-        const proData = proSnap.data();
-        const proOwner = proData?.userId || proData?.ownerUid;
-        if (proOwner && proOwner !== decoded.uid) {
-          return NextResponse.json(
-            { success: false, error: 'You do not have permission to pay for this profile.' },
-            { status: 403 }
-          );
-        }
+      if (!proSnap.exists) {
+        return NextResponse.json(
+          { success: false, error: 'Professional profile not found.' },
+          { status: 404 }
+        );
+      }
+      const proData = proSnap.data();
+      const proOwner = proData?.userId || proData?.ownerUid;
+      if (!proOwner || proOwner !== decoded.uid) {
+        return NextResponse.json(
+          { success: false, error: 'You do not have permission to pay for this profile.' },
+          { status: 403 }
+        );
       }
     }
 
-    const plan = PLAN_PRICES[planId];
     const keyId = process.env.RAZORPAY_KEY_ID;
     const keySecret = process.env.RAZORPAY_KEY_SECRET;
 
@@ -123,21 +171,24 @@ export async function POST(req: NextRequest) {
         professionalId: targetProId,
         businessName: safeName,
         planId: planId,
+        targetType: plan.targetType,
         userId: decoded.uid,
       },
     });
     const orderId = order.id;
 
-    // Record order initiation in Firestore via Admin SDK (authoritative server record — fail closed)
-    await adminDb.collection('payments').add({
+    // Record order initiation in Firestore via Admin SDK (authoritative server record)
+    await adminDb.collection('payments').doc(orderId).set({
       orderId,
       userId: decoded.uid,
       businessId: targetBizId,
       professionalId: targetProId,
       businessName: safeName,
       planId,
+      targetType: plan.targetType,
       planName: plan.name,
       amount: plan.amount / 100,
+      amountPaise: plan.amount,
       currency: 'INR',
       status: 'created',
       phone: safePhone,

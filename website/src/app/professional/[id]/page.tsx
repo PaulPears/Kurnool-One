@@ -110,7 +110,6 @@ export default async function ProfessionalDetailPage({ params }: PageProps) {
       '@type': 'PostalAddress',
       addressLocality: 'Kurnool',
       addressRegion: 'Andhra Pradesh',
-      postalCode: '518001',
       addressCountry: 'IN',
     },
     ...(ratingCount > 0
@@ -130,7 +129,7 @@ export default async function ProfessionalDetailPage({ params }: PageProps) {
     <div className="min-h-screen bg-slate-100 py-8 sm:py-10">
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }}
       />
 
       <div className="max-w-4xl mx-auto px-4 sm:px-6 space-y-6">

@@ -21,7 +21,7 @@ export default function TermsScreen({ navigation }: any) {
       {/* Header */}
       <View style={styles.header}>
         <TouchableOpacity
-          onPress={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('Home'))}
+          onPress={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('Main', { screen: 'Home' }))}
           style={styles.backButton}
         >
           <Ionicons name="arrow-back" size={24} color="#0F172A" />
@@ -44,7 +44,7 @@ export default function TermsScreen({ navigation }: any) {
           {language === 'en' ? 'Terms of Service' : 'సేవా నిబంధనలు'}
         </Text>
         <Text style={styles.lastUpdated}>
-          {language === 'en' ? 'Last Updated: October 2026 • Effective for Kurnool One' : 'చివరిగా నవీకరించబడింది: అక్టోబర్ 2026'}
+          {language === 'en' ? 'Last Updated: December 2026 • Operated by M PAUL PEARS • Effective for Kurnool One' : 'చివరిగా నవీకరించబడింది: డిసెంబర్ 2026 • M PAUL PEARS'}
         </Text>
 
         {/* Notice Card */}
@@ -113,24 +113,36 @@ export default function TermsScreen({ navigation }: any) {
         {/* Section 5 */}
         <View style={styles.section}>
           <Text style={styles.sectionHeading}>
-            {language === 'en' ? '5. Subscriptions, Refunds & Cancellation' : '5. చందాలు, రీఫండ్ & రద్దు విధానం'}
+            {language === 'en' ? '5. Eligibility, IP, Paid Visibility & Refunds' : '5. అర్హత, చందాలు & రీఫండ్ విధానం'}
           </Text>
           <Text style={styles.bodyText}>
             {language === 'en'
-              ? 'Paid visibility plans — Business (₹399 / 6 months; ₹999 / 1 year) and Professional (₹199 / 6 months; ₹499 / 1 year) — are processed securely via Razorpay and activated digitally upon payment confirmation (no physical shipping applies). Subscriptions do not auto-renew. Once activated, fees are generally non-refundable except in cases of duplicate charge or verified technical activation failure reported within 7 days to kurnoolone1@gmail.com. Approved refunds are returned to the original payment method within 5–7 business days.'
-              : 'చెల్లింపు ప్లాన్‌లు — వ్యాపారం (₹399 / 6 నెలలు; ₹999 / 1 సంవత్సరం) మరియు ప్రొఫెషనల్స్ (₹199 / 6 నెలలు; ₹499 / 1 సంవత్సరం) — Razorpay ద్వారా సురక్షితంగా ప్రాసెస్ చేయబడతాయి. ఆటో-రెన్యూవల్ ఉండదు. డబుల్ పేమెంట్ లేదా సాంకేతిక లోపం జరిగితే 7 రోజులలోపు kurnoolone1@gmail.com కు తెలియజేస్తే 5–7 పనిదినాల్లో రీఫండ్ చేయబడుతుంది.'}
+              ? 'Users must be 18+ under the Indian Contract Act, 1872. By posting content, you confirm ownership and grant Kurnool One a revocable license to display your listing while active. Optional paid Business plans (₹399 / 6 months; ₹999 / 1 year) and Professional plans (₹199 / 6 months; ₹499 / 1 year) — inclusive of all applicable taxes, one-time with no auto-renewal — are managed securely on KurnoolOne.com via Razorpay. Duplicate charges or verified activation failures reported within 7 days to kurnoolone1@gmail.com are refunded in 5–7 business days.'
+              : 'వినియోగదారులు 18+ సంవత్సరాలు కలిగి ఉండాలి. ఐచ్ఛిక చెల్లింపు ప్లాన్‌లు (₹199–₹999, పన్నులతో కలిపి, ఆటో-రెన్యూవల్ లేదు) KurnoolOne.com ద్వారా Razorpay లో సురక్షితంగా నిర్వహించబడతాయి. 7 రోజులలోపు నివేదించిన డబుల్ ఛార్జీలకు 5–7 పనిదినాల్లో రీఫండ్ చేయబడుతుంది.'}
           </Text>
         </View>
 
         {/* Section 6 */}
-        <View style={[styles.section, { borderBottomWidth: 0 }]}>
+        <View style={styles.section}>
           <Text style={styles.sectionHeading}>
-            {language === 'en' ? '6. Jurisdiction & Operator Details' : '6. న్యాయ పరిధి & నిర్వాహకుల వివరాలు'}
+            {language === 'en' ? '6. Limitation of Liability & Indemnification' : '6. బాధ్యత పరిమితి & రక్షణ'}
           </Text>
           <Text style={styles.bodyText}>
             {language === 'en'
-              ? 'These terms are governed by the laws of India. Any disputes arising from the use of Kurnool One (Android App or KurnoolOne.com) shall be subject to the exclusive jurisdiction of the competent courts in Kurnool, Andhra Pradesh.\n\nOperated by: M PAUL PEARS (Kurnool One), 44-72-A2, Prakash Nagar, Kurnool, Andhra Pradesh – 518004, India.'
-              : 'ఈ నిబంధనలు భారతదేశ చట్టాలకు లోబడి ఉంటాయి. ఏదైనా వివాదం కర్నూలు, ఆంధ్రప్రదేశ్ కోర్టుల పరిధికి లోబడి ఉంటుంది.\n\nనిర్వాహకులు: M PAUL PEARS (Kurnool One), 44-72-A2, Prakash Nagar, Kurnool, Andhra Pradesh – 518004.'}
+              ? 'Kurnool One is provided "as-is" as an online intermediary. M PAUL PEARS (Kurnool One) is not liable for indirect/consequential damages or disputes between citizens and merchants; aggregate liability for any paid plan claim is capped at fees paid in the preceding 6 months. You agree to indemnify M PAUL PEARS against third-party claims arising from your listings or breach of these Terms.'
+              : 'కర్నూలు వన్ ఒక స్వతంత్ర మధ్యవర్తి వేదిక. వినియోగదారులు మరియు వ్యాపారుల మధ్య జరిగే వివాదాలకు M PAUL PEARS బాధ్యత వహించరు.'}
+          </Text>
+        </View>
+
+        {/* Section 7 */}
+        <View style={[styles.section, { borderBottomWidth: 0 }]}>
+          <Text style={styles.sectionHeading}>
+            {language === 'en' ? '7. Jurisdiction, Grievance Officer & Operator' : '7. న్యాయ పరిధి & నిర్వాహకుల వివరాలు'}
+          </Text>
+          <Text style={styles.bodyText}>
+            {language === 'en'
+              ? 'These terms are governed by the laws of India, with exclusive jurisdiction of competent courts in Kurnool, Andhra Pradesh.\n\nResident Grievance Officer (IT Rules 2021): M PAUL PEARS • Email: kurnoolone1@gmail.com (Acknowledged in 24h, resolved in 15 days)\nAddress: 44-72-A2, Prakash Nagar, Kurnool, Andhra Pradesh – 518004, India.'
+              : 'ఈ నిబంధనలు భారతదేశ చట్టాలకు మరియు కర్నూలు, ఆంధ్రప్రదేశ్ కోర్టుల పరిధికి లోబడి ఉంటాయి.\n\nఫిర్యాదుల అధికారి: M PAUL PEARS • kurnoolone1@gmail.com (24 గంటల్లో స్పందన, 15 రోజుల్లో పరిష్కారం).'}
           </Text>
         </View>
       </ScrollView>

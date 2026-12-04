@@ -34,21 +34,25 @@ export default function DirectoryScreen({ route, navigation }: any) {
   const [loading, setLoading] = useState<boolean>(true);
   const [showCategoryModal, setShowCategoryModal] = useState<boolean>(false);
 
-  // Preload counts on mount so tabs never display false 0
+  const activeTabRef = useRef(activeTab);
+  activeTabRef.current = activeTab;
+  const selectedCategoryRef = useRef(selectedCategory);
+  selectedCategoryRef.current = selectedCategory;
+  const searchQueryRef = useRef(searchQuery);
+  searchQueryRef.current = searchQuery;
+
+  // Consolidated initial preload for tab counts (avoids duplicate mount queries)
   useEffect(() => {
+    let active = true;
     Promise.all([
       fetchBusinesses('all', '').catch(() => []),
       fetchProfessionals('all', '').catch(() => []),
     ]).then(([bList, pList]) => {
-      if (activeTab === 'businesses') {
-        setBusinesses(bList);
-      } else {
-        setProfessionals(pList);
-      }
+      if (!active) return;
       setTotalBizCount(bList.length);
       setTotalProCount(pList.length);
-      setLoading(false);
     });
+    return () => { active = false; };
   }, []);
 
   useEffect(() => {
@@ -63,18 +67,33 @@ export default function DirectoryScreen({ route, navigation }: any) {
     }
   }, [route.params?.initialTab, route.params?.initialCategory, route.params?.timestamp]);
 
-  useEffect(() => {
-    loadData();
-  }, [selectedCategory, activeTab]);
+  const loadData = useCallback(async (forceRefresh = false) => {
+    setLoading(true);
+    try {
+      const currentTab = activeTabRef.current;
+      const currentCat = selectedCategoryRef.current;
+      const currentSearch = searchQueryRef.current;
+      if (currentTab === 'businesses') {
+        const data = await fetchBusinesses(currentCat, currentSearch, forceRefresh);
+        setBusinesses(data);
+      } else {
+        const data = await fetchProfessionals(currentCat, currentSearch, forceRefresh);
+        setProfessionals(data);
+      }
+    } catch (e) {
+      console.error(e);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
-  const selectedCategoryRef = useRef(selectedCategory);
-  selectedCategoryRef.current = selectedCategory;
-  const searchQueryRef = useRef(searchQuery);
-  searchQueryRef.current = searchQuery;
+  useEffect(() => {
+    loadData(false);
+  }, [selectedCategory, activeTab, loadData]);
 
   useFocusEffect(
     useCallback(() => {
-      loadData();
+      loadData(false);
       const backAction = () => {
         if (selectedCategoryRef.current !== 'all') {
           setSelectedCategory('all');
@@ -90,25 +109,8 @@ export default function DirectoryScreen({ route, navigation }: any) {
       };
       const backHandler = BackHandler.addEventListener('hardwareBackPress', backAction);
       return () => backHandler.remove();
-    }, [navigation])
+    }, [navigation, loadData])
   );
-
-  const loadData = async () => {
-    setLoading(true);
-    try {
-      if (activeTab === 'businesses') {
-        const data = await fetchBusinesses(selectedCategory, searchQuery);
-        setBusinesses(data);
-      } else {
-        const data = await fetchProfessionals(selectedCategory, searchQuery);
-        setProfessionals(data);
-      }
-    } catch (e) {
-      console.error(e);
-    } finally {
-      setLoading(false);
-    }
-  };
 
   const handleSearch = async (text: string) => {
     setSearchQuery(text);
@@ -130,7 +132,10 @@ export default function DirectoryScreen({ route, navigation }: any) {
   const handleWhatsApp = (phone: string) => {
     if (phone) {
       const cleanPhone = phone.replace(/[^0-9]/g, '');
-      const waNumber = cleanPhone.startsWith('91') ? cleanPhone : `91${cleanPhone}`;
+      const waNumber =
+        cleanPhone.length === 12 && cleanPhone.startsWith('91')
+          ? cleanPhone
+          : `91${cleanPhone.slice(-10)}`;
       Linking.openURL(`https://wa.me/${waNumber}?text=Hello, I found your listing on Kurnool One.`).catch(() => {});
     }
   };
@@ -290,7 +295,7 @@ export default function DirectoryScreen({ route, navigation }: any) {
         <FlatList
           data={businesses}
           keyExtractor={item => item.id}
-          refreshControl={<RefreshControl refreshing={loading} onRefresh={loadData} colors={['#2563EB']} />}
+          refreshControl={<RefreshControl refreshing={loading} onRefresh={() => loadData(true)} colors={['#2563EB']} />}
           contentContainerStyle={{ padding: 16, paddingBottom: 100 }}
           showsVerticalScrollIndicator={false}
           renderItem={({ item }) => {
@@ -409,7 +414,7 @@ export default function DirectoryScreen({ route, navigation }: any) {
         <FlatList
           data={professionals}
           keyExtractor={item => item.id}
-          refreshControl={<RefreshControl refreshing={loading} onRefresh={loadData} colors={['#0D9488']} />}
+          refreshControl={<RefreshControl refreshing={loading} onRefresh={() => loadData(true)} colors={['#0D9488']} />}
           contentContainerStyle={{ padding: 16, paddingBottom: 100 }}
           showsVerticalScrollIndicator={false}
           renderItem={({ item }) => {

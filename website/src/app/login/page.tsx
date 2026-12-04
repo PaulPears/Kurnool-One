@@ -45,7 +45,11 @@ function GoogleIcon() {
 function LoginFormContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const returnUrl = searchParams.get('returnUrl') || '/';
+  const rawReturnUrl = (searchParams.get('returnUrl') || '').trim();
+  const returnUrl =
+    rawReturnUrl.startsWith('/') && !rawReturnUrl.startsWith('//') && !rawReturnUrl.includes('://')
+      ? rawReturnUrl
+      : '/';
 
   const {
     user,

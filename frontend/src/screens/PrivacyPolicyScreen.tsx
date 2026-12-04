@@ -22,7 +22,7 @@ export default function PrivacyPolicyScreen({ navigation }: any) {
       {/* Header */}
       <View style={styles.header}>
         <TouchableOpacity
-          onPress={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('Home'))}
+          onPress={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('Main', { screen: 'Home' }))}
           style={styles.backButton}
         >
           <Ionicons name="arrow-back" size={24} color="#0F172A" />
@@ -96,10 +96,10 @@ export default function PrivacyPolicyScreen({ navigation }: any) {
           <View style={styles.bulletItem}>
             <Text style={styles.bulletDot}>•</Text>
             <Text style={styles.bulletText}>
-              <Text style={{ fontWeight: '700' }}>{language === 'en' ? 'App Permissions & Partner UPI: ' : 'యాప్ అనుమతులు & UPI: '}</Text>
+              <Text style={{ fontWeight: '700' }}>{language === 'en' ? 'App Permissions, Push & Partner UPI: ' : 'యాప్ అనుమతులు, పుష్ & UPI: '}</Text>
               {language === 'en'
-                ? 'Optional Camera/Gallery (uploading listing & bazaar photos), optional Location (nearby businesses), Push Notifications (lead alerts), and optional Partner Program UPI ID (strictly for referral commission payouts).'
-                : 'ఫోటో అప్‌లోడ్ కోసం కెమెరా/గ్యాలరీ, సమీప సేవల కోసం లొకేషన్, నోటిఫికేషన్లు మరియు పార్ట్‌నర్ కమిషన్ చెల్లింపుల కోసం UPI ID.'}
+                ? 'Optional Camera/Gallery (uploading listing & bazaar photos), optional Push Notification token (Expo Push & Firebase Cloud Messaging for alerts), and optional Partner Program UPI ID (strictly for referral commission payouts). Kurnool One does NOT collect background GPS location.'
+                : 'ఫోటో అప్‌లోడ్ కోసం కెమెరా/గ్యాలరీ, అలర్ట్‌ల కోసం పుష్ నోటిఫికేషన్ టోకెన్ మరియు పార్ట్‌నర్ కమిషన్ చెల్లింపుల కోసం UPI ID మాత్రమే.'}
             </Text>
           </View>
         </View>
@@ -117,15 +117,15 @@ export default function PrivacyPolicyScreen({ navigation }: any) {
           </Text>
         </View>
 
-        {/* Section 2B: Advertising & Third-Party SDKs */}
+        {/* Section 2B: Third-Party Service Providers */}
         <View style={styles.section}>
           <Text style={styles.sectionHeading}>
-            {language === 'en' ? '2B. Advertising (Google AdMob) & Analytics' : '2B. ప్రకటనలు (Google AdMob)'}
+            {language === 'en' ? '2B. Third-Party Services (Firebase, Expo Push, AdMob & Razorpay)' : '2B. థర్డ్-పార్టీ సేవలు (Firebase, AdMob & Razorpay)'}
           </Text>
           <Text style={styles.bodyText}>
             {language === 'en'
-              ? 'Kurnool One displays ads served by Google AdMob to keep the citizen directory free. Google AdMob may collect device identifiers (such as Android Advertising ID), approximate location, and ad interaction data in accordance with Google’s Privacy Policy. You can reset or limit ad personalization anytime in your Android device Settings → Google → Ads.'
-              : 'పౌరులకు డైరెక్టరీ ఉచితంగా అందించడానికి కర్నూలు వన్ Google AdMob ప్రకటనలను చూపుతుంది. మీరు మీ ఫోన్ సెట్టింగ్స్‌లో ప్రకటనల వ్యక్తిగతీకరణను నియంత్రించవచ్చు.'}
+              ? '• Google Firebase (Auth, Firestore, Storage): Securely hosts accounts, listings, and uploaded photos over HTTPS.\n• Expo Push Service & Firebase Cloud Messaging: Delivers optional device push alerts using your push token.\n• Google AdMob (Android App): Displays ads using Android Advertising ID to keep the citizen directory free. You can limit ad personalization in Android Settings → Google → Ads.\n• Razorpay Software Pvt. Ltd. (KurnoolOne.com): Processes optional paid visibility plans on our website. Kurnool One never collects or stores card numbers, CVV, or UPI PINs.'
+              : 'కర్నూలు వన్ డేటా నిల్వ కోసం Google Firebase, నోటిఫికేషన్ల కోసం Expo/FCM, ప్రకటనల కోసం Google AdMob మరియు వెబ్‌సైట్ చెల్లింపుల కోసం Razorpay సేవలను ఉపయోగిస్తుంది.'}
           </Text>
         </View>
 
@@ -148,8 +148,8 @@ export default function PrivacyPolicyScreen({ navigation }: any) {
           </Text>
           <Text style={styles.bodyText}>
             {language === 'en'
-              ? 'In accordance with India DPDP Act 2023 and Google Play Store policies, you have complete ownership of your personal data:'
-              : 'మీ వ్యక్తిగత డేటాను ఎప్పుడైనా పూర్తిగా తొలగించుకునే హక్కు మీకు ఉంది:'}
+              ? 'Under India’s DPDP Act 2023 (for users aged 18+), you have the right to access/correct data, withdraw consent, nominate a representative, and permanently erase your account. Statutory payment invoices & partner payout ledgers are retained only as required by Indian tax law:'
+              : 'భారత DPDP చట్టం 2023 ప్రకారం, మీ వ్యక్తిగత డేటాను సవరించుకునే, సమ్మతిని ఉపసంహరించుకునే మరియు ఎప్పుడైనా పూర్తిగా తొలగించుకునే హక్కు మీకు ఉంది:'}
           </Text>
           <View style={styles.bulletItem}>
             <Text style={styles.bulletDot}>•</Text>
@@ -184,6 +184,7 @@ export default function PrivacyPolicyScreen({ navigation }: any) {
           </Text>
           <Text style={styles.bodyText}>Email: kurnoolone1@gmail.com</Text>
           <Text style={styles.bodyText}>Address: 44-72-A2, Prakash Nagar, Kurnool, Andhra Pradesh – 518004</Text>
+          <Text style={styles.bodyText}>Response SLA: Acknowledged within 24 hours, resolved within 15 days (IT Rules 2021).</Text>
         </View>
       </ScrollView>
     </SafeAreaView>

@@ -1,10 +1,11 @@
 import React from 'react';
 import Link from 'next/link';
-import { ShieldCheck, Lock, ArrowLeft, Eye, FileText, Phone, Trash2 } from 'lucide-react';
+import { ShieldCheck, Lock, ArrowLeft, Eye, FileText, Trash2 } from 'lucide-react';
 
 export const metadata = {
   title: 'Privacy Policy | Kurnool One',
   description: 'Privacy Policy and Data Protection practices for Kurnool One mobile app and website under India DPDP Act 2023.',
+  alternates: { canonical: 'https://kurnoolone.com/privacy' },
 };
 
 export default function PrivacyPolicyPage() {
@@ -24,11 +25,11 @@ export default function PrivacyPolicyPage() {
           <div className="space-y-2 border-b border-slate-100 pb-6">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-50 text-blue-800 text-xs font-bold">
               <ShieldCheck className="w-4 h-4 text-blue-600" />
-              <span>Legal & Privacy Compliance</span>
+              <span>Legal &amp; DPDP Act 2023 Compliance</span>
             </div>
             <h1 className="text-3xl font-black text-slate-900 tracking-tight">Privacy Policy</h1>
             <p className="text-xs text-slate-500">
-              Last Updated: December 2026 • Operated by <strong className="text-slate-700">M PAUL PEARS</strong> • Effective for Kurnool One Android App and KurnoolOne.com
+              Last Updated: December 2026 • Data Fiduciary: <strong className="text-slate-700">M PAUL PEARS (Kurnool One)</strong> • Effective for Kurnool One Android App and KurnoolOne.com
             </p>
           </div>
 
@@ -40,98 +41,101 @@ export default function PrivacyPolicyPage() {
             </p>
           </div>
 
-          {/* Section 1: Overview */}
+          {/* Section 1: Data Fiduciary Notice & Information Collected */}
           <section className="space-y-3">
             <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
               <Eye className="w-5 h-5 text-blue-600" />
-              1. Information We Collect (Mobile App &amp; Website)
+              1. Information We Collect &amp; Purpose (DPDP Act 2023 Notice)
             </h2>
             <p className="text-sm text-slate-600 leading-relaxed">
-              We collect only the information necessary to provide local city directory services, verify shop owners and skilled professionals, and facilitate direct contact on both the <strong>Kurnool One Android App</strong> and <strong>KurnoolOne.com</strong>:
+              We process personal data strictly on the basis of your explicit consent and only to deliver local city directory services, verify businesses and skilled professionals, and enable direct resident-to-merchant communication across the <strong>Kurnool One Android App</strong> and <strong>KurnoolOne.com</strong>:
             </p>
             <ul className="list-disc pl-5 space-y-2 text-xs text-slate-600 leading-relaxed">
               <li>
-                <strong>Account &amp; Identity Data (App &amp; Website):</strong> Mobile phone number (OTP verification), Google Sign-In / email address, display name, and optional <strong>Partner Program UPI ID</strong> (voluntarily provided by referral partners solely for commission payouts).
+                <strong>Account &amp; Identity Data:</strong> Google Sign-In profile (name, email address, profile photo) or Email/Password credentials, voluntarily entered contact mobile numbers (for listings, inquiries, or partner profiles), and optional <strong>Partner Program UPI ID</strong> (used strictly for verified commission payouts).
               </li>
               <li>
-                <strong>Business, Professional &amp; Community Listing Data (App &amp; Website):</strong> Storefront names, trade categories, operational hours, addresses, photos, service areas, consultation fees, offers, Kurnool Bazaar classifieds, and rental listings submitted for public display.
+                <strong>Public Directory &amp; Community Submissions:</strong> Storefront names, trade categories, operating hours, addresses, photos, service areas, consultation rates, offers, Kurnool Bazaar classifieds, rental listings, and city update submissions you choose to publish.
               </li>
               <li>
-                <strong>Mobile App Permissions &amp; Device Data (Android App Only):</strong> Optional <strong>Camera &amp; Photo Gallery</strong> access (when uploading listing/offer/bazaar photos), optional <strong>Approximate/Precise Location</strong> (for nearby listings), <strong>Push Notifications</strong> via Firebase Cloud Messaging (lead alerts &amp; city updates), Android Advertising ID (via Google AdMob), and anonymous crash diagnostics.
+                <strong>Mobile App Device &amp; Permission Data (Android App):</strong> Optional <strong>Camera &amp; Photo Library</strong> access (only when you choose to upload photos), <strong>Push Notification Token</strong> (`expoPushToken` via Firebase Cloud Messaging &amp; Expo Push Service for alerts and announcements), Android Advertising ID (via Google AdMob), and anonymous crash diagnostics. Kurnool One does <strong>not</strong> track background GPS location.
               </li>
               <li>
-                <strong>Website Session Data (KurnoolOne.com Only):</strong> Browser <code>localStorage</code> and essential session cookies strictly for Firebase Authentication state and UI preferences. The website does not use third-party behavioral ad-tracking cookies.
+                <strong>Website Session Data (KurnoolOne.com):</strong> Essential browser storage and session tokens solely for Firebase Authentication and language preference. We do not use third-party behavioral ad-tracking cookies on the website.
               </li>
             </ul>
           </section>
 
-          {/* Section 2: Zero SMS Permission Policy */}
+          {/* Section 2: Zero SMS & Zero Background Location Policy */}
           <section className="space-y-3 p-5 rounded-2xl bg-blue-50/50 border border-blue-200">
             <h2 className="text-lg font-bold text-blue-950 flex items-center gap-2">
               <Lock className="w-5 h-5 text-blue-600" />
-              2. Zero SMS Permission Policy (Play Store Compliant)
+              2. Strict Permission Minimization (Google Play Compliant)
             </h2>
             <p className="text-xs text-blue-900 leading-relaxed">
-              In strict accordance with Google Play Developer Policy on Sensitive Permissions, Kurnool One <strong>DOES NOT request or declare dangerous SMS permissions</strong> (such as <code>READ_SMS</code> or <code>RECEIVE_SMS</code>).
-            </p>
-            <p className="text-xs text-blue-900 leading-relaxed">
-              For phone OTP verification, Kurnool One relies solely on Google Play Services native <strong>SMS Retriever API</strong>. The app cannot read your inbox, private messages, or any SMS unrelated to the Kurnool One one-time login code.
+              Kurnool One <strong>DOES NOT request dangerous SMS permissions</strong> (<code>READ_SMS</code>, <code>RECEIVE_SMS</code>), call logs, contacts, or background GPS location permissions. Authentication uses Google Sign-In and Email/Password via Firebase Authentication.
             </p>
           </section>
 
-          {/* Section 3: Account Roles & Listing Verification */}
+          {/* Section 3: Your Rights Under India's DPDP Act 2023 */}
           <section className="space-y-3">
             <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
               <FileText className="w-5 h-5 text-blue-600" />
-              3. Account Roles &amp; Listing Verification
+              3. Your Rights Under India’s DPDP Act 2023 &amp; Children’s Privacy
             </h2>
-            <p className="text-sm text-slate-600 leading-relaxed">
-              To maintain high directory trust across both the Android App and Website, Kurnool One distinguishes between Citizen accounts, commercial Business listings, and individual Professional profiles:
-            </p>
-            <ul className="list-disc pl-5 space-y-1 text-xs text-slate-600">
-              <li>Eligible users may maintain a Citizen profile, a commercial Business listing, an individual Professional profile, or both under the same verified account if they legitimately operate both.</li>
-              <li>All commercial establishments must list under Business, and solo specialists (Doctors, Advocates, Technicians, Freelancers) must list under Professional.</li>
-              <li>Listings are subject to moderation and verification to prevent impersonation or spam.</li>
+            <ul className="list-disc pl-5 space-y-1.5 text-xs text-slate-600 leading-relaxed">
+              <li><strong>Right to Access &amp; Correction (Sec. 11–12):</strong> You may view, edit, or update your profile and directory listings directly in your account dashboard or by emailing <a href="mailto:kurnoolone1@gmail.com" className="text-blue-600 hover:underline">kurnoolone1@gmail.com</a>.</li>
+              <li><strong>Right to Withdraw Consent (Sec. 6(4)):</strong> You may revoke push notification permissions in Android device settings or withdraw account consent at any time by deleting your account.</li>
+              <li><strong>Right to Erasure (Sec. 12(3)):</strong> You may request permanent deletion of your account and personal data at any time.</li>
+              <li><strong>Right to Grievance Redressal &amp; Nomination (Sec. 13–14):</strong> You may lodge a grievance with our Resident Grievance Officer below or nominate another individual to exercise your data rights in the event of incapacity or death by emailing our Grievance Officer.</li>
+              <li><strong>Children’s Privacy (Sec. 9):</strong> Kurnool One is intended for users aged <strong>18 years and above</strong>. We do not knowingly collect personal data from children under 18 without verifiable parental consent; if identified, such data is promptly erased.</li>
             </ul>
           </section>
 
-          {/* Section 4: Data Retention & Deletion */}
+          {/* Section 4: Data Retention & Account Deletion */}
           <section className="space-y-3">
             <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
               <Trash2 className="w-5 h-5 text-blue-600" />
-              4. Data Retention & Account Erasure
+              4. Data Retention &amp; Account Erasure
             </h2>
             <p className="text-sm text-slate-600 leading-relaxed">
-              In compliance with India’s <strong>Digital Personal Data Protection (DPDP) Act 2023</strong> and Google Play Account Deletion requirements, users may delete their account and associated data at any time:
+              We retain active account and directory data while your account remains active. You may delete your account and associated personal data at any time:
             </p>
-            <ul className="list-disc pl-5 space-y-1 text-xs text-slate-600">
-              <li>Directly inside the mobile app: <code>Profile &gt; Settings &gt; Delete Account</code>.</li>
-              <li>Public Web Portal: Via our public deletion tool at <Link href="/delete-account" className="text-blue-600 font-bold hover:underline">kurnoolone.com/delete-account</Link>.</li>
+            <ul className="list-disc pl-5 space-y-1.5 text-xs text-slate-600 leading-relaxed">
+              <li><strong>In-App Instant Erasure:</strong> <code>Profile &gt; Settings &gt; Delete Account &amp; Erase All Data</code> (permanently deletes your Firebase Auth login, profile, and listings immediately).</li>
+              <li><strong>Public Web Portal:</strong> Via <Link href="/delete-account" className="text-blue-600 font-bold hover:underline">kurnoolone.com/delete-account</Link> (signed-in users can erase immediately; unauthenticated requests are verified and permanently purged within 7–30 days).</li>
+              <li><strong>Statutory Exception:</strong> Subscription payment invoices (<code>payments</code>, <code>subscriptions</code>) and Partner payout ledgers (<code>partner_ledger</code>) are retained solely as required by Indian tax, accounting, and audit regulations.</li>
             </ul>
           </section>
 
-          {/* Section 5: Advertising & Payment Processors */}
+          {/* Section 5: Third-Party Service Providers */}
           <section className="space-y-3">
-            <h2 className="text-lg font-bold text-slate-900">5. Third-Party Services (Google AdMob &amp; Razorpay)</h2>
+            <h2 className="text-lg font-bold text-slate-900">5. Third-Party Service Providers &amp; Data Processors</h2>
             <ul className="list-disc pl-5 space-y-1.5 text-xs text-slate-600 leading-relaxed">
               <li>
-                <strong>Advertising (Google AdMob):</strong> The Kurnool One Android app displays ads served by Google AdMob, which may collect device advertising identifiers (Advertising ID) and approximate location to serve relevant ads in accordance with Google’s Privacy Policy.
+                <strong>Google Firebase (Authentication, Cloud Firestore, Cloud Storage &amp; Hosting):</strong> Securely hosts user accounts, directory listings, and uploaded media over encrypted HTTPS connections.
               </li>
               <li>
-                <strong>Payment Processing (Razorpay):</strong> Paid listing subscriptions are processed securely by Razorpay Software Pvt. Ltd. Kurnool One does <strong>not</strong> store your credit/debit card numbers, CVV, or UPI PINs on our servers.
+                <strong>Expo Push Service &amp; Firebase Cloud Messaging (FCM):</strong> Delivers optional push notifications to Android devices using device push tokens (`expoPushToken`).
+              </li>
+              <li>
+                <strong>Google AdMob (Android App Only):</strong> Serves in-app advertisements and may process Android Advertising ID and device diagnostics under Google’s Privacy Policy.
+              </li>
+              <li>
+                <strong>Razorpay Software Pvt. Ltd. (Website Subscriptions):</strong> Processes paid business and professional listing subscriptions securely on KurnoolOne.com. Kurnool One never collects or stores your card numbers, CVV, or UPI PINs.
               </li>
             </ul>
           </section>
 
           {/* Section 6: Grievance Officer */}
           <section className="space-y-3 border-t border-slate-100 pt-6">
-            <h2 className="text-base font-bold text-slate-900">6. Grievance Officer (IT Rules 2021)</h2>
+            <h2 className="text-base font-bold text-slate-900">6. Grievance Officer (IT Rules 2021 &amp; DPDP Act 2023)</h2>
             <div className="text-xs text-slate-600 space-y-1 bg-slate-50 p-4 rounded-xl border border-slate-200">
               <p><strong>Officer:</strong> M PAUL PEARS (Resident Grievance Officer)</p>
               <p><strong>Entity:</strong> Kurnool One Platform (Operated by M PAUL PEARS)</p>
               <p><strong>Address:</strong> 44-72-A2, Prakash Nagar, Kurnool, Andhra Pradesh – 518004, India</p>
               <p><strong>Email:</strong> <a href="mailto:kurnoolone1@gmail.com" className="text-blue-600 hover:underline">kurnoolone1@gmail.com</a></p>
-              <p><strong>Response Turnaround:</strong> Acknowledged within 24 hours, resolved within 15 days.</p>
+              <p><strong>Response SLA:</strong> Acknowledged within 24 hours, resolved within 15 days.</p>
             </div>
           </section>
         </div>

@@ -93,8 +93,9 @@ export default function PartnerProgramPage() {
       for (let i = 0; i < 4; i++) suffix += chars[Math.floor(Math.random() * chars.length)];
       const candidate = `KNL-${suffix}`;
       try {
-        const snap = await getDocs(query(collection(db, 'partners'), where('partnerCode', '==', candidate), limit(1)));
-        if (snap.empty) return candidate;
+        const res = await fetch(`/api/partners/validate-code?code=${encodeURIComponent(candidate)}`);
+        const data = await res.json();
+        if (!data?.exists) return candidate;
       } catch {
         return candidate;
       }
@@ -102,9 +103,11 @@ export default function PartnerProgramPage() {
     return `KNL-${Math.floor(1000 + Math.random() * 9000)}`;
   };
 
+  const UPI_REGEX = /^[a-zA-Z0-9._-]{2,256}@[a-zA-Z]{2,64}$/;
+
   const handleActivatePartner = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!user?.uid) return;
+    if (!user?.uid || savingPartner) return;
     setPartnerErr('');
     setPartnerMsg('');
 
@@ -117,7 +120,7 @@ export default function PartnerProgramPage() {
       setPartnerErr('Please enter your Full Name, a valid 10-digit Mobile Number, and your UPI ID.');
       return;
     }
-    if (!cleanUpi.includes('@')) {
+    if (!UPI_REGEX.test(cleanUpi)) {
       setPartnerErr('Please enter a valid UPI ID (e.g. name@okaxis or 9876543210@ybl).');
       return;
     }
@@ -159,7 +162,7 @@ export default function PartnerProgramPage() {
 
   const handleUpdateProfile = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!user?.uid) return;
+    if (!user?.uid || savingPartner) return;
     setPartnerErr('');
     setPartnerMsg('');
 
@@ -172,7 +175,7 @@ export default function PartnerProgramPage() {
       setPartnerErr('Full Name and a valid 10-digit Mobile Number are required.');
       return;
     }
-    if (cleanUpi && !cleanUpi.includes('@')) {
+    if (cleanUpi && !UPI_REGEX.test(cleanUpi)) {
       setPartnerErr('Please enter a valid UPI ID (e.g. name@okaxis).');
       return;
     }

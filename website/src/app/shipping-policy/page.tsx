@@ -5,6 +5,7 @@ import { Truck, ArrowLeft, Zap, Mail, Phone, MapPin, ShieldCheck } from 'lucide-
 export const metadata = {
   title: 'Shipping & Service Delivery Policy | Kurnool One',
   description: 'Digital service delivery and shipping policy for Kurnool One paid business and professional directory listings.',
+  alternates: { canonical: 'https://kurnoolone.com/shipping-policy' },
 };
 
 export default function ShippingPolicyPage() {

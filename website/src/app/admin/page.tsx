@@ -74,7 +74,11 @@ import {
   query,
   orderBy,
   limit,
+  startAfter,
+  getCountFromServer,
   where,
+  type QueryDocumentSnapshot,
+  type DocumentData,
 } from 'firebase/firestore';
 import {
   MASTER_CATEGORIES,
@@ -96,7 +100,6 @@ import {
   HouseRentalItem,
   MarketplaceItem,
   OfferItem,
-  fetchOffers,
   fetchAllOffersAdmin,
   uploadMediaFile,
 } from '@/services/directoryService';
@@ -197,9 +200,23 @@ export default function DedicatedAdminConsole() {
   const [leadSearch, setLeadSearch] = useState('');
   const ADMIN_PAGE_SIZE = 25;
   const [visibleCounts, setVisibleCounts] = useState<Record<string, number>>({});
+  const [overviewCounts, setOverviewCounts] = useState<Record<string, number>>({});
+  const [hasMoreServer, setHasMoreServer] = useState<Record<string, boolean>>({});
+  const [loadingMoreKey, setLoadingMoreKey] = useState<string | null>(null);
+  const loadedTabsRef = React.useRef<Set<string>>(new Set());
+  const cursorsRef = React.useRef<Record<string, QueryDocumentSnapshot<DocumentData> | null>>({});
   const getVisibleCount = (key: string) => visibleCounts[key] || ADMIN_PAGE_SIZE;
-  const loadMoreRows = (key: string) =>
+  const loadMoreRows = async (key: AdminTab) => {
     setVisibleCounts((prev) => ({ ...prev, [key]: (prev[key] || ADMIN_PAGE_SIZE) + ADMIN_PAGE_SIZE }));
+    if (hasMoreServer[key] && cursorsRef.current[key]) {
+      setLoadingMoreKey(key);
+      try {
+        await loadTabData(key, true);
+      } finally {
+        setLoadingMoreKey(null);
+      }
+    }
+  };
   const [payoutModalPartner, setPayoutModalPartner] = useState<any | null>(null);
   const [referralsModalPartner, setReferralsModalPartner] = useState<any | null>(null);
   const [payoutUtr, setPayoutUtr] = useState('');
@@ -425,247 +442,260 @@ export default function DedicatedAdminConsole() {
     setTimeout(() => setToastMessage(null), 3500);
   };
 
-  // ─── LOAD DATA FROM FIRESTORE ──────────────────────────────────────────────
-  const loadData = async () => {
-    setRefreshing(true);
+  // ─── LIGHTWEIGHT OVERVIEW COUNTS (getCountFromServer: ~1 read per 1,000 docs) ───
+  const loadOverviewCounts = async () => {
+    const countOf = async (colName: string): Promise<number> => {
+      try {
+        const snap = await getCountFromServer(collection(db, colName));
+        return snap.data().count;
+      } catch {
+        return 0;
+      }
+    };
+    const [
+      bizC,
+      proC,
+      placesC,
+      worshipC,
+      leadsC,
+      offersC,
+      marketC,
+      rentalsC,
+      newsC,
+      partnersC,
+      subsC,
+      usersC,
+      delC,
+      reportsC,
+    ] = await Promise.all([
+      countOf('businesses'),
+      countOf('professionals'),
+      countOf('places'),
+      countOf('places_of_worship'),
+      countOf('leads'),
+      countOf('promotions'),
+      countOf('marketplace'),
+      countOf('house_rentals'),
+      countOf('news'),
+      countOf('partners'),
+      countOf('subscriptions'),
+      countOf('users'),
+      countOf('deletion_requests'),
+      countOf('reports'),
+    ]);
+    setOverviewCounts({
+      businesses: bizC,
+      professionals: proC,
+      places: placesC,
+      worship: worshipC,
+      leads: leadsC,
+      hot_deals: offersC,
+      marketplace: marketC,
+      house_rentals: rentalsC,
+      news: newsC,
+      partners: partnersC,
+      subscriptions: subsC,
+      users: usersC,
+      deletion_requests: delC,
+      reported_content: reportsC,
+    });
+  };
+
+  // ─── LAZY PER-TAB FIRESTORE LOADER WITH TRUE startAfter(25) CURSOR PAGINATION ───
+  const loadTabData = async (tab: AdminTab, append = false) => {
+    if (!append) setRefreshing(true);
     try {
-      // 1. Businesses (capped for Firestore quota safety)
-      const bizSnap = await getDocs(query(collection(db, 'businesses'), limit(300)));
-      const bizList: BusinessItem[] = [];
-      bizSnap.forEach((d) => {
-        bizList.push({ id: d.id, ...d.data() } as BusinessItem);
-      });
-      setBusinesses(bizList);
+      const cursor = append ? cursorsRef.current[tab] : null;
 
-      // 2. Professionals
-      const proSnap = await getDocs(query(collection(db, 'professionals'), limit(300)));
-      const proList: ProfessionalItem[] = [];
-      proSnap.forEach((d) => {
-        proList.push({ id: d.id, ...d.data() } as ProfessionalItem);
-      });
-      setProfessionals(proList);
-
-      // 3. Places
-      const placeSnap = await getDocs(query(collection(db, 'places'), limit(300)));
-      const placeList: PlaceItem[] = [];
-      placeSnap.forEach((d) => {
-        placeList.push({ id: d.id, ...d.data() } as PlaceItem);
-      });
-      setPlaces(placeList);
-
-      // 4. Worship Places
-      const worshipSnap = await getDocs(query(collection(db, 'places_of_worship'), limit(300)));
-      const worshipList: PlaceItem[] = [];
-      worshipSnap.forEach((d) => {
-        worshipList.push({ id: d.id, ...d.data() } as PlaceItem);
-      });
-      setWorshipPlaces(worshipList);
-
-      // 5. Platform Leads
-      try {
-        const leadsData = await fetchPlatformLeads(200);
-        setLeads(leadsData);
-      } catch (e) { console.warn('Could not load leads:', e); }
-
-      // 7. Dynamic Categories
-      try {
-        const catSnap = await getDocs(collection(db, 'categories'));
-        if (!catSnap.empty) {
-          const items = catSnap.docs.map(d => ({ id: d.id, ...d.data() } as CategoryItem));
-          setCategoriesList(items);
-        }
-      } catch (e) { console.warn('Could not load categories:', e); }
-
-      // 8. Broadcast Notifications
-      try {
-        const notifData = await fetchBroadcastNotifications();
-        setNotificationsList(notifData);
-      } catch (e) { console.warn('Could not load notifications:', e); }
-
-      // 9. News Stories & Citizen Submissions
-      try {
-        const newsSnap = await getDocs(query(collection(db, 'news'), limit(50)));
-        const items = newsSnap.docs.map(d => ({ id: d.id, ...d.data() } as NewsItem));
-        setNewsList(items);
-      } catch (e) { console.warn('Could not load news:', e); }
-
-      // 11. House Rentals
-      try {
-        const rentSnap = await getDocs(query(collection(db, 'house_rentals'), limit(100)));
-        const items = rentSnap.docs.map(d => ({ id: d.id, ...d.data() } as HouseRentalItem));
-        setRentalsList(items);
-      } catch (e) { console.warn('Could not load house rentals:', e); }
-
-      // 11b. Account Deletion Requests (DPDP Act 2023 & Google Play compliance)
-      try {
-        const delSnap = await getDocs(query(collection(db, 'deletion_requests'), limit(100)));
-        setDeletionRequestsList(delSnap.docs.map(d => ({ id: d.id, ...d.data() })));
-      } catch (e) { console.warn('Could not load deletion requests:', e); }
-
-      // 12. Marketplace Items
-      try {
-        const marketSnap = await getDocs(query(collection(db, 'marketplace'), limit(100)));
-        const items = marketSnap.docs.map(d => ({ id: d.id, ...d.data() } as MarketplaceItem));
-        setMarketplaceList(items);
-      } catch (e) { console.warn('Could not load marketplace:', e); }
-
-      // 13. Partner Program & Payouts
-      try {
-        const partnerSnap = await getDocs(query(collection(db, 'partners'), limit(300)));
-        const pItems = partnerSnap.docs.map(d => ({ id: d.id, ...d.data() }));
-        setPartnersList(pItems);
-      } catch (e) { console.warn('Could not load partners:', e); }
-
-      // 14. Hot Deals & Offers (Full Admin View - All Statuses)
-      try {
-        const offersData = await fetchAllOffersAdmin();
-        setOffersList(offersData);
-      } catch (e) { console.warn('Could not load offers:', e); }
-
-      // 15. Reported Content (Posts & Direct Reports)
-      try {
-        const directRepSnap = await getDocs(query(collection(db, 'reports'), limit(100))).catch(() => null);
-        const postRepSnap = await getDocs(query(collection(db, 'posts'), where('reportCount', '>', 0), limit(100))).catch(() => null);
-        const aggregatedReports: any[] = [];
-        if (directRepSnap && !directRepSnap.empty) {
-          directRepSnap.forEach(d => aggregatedReports.push({ id: d.id, reportType: 'listing_or_general', ...d.data() }));
-        }
-        if (postRepSnap && !postRepSnap.empty) {
-          postRepSnap.forEach(d => aggregatedReports.push({ id: d.id, reportType: 'community_post', ...d.data() }));
-        }
-        setReportsList(aggregatedReports);
-      } catch (e) { console.warn('Could not load reports:', e); }
-
-      // 16. Activity & Audit Logs (Merged Admin & User Streams)
-      try {
-        const [adminLogsSnap, userLogsSnap] = await Promise.all([
-          getDocs(query(collection(db, 'admin_audit_logs'), orderBy('timestamp', 'desc'), limit(150))).catch(() => null),
-          getDocs(query(collection(db, 'activity_logs'), orderBy('timestamp', 'desc'), limit(150))).catch(() => null),
-        ]);
-        const adminLogs = adminLogsSnap ? adminLogsSnap.docs.map(d => ({ id: d.id, ...d.data(), actorType: 'admin' } as unknown as AuditLogItem)) : [];
-        const userLogs = userLogsSnap ? userLogsSnap.docs.map(d => {
-          const data = d.data();
+      if (tab === 'overview') {
+        await loadOverviewCounts();
+      } else if (tab === 'businesses') {
+        const q = cursor
+          ? query(collection(db, 'businesses'), startAfter(cursor), limit(ADMIN_PAGE_SIZE))
+          : query(collection(db, 'businesses'), limit(ADMIN_PAGE_SIZE));
+        const snap = await getDocs(q);
+        const items = snap.docs.map((d) => ({
+          id: d.id,
+          ...d.data(),
+          ownerEmail: d.data().ownerEmail || d.data().email || 'Registered User',
+        })) as BusinessItem[];
+        cursorsRef.current.businesses = snap.docs[snap.docs.length - 1] || null;
+        setHasMoreServer((p) => ({ ...p, businesses: snap.docs.length === ADMIN_PAGE_SIZE }));
+        setBusinesses((prev) => (append ? [...prev, ...items.filter((i) => !prev.some((x) => x.id === i.id))] : items));
+      } else if (tab === 'professionals') {
+        const q = cursor
+          ? query(collection(db, 'professionals'), startAfter(cursor), limit(ADMIN_PAGE_SIZE))
+          : query(collection(db, 'professionals'), limit(ADMIN_PAGE_SIZE));
+        const snap = await getDocs(q);
+        const items = snap.docs.map((d) => ({
+          id: d.id,
+          ...d.data(),
+          email: d.data().email || 'Registered Pro',
+        })) as ProfessionalItem[];
+        cursorsRef.current.professionals = snap.docs[snap.docs.length - 1] || null;
+        setHasMoreServer((p) => ({ ...p, professionals: snap.docs.length === ADMIN_PAGE_SIZE }));
+        setProfessionals((prev) => (append ? [...prev, ...items.filter((i) => !prev.some((x) => x.id === i.id))] : items));
+      } else if (tab === 'leads') {
+        const q = cursor
+          ? query(collection(db, 'leads'), orderBy('createdAt', 'desc'), startAfter(cursor), limit(ADMIN_PAGE_SIZE))
+          : query(collection(db, 'leads'), orderBy('createdAt', 'desc'), limit(ADMIN_PAGE_SIZE));
+        const snap = await getDocs(q);
+        const items = snap.docs.map((d) => ({ id: d.id, ...d.data() } as LeadItem));
+        cursorsRef.current.leads = snap.docs[snap.docs.length - 1] || null;
+        setHasMoreServer((p) => ({ ...p, leads: snap.docs.length === ADMIN_PAGE_SIZE }));
+        setLeads((prev) => (append ? [...prev, ...items.filter((i) => !prev.some((x) => x.id === i.id))] : items));
+      } else if (tab === 'marketplace') {
+        const q = cursor
+          ? query(collection(db, 'marketplace'), startAfter(cursor), limit(ADMIN_PAGE_SIZE))
+          : query(collection(db, 'marketplace'), limit(ADMIN_PAGE_SIZE));
+        const snap = await getDocs(q);
+        const items = snap.docs.map((d) => ({ id: d.id, ...d.data() } as MarketplaceItem));
+        cursorsRef.current.marketplace = snap.docs[snap.docs.length - 1] || null;
+        setHasMoreServer((p) => ({ ...p, marketplace: snap.docs.length === ADMIN_PAGE_SIZE }));
+        setMarketplaceList((prev) => (append ? [...prev, ...items.filter((i) => !prev.some((x) => x.id === i.id))] : items));
+      } else if (tab === 'subscriptions') {
+        const q = cursor
+          ? query(collection(db, 'subscriptions'), orderBy('createdAt', 'desc'), startAfter(cursor), limit(ADMIN_PAGE_SIZE))
+          : query(collection(db, 'subscriptions'), orderBy('createdAt', 'desc'), limit(ADMIN_PAGE_SIZE));
+        const snap = await getDocs(q);
+        const items = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        cursorsRef.current.subscriptions = snap.docs[snap.docs.length - 1] || null;
+        setHasMoreServer((p) => ({ ...p, subscriptions: snap.docs.length === ADMIN_PAGE_SIZE }));
+        setSubscriptionsList((prev) => (append ? [...prev, ...items.filter((i) => !prev.some((x) => x.id === i.id))] : items));
+      } else if (tab === 'users') {
+        const q = cursor
+          ? query(collection(db, 'users'), startAfter(cursor), limit(ADMIN_PAGE_SIZE))
+          : query(collection(db, 'users'), limit(ADMIN_PAGE_SIZE));
+        const snap = await getDocs(q);
+        const items = snap.docs.map((d) => {
+          const uData = d.data();
           return {
             id: d.id,
-            timestamp: data.timestamp,
-            adminEmail: data.actorPhone || data.actorEmail || (data.actorUid && data.actorUid !== 'guest' ? `UID: ${data.actorUid.slice(0, 8)}...` : 'Citizen User'),
-            action: data.actionType || 'user_action',
-            targetType: data.metadata?.category || data.metadata?.reportType || 'user_activity',
-            targetId: data.metadata?.dealId || data.metadata?.itemId || d.id,
-            targetName: data.details || 'User Action',
-            details: data.details || 'User event recorded on Kurnool One',
-            actorType: 'user',
-          } as AuditLogItem;
-        }) : [];
-        const combined = [...adminLogs, ...userLogs].sort((a, b) => {
-          const tA = (a.timestamp as any)?.seconds || (a.timestamp instanceof Date ? a.timestamp.getTime() / 1000 : 0);
-          const tB = (b.timestamp as any)?.seconds || (b.timestamp instanceof Date ? b.timestamp.getTime() / 1000 : 0);
-          return tB - tA;
+            phone: uData.phone || uData.phoneNumber || 'Google / Email User',
+            userId: d.id,
+            role: uData.role || (uData.hasBusiness ? 'business' : uData.hasProfessional ? 'professional' : 'user'),
+            fullName: uData.fullName || uData.displayName || uData.name || 'Citizen User',
+            email: uData.email || '',
+            createdAt: uData.createdAt,
+            activationCode: `KNL-${d.id.slice(-4).toUpperCase()}`,
+            plan: uData.planId || (uData.hasBusiness ? 'Merchant Listing' : uData.hasProfessional ? 'Professional' : 'Standard Citizen'),
+            status: uData.isBanned ? 'banned' : 'active',
+            linkedBusiness: uData.hasBusiness ? 'Registered Business' : null,
+            linkedProfessional: uData.hasProfessional ? 'Registered Professional' : null,
+          };
         });
-        setAuditLogs(combined);
-      } catch (e) { console.warn('Could not load audit logs:', e); }
-
-      // 17. Registered Users, Subscriptions & Activation Directory
-      try {
-        const [phonesSnap, usersSnap, subsSnap] = await Promise.all([
-          getDocs(query(collection(db, 'registered_phones'), limit(200))).catch(() => null),
-          getDocs(query(collection(db, 'users'), limit(200))).catch(() => null),
-          getDocs(query(collection(db, 'subscriptions'), orderBy('createdAt', 'desc'), limit(150))).catch(() => null),
+        cursorsRef.current.users = snap.docs[snap.docs.length - 1] || null;
+        setHasMoreServer((p) => ({ ...p, users: snap.docs.length === ADMIN_PAGE_SIZE }));
+        setRegisteredUsers((prev) => (append ? [...prev, ...items.filter((i) => !prev.some((x) => x.id === i.id))] : items));
+      } else if (tab === 'activity_logs') {
+        const q = cursor
+          ? query(collection(db, 'admin_audit_logs'), orderBy('timestamp', 'desc'), startAfter(cursor), limit(ADMIN_PAGE_SIZE))
+          : query(collection(db, 'admin_audit_logs'), orderBy('timestamp', 'desc'), limit(ADMIN_PAGE_SIZE));
+        const adminLogsSnap = await getDocs(q).catch(() => null);
+        const adminLogs = adminLogsSnap
+          ? adminLogsSnap.docs.map((d) => ({ id: d.id, ...d.data(), actorType: 'admin' } as unknown as AuditLogItem))
+          : [];
+        cursorsRef.current.activity_logs = adminLogsSnap?.docs[adminLogsSnap.docs.length - 1] || null;
+        setHasMoreServer((p) => ({ ...p, activity_logs: (adminLogsSnap?.docs.length || 0) === ADMIN_PAGE_SIZE }));
+        let userLogs: AuditLogItem[] = [];
+        if (!append) {
+          const userLogsSnap = await getDocs(query(collection(db, 'activity_logs'), orderBy('timestamp', 'desc'), limit(25))).catch(() => null);
+          userLogs = userLogsSnap
+            ? userLogsSnap.docs.map((d) => {
+                const data = d.data();
+                return {
+                  id: d.id,
+                  timestamp: data.timestamp,
+                  adminEmail: data.actorPhone || data.actorEmail || (data.actorUid && data.actorUid !== 'guest' ? `UID: ${data.actorUid.slice(0, 8)}...` : 'Citizen User'),
+                  action: data.actionType || 'user_action',
+                  targetType: data.metadata?.category || data.metadata?.reportType || 'user_activity',
+                  targetId: data.metadata?.dealId || data.metadata?.itemId || d.id,
+                  targetName: data.details || 'User Action',
+                  details: data.details || 'User event recorded on Kurnool One',
+                  actorType: 'user',
+                } as AuditLogItem;
+              })
+            : [];
+        }
+        setAuditLogs((prev) => {
+          const merged = append ? [...prev, ...adminLogs.filter((i) => !prev.some((x) => x.id === i.id))] : [...adminLogs, ...userLogs];
+          return merged.sort((a, b) => {
+            const tA = (a.timestamp as any)?.seconds || (a.timestamp instanceof Date ? a.timestamp.getTime() / 1000 : 0);
+            const tB = (b.timestamp as any)?.seconds || (b.timestamp instanceof Date ? b.timestamp.getTime() / 1000 : 0);
+            return tB - tA;
+          });
+        });
+      } else if (tab === 'places') {
+        const snap = await getDocs(query(collection(db, 'places'), limit(100)));
+        setPlaces(snap.docs.map((d) => ({ id: d.id, ...d.data() } as PlaceItem)));
+      } else if (tab === 'worship') {
+        const snap = await getDocs(query(collection(db, 'places_of_worship'), limit(100)));
+        setWorshipPlaces(snap.docs.map((d) => ({ id: d.id, ...d.data() } as PlaceItem)));
+      } else if (tab === 'categories') {
+        const snap = await getDocs(query(collection(db, 'categories'), limit(100)));
+        if (!snap.empty) {
+          setCategoriesList(snap.docs.map((d) => ({ id: d.id, ...d.data() } as CategoryItem)));
+        }
+      } else if (tab === 'notifications') {
+        const notifData = await fetchBroadcastNotifications();
+        setNotificationsList(notifData);
+      } else if (tab === 'news') {
+        const snap = await getDocs(query(collection(db, 'news'), limit(50)));
+        setNewsList(snap.docs.map((d) => ({ id: d.id, ...d.data() } as NewsItem)));
+      } else if (tab === 'house_rentals') {
+        const snap = await getDocs(query(collection(db, 'house_rentals'), limit(50)));
+        setRentalsList(snap.docs.map((d) => ({ id: d.id, ...d.data() } as HouseRentalItem)));
+      } else if (tab === 'deletion_requests') {
+        const snap = await getDocs(query(collection(db, 'deletion_requests'), limit(50)));
+        setDeletionRequestsList(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+      } else if (tab === 'partners') {
+        const snap = await getDocs(query(collection(db, 'partners'), limit(100)));
+        setPartnersList(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+      } else if (tab === 'hot_deals') {
+        const offersData = await fetchAllOffersAdmin(100);
+        setOffersList(offersData);
+      } else if (tab === 'reported_content') {
+        const [directRepSnap, postRepSnap] = await Promise.all([
+          getDocs(query(collection(db, 'reports'), limit(50))).catch(() => null),
+          getDocs(query(collection(db, 'posts'), where('reportCount', '>', 0), limit(50))).catch(() => null),
         ]);
-        const userMap = new Map();
-        if (usersSnap) {
-          usersSnap.docs.forEach(d => {
-            userMap.set(d.id, d.data());
-          });
+        const aggregatedReports: any[] = [];
+        if (directRepSnap && !directRepSnap.empty) {
+          directRepSnap.forEach((d) => aggregatedReports.push({ id: d.id, reportType: 'listing_or_general', ...d.data() }));
         }
-
-        // Enrich businesses and professionals with resolved email addresses
-        setBusinesses(prev => prev.map(b => ({
-          ...b,
-          ownerEmail: b.ownerEmail || (b.ownerUid ? userMap.get(b.ownerUid)?.email : '') || (b as any).email || 'Registered User',
-        })));
-
-        setProfessionals(prev => prev.map(p => ({
-          ...p,
-          email: p.email || (p.userId ? userMap.get(p.userId)?.email : '') || 'Registered Pro',
-        })));
-
-        const userItems: any[] = [];
-        const seenUserIds = new Set<string>();
-        if (phonesSnap) {
-          phonesSnap.docs.forEach(d => {
-            const data = d.data();
-            const phone = d.id;
-            const resolvedUid = data.uid || data.userId || '';
-            const uData = (resolvedUid ? userMap.get(resolvedUid) : null) || {};
-            if (resolvedUid) seenUserIds.add(resolvedUid);
-            const userBiz = bizList.find(b => (resolvedUid && b.ownerUid === resolvedUid) || b.phone === phone);
-            const userPro = proList.find(p => (resolvedUid && p.userId === resolvedUid) || p.phone === phone);
-            userItems.push({
-              id: phone,
-              phone: phone,
-              userId: resolvedUid,
-              role: data.role || uData.role || 'user',
-              fullName: uData.fullName || uData.displayName || data.name || 'Citizen User',
-              email: uData.email || '',
-              createdAt: data.createdAt || uData.createdAt,
-              activationCode: `KNL-${phone.slice(-4)}`,
-              plan: uData.planId || (data.role === 'business' ? 'Merchant Listing' : data.role === 'professional' ? 'Professional' : 'Standard Citizen'),
-              status: uData.isBanned ? 'banned' : 'active',
-              linkedBusiness: userBiz ? userBiz.name_en : null,
-              linkedProfessional: userPro ? `${userPro.fullName} (${userPro.category})` : null,
-            });
-          });
+        if (postRepSnap && !postRepSnap.empty) {
+          postRepSnap.forEach((d) => aggregatedReports.push({ id: d.id, reportType: 'community_post', ...d.data() }));
         }
+        setReportsList(aggregatedReports);
+      }
 
-        // Include users authenticated via Google / Email who may not be in registered_phones
-        if (usersSnap) {
-          usersSnap.docs.forEach(d => {
-            if (!seenUserIds.has(d.id)) {
-              seenUserIds.add(d.id);
-              const uData = d.data();
-              const userBiz = bizList.find(b => b.ownerUid === d.id || (uData.phone && b.phone === uData.phone));
-              const userPro = proList.find(p => p.userId === d.id || (uData.phone && p.phone === uData.phone));
-              userItems.push({
-                id: d.id,
-                phone: uData.phone || uData.phoneNumber || 'Google / Email User',
-                userId: d.id,
-                role: uData.role || (userBiz ? 'business' : userPro ? 'professional' : 'user'),
-                fullName: uData.fullName || uData.displayName || uData.name || 'Citizen User',
-                email: uData.email || '',
-                createdAt: uData.createdAt,
-                activationCode: `KNL-${d.id.slice(-4).toUpperCase()}`,
-                plan: uData.planId || (userBiz ? 'Merchant Listing' : userPro ? 'Professional' : 'Standard Citizen'),
-                status: uData.isBanned ? 'banned' : 'active',
-                linkedBusiness: userBiz ? userBiz.name_en : null,
-                linkedProfessional: userPro ? `${userPro.fullName} (${userPro.category})` : null,
-              });
-            }
-          });
-        }
-
-        setRegisteredUsers(userItems);
-
-        // Subscriptions ledger
-        if (subsSnap && !subsSnap.empty) {
-          setSubscriptionsList(subsSnap.docs.map(d => ({ id: d.id, ...d.data() })));
-        } else {
-          setSubscriptionsList([]);
-        }
-      } catch (e) { console.warn('Could not load registered users and subscriptions:', e); }
+      loadedTabsRef.current.add(tab);
     } catch (err) {
-      console.error('Failed to load admin data:', err);
+      console.error(`Failed to load admin tab (${tab}):`, err);
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
   };
 
+  // Refresh ONLY the active tab + lightweight overview counts (saves 95%+ Firestore reads)
+  const loadData = async () => {
+    await Promise.all([
+      loadOverviewCounts(),
+      activeTab !== 'overview' ? loadTabData(activeTab, false) : Promise.resolve(),
+    ]);
+  };
+
   useEffect(() => {
-    if (isAuthenticated) {
-      loadData();
+    if (!isAuthenticated) return;
+    if (Object.keys(overviewCounts).length === 0) {
+      loadOverviewCounts().finally(() => setLoading(false));
     }
-  }, [isAuthenticated]);
+    if (activeTab !== 'overview' && !loadedTabsRef.current.has(activeTab)) {
+      loadTabData(activeTab, false);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isAuthenticated, activeTab]);
 
   // ─── ACTIONS: HOT DEALS & OFFERS ──────────────────────────────────────────
   const handleSaveDeal = async (e: React.FormEvent) => {
@@ -700,24 +730,45 @@ export default function DedicatedAdminConsole() {
         const res = await addDoc(collection(db, 'promotions'), dealData);
         await logAdminAction('create_deal', 'promotions', res.id, `Created deal "${dealForm.title_en}"`);
 
-        // Immediate Push Notification Broadcast to all users
+        // Immediate Push Notification Broadcast to all users (in-app + mobile push API)
+        let pushNote = '';
         try {
           const discount = dealForm.discountText.trim() || 'Special Offer';
           const store = dealForm.businessName.trim() || 'Kurnool Merchant';
+          const dealTitle = `🔥 Hot Deal: ${discount} at ${store}`;
+          const dealBody = `${dealForm.title_en.trim()} • Tap to view deal on Kurnool One!`;
           await addDoc(collection(db, 'broadcast_notifications'), {
-            title: `🔥 Hot Deal: ${discount} at ${store}`,
-            body: `${dealForm.title_en.trim()} • Tap to view deal on Kurnool One!`,
+            title: dealTitle,
+            body: dealBody,
             category: 'deal',
             targetAudience: 'all',
             actionUrl: '/offers',
             imageUrl: dealData.bannerUrl || '',
             createdAt: serverTimestamp(),
           });
+          const idToken = await auth.currentUser?.getIdToken();
+          if (idToken) {
+            const pRes = await fetch('/api/notifications/send', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${idToken}` },
+              body: JSON.stringify({
+                title: dealTitle,
+                body: dealBody,
+                targetScreen: 'Offers',
+                targetAudience: 'all',
+                imageUrl: dealData.bannerUrl || '',
+              }),
+            });
+            const pData = await pRes.json().catch(() => ({}));
+            if (pRes.ok && pData.sentCount > 0) {
+              pushNote = ` (Sent push to ${pData.sentCount} mobile devices!)`;
+            }
+          }
         } catch (notifErr) {
           console.warn('Push broadcast note:', notifErr);
         }
 
-        setToast('New deal published live & Broadcasted to all users!');
+        setToast(`New deal published live!${pushNote}`);
       }
       setShowDealModal(false);
       setEditingDeal(null);
@@ -733,7 +784,7 @@ export default function DedicatedAdminConsole() {
         phone: '',
         bannerUrl: '',
       });
-      loadData();
+      await loadTabData('hot_deals', false);
     } catch (err: any) {
       alert('Error saving deal: ' + err.message);
     }
@@ -744,8 +795,8 @@ export default function DedicatedAdminConsole() {
     try {
       await deleteDoc(doc(db, 'promotions', dealId));
       await logAdminAction('delete_deal', 'promotions', dealId, 'Deleted deal');
+      setOffersList((prev) => prev.filter((o) => o.id !== dealId));
       setToast('Deal deleted from platform.');
-      loadData();
     } catch (err: any) {
       alert('Error deleting deal: ' + err.message);
     }
@@ -754,8 +805,9 @@ export default function DedicatedAdminConsole() {
   const handleToggleDealFeature = async (dealId: string, current: boolean = false) => {
     try {
       await updateDoc(doc(db, 'promotions', dealId), { isFeatured: !current });
+      await logAdminAction('update_tier', 'promotions', dealId, `${!current ? 'Featured' : 'Unfeatured'} deal`);
+      setOffersList((prev) => prev.map((o) => (o.id === dealId ? { ...o, isFeatured: !current } : o)));
       setToast(current ? 'Deal unfeatured' : 'Deal marked as Featured on app & website!');
-      loadData();
     } catch (err: any) {
       alert('Error updating deal: ' + err.message);
     }
@@ -824,8 +876,8 @@ export default function DedicatedAdminConsole() {
         await deleteDoc(doc(db, 'reports', reportItem.id));
       }
       await logAdminAction('dismiss_report', 'report', reportItem.id, 'Report dismissed by admin');
+      setReportsList((prev) => prev.filter((r) => r.id !== reportItem.id));
       setToast('Report dismissed.');
-      loadData();
     } catch (err: any) {
       alert('Error dismissing report: ' + err.message);
     }
@@ -843,8 +895,8 @@ export default function DedicatedAdminConsole() {
         await deleteDoc(doc(db, 'reports', reportItem.id));
       }
       await logAdminAction('delete_reported_item', 'report', reportItem.id, 'Offending reported item removed by admin');
+      setReportsList((prev) => prev.filter((r) => r.id !== reportItem.id));
       setToast('Reported content deleted from platform.');
-      loadData();
     } catch (err: any) {
       alert('Error deleting reported item: ' + err.message);
     }
@@ -899,27 +951,27 @@ export default function DedicatedAdminConsole() {
     }
   };
 
-  // ─── ACTIONS: NEWS & CITIZEN JOURNALISM ─────────────────────────────────
+  // ─── ACTIONS: NEWS & CITY UPDATES ────────────────────────────────────────
   const handleApproveNews = async (newsId: string) => {
     try {
       await updateDoc(doc(db, 'news', newsId), { status: 'published' });
-      await logAdminAction('approve_news', 'news', newsId, 'News story approved and published live');
-      setToast('News story approved and published live!');
-      loadData();
+      await logAdminAction('approve_news', 'news', newsId, 'City update approved and published live');
+      setNewsList((prev) => prev.map((n) => (n.id === newsId ? { ...n, status: 'published' } : n)));
+      setToast('City update approved and published live!');
     } catch (err: any) {
-      alert('Error approving news: ' + err.message);
+      alert('Error approving update: ' + err.message);
     }
   };
 
   const handleRejectNews = async (newsId: string) => {
-    if (!confirm('Reject and delete this news submission?')) return;
+    if (!confirm('Reject and delete this submission?')) return;
     try {
       await deleteDoc(doc(db, 'news', newsId));
-      await logAdminAction('reject_news', 'news', newsId, 'News submission rejected and deleted');
-      setToast('News submission removed.');
-      loadData();
+      await logAdminAction('reject_news', 'news', newsId, 'City update submission rejected and deleted');
+      setNewsList((prev) => prev.filter((n) => n.id !== newsId));
+      setToast('Submission removed.');
     } catch (err: any) {
-      alert('Error rejecting news: ' + err.message);
+      alert('Error rejecting submission: ' + err.message);
     }
   };
 
@@ -927,8 +979,9 @@ export default function DedicatedAdminConsole() {
   const handleApproveRental = async (rentalId: string) => {
     try {
       await updateDoc(doc(db, 'house_rentals', rentalId), { status: 'available' });
+      await logAdminAction('verify_business', 'house_rentals', rentalId, 'Approved house rental listing');
+      setRentalsList((prev) => prev.map((r) => (r.id === rentalId ? { ...r, status: 'available' } : r)));
       setToast('House rental listing approved & live!');
-      loadData();
     } catch (err: any) {
       alert('Error approving rental: ' + err.message);
     }
@@ -938,8 +991,9 @@ export default function DedicatedAdminConsole() {
     try {
       const next = currentStatus === 'available' ? 'rented' : 'available';
       await updateDoc(doc(db, 'house_rentals', rentalId), { status: next });
+      await logAdminAction('update_rental_status', 'house_rentals', rentalId, `Set rental status to ${next}`);
+      setRentalsList((prev) => prev.map((r) => (r.id === rentalId ? { ...r, status: next } : r)));
       setToast('Rental status updated!');
-      loadData();
     } catch (err: any) {
       alert('Error updating rental: ' + err.message);
     }
@@ -949,8 +1003,9 @@ export default function DedicatedAdminConsole() {
     if (!confirm('Are you sure you want to delete this house rental listing?')) return;
     try {
       await deleteDoc(doc(db, 'house_rentals', rentalId));
+      await logAdminAction('delete', 'house_rentals', rentalId, 'Deleted house rental listing');
+      setRentalsList((prev) => prev.filter((r) => r.id !== rentalId));
       setToast('Rental listing removed.');
-      loadData();
     } catch (err: any) {
       alert('Error deleting rental: ' + err.message);
     }
@@ -961,8 +1016,9 @@ export default function DedicatedAdminConsole() {
     try {
       const next = currentStatus === 'active' ? 'suspended' : 'active';
       await updateDoc(doc(db, 'marketplace', itemId), { status: next });
+      await logAdminAction('update_marketplace_status', 'marketplace', itemId, `Set marketplace status to ${next}`);
+      setMarketplaceList((prev) => prev.map((m) => (m.id === itemId ? { ...m, status: next } : m)));
       setToast('Marketplace status updated!');
-      loadData();
     } catch (err: any) {
       alert('Error updating marketplace status: ' + err.message);
     }
@@ -972,8 +1028,9 @@ export default function DedicatedAdminConsole() {
     if (!confirm('Are you sure you want to delete this marketplace listing?')) return;
     try {
       await deleteDoc(doc(db, 'marketplace', itemId));
+      await logAdminAction('delete', 'marketplace', itemId, 'Deleted marketplace listing');
+      setMarketplaceList((prev) => prev.filter((m) => m.id !== itemId));
       setToast('Marketplace listing removed.');
-      loadData();
     } catch (err: any) {
       alert('Error deleting marketplace item: ' + err.message);
     }
@@ -1076,6 +1133,7 @@ export default function DedicatedAdminConsole() {
         status,
         updatedAt: serverTimestamp(),
       });
+      await logAdminAction('verify_business', 'businesses', id, `Updated business status to ${status}`);
       setBusinesses((prev) => prev.map((b) => (b.id === id ? { ...b, status } : b)));
       setToast(`Business status updated to ${status.toUpperCase()}`);
     } catch (err) {
@@ -1090,6 +1148,7 @@ export default function DedicatedAdminConsole() {
         tier: newTier,
         updatedAt: serverTimestamp(),
       });
+      await logAdminAction('update_tier', 'businesses', id, `Set business tier to ${newTier}`);
       setBusinesses((prev) => prev.map((b) => (b.id === id ? { ...b, tier: newTier } : b)));
       setToast(`Business tier set to ${newTier.toUpperCase()}`);
     } catch (err) {
@@ -1104,6 +1163,7 @@ export default function DedicatedAdminConsole() {
         status,
         updatedAt: serverTimestamp(),
       });
+      await logAdminAction('verify_business', 'professionals', id, `Updated professional status to ${status}`);
       setProfessionals((prev) => prev.map((p) => (p.id === id ? { ...p, status } : p)));
       setToast(`Professional status set to ${status.toUpperCase()}`);
     } catch (err) {
@@ -1162,10 +1222,11 @@ export default function DedicatedAdminConsole() {
     const grantPaymentId = `admin_grant_${Date.now()}`;
 
     try {
-      // 1. Read existing expiry for early-renewal stacking & update listing document
+      // 1. Read existing listing once (for expiry stacking & partner code)
       const entityRef = doc(db, targetColl, entityId);
       const existingSnap = await getDoc(entityRef);
-      const existingExpRaw = existingSnap.exists() ? existingSnap.data()?.planExpiresAt : null;
+      const entityData = existingSnap.exists() ? existingSnap.data() : {};
+      const existingExpRaw = entityData?.planExpiresAt || null;
       const existingExpMs = existingExpRaw ? new Date(existingExpRaw).getTime() : 0;
       const baseMs = Number.isFinite(existingExpMs) && existingExpMs > Date.now() ? existingExpMs : Date.now();
       const expiryDate = new Date(baseMs + subExpiryDays * 86400000).toISOString().split('T')[0];
@@ -1174,21 +1235,20 @@ export default function DedicatedAdminConsole() {
         tier: isTopPlan ? 'featured' : 'standard',
         planId: subPlanChoice,
         paymentStatus: 'paid',
-        verificationBadge: 'verified',
-        verifiedProfessional: true,
+        status: entityType === 'business' ? 'published' : 'active',
+        ...(entityType === 'business'
+          ? { verificationBadge: 'verified' }
+          : { verifiedProfessional: true }),
         planExpiresAt: expiryDate,
         updatedAt: serverTimestamp(),
       });
 
-      // 1b. Credit referring partner on initial onboarding (₹150) or renewal (₹50 Standard / ₹150 Premium)
+      // 1b. Credit referring partner using consistent grantPaymentId (no redundant getDoc)
       try {
-        const entitySnap = await getDoc(entityRef);
-        const entityData = entitySnap.data();
         const pCode = entityData?.partnerCode;
         const creditedOrders: string[] = Array.isArray(entityData?.creditedOrderIds) ? entityData.creditedOrderIds : [];
-        const orderKey = `admin_grant_${Date.now()}`;
-        if (pCode && !creditedOrders.includes(orderKey)) {
-          const partQuery = query(collection(db, 'partners'), where('partnerCode', '==', pCode.toUpperCase()));
+        if (pCode && !creditedOrders.includes(grantPaymentId)) {
+          const partQuery = query(collection(db, 'partners'), where('partnerCode', '==', pCode.toUpperCase()), limit(1));
           const partSnap = await getDocs(partQuery);
           if (!partSnap.empty) {
             const partnerDoc = partSnap.docs[0];
@@ -1211,13 +1271,13 @@ export default function DedicatedAdminConsole() {
               commissionType: isRenewal ? 'renewal' : 'initial',
               commissionAmount: commissionAmt,
               orderId: subPaymentRef || 'ADMIN_MANUAL',
-              paymentId: orderKey,
+              paymentId: grantPaymentId,
               status: 'pending_payout',
               createdAt: serverTimestamp(),
             });
             await updateDoc(entityRef, {
               partnerCommissionCredited: true,
-              creditedOrderIds: [...creditedOrders, orderKey],
+              creditedOrderIds: [...creditedOrders, grantPaymentId],
             });
           }
         }
@@ -1245,7 +1305,7 @@ export default function DedicatedAdminConsole() {
         createdAt: serverTimestamp(),
       });
 
-      // 3. Log audit event
+      // 3. Log audit event & update local state optimistically
       await logAdminAction(
         'manual_subscription_grant',
         targetColl,
@@ -1254,9 +1314,26 @@ export default function DedicatedAdminConsole() {
         entityName
       );
 
+      if (entityType === 'business') {
+        setBusinesses((prev) =>
+          prev.map((b) =>
+            b.id === entityId
+              ? { ...b, tier: isTopPlan ? 'featured' : 'standard', paymentStatus: 'paid', status: 'published', planExpiresAt: expiryDate }
+              : b
+          )
+        );
+      } else {
+        setProfessionals((prev) =>
+          prev.map((p) =>
+            p.id === entityId
+              ? { ...p, tier: isTopPlan ? 'featured' : 'standard', paymentStatus: 'paid', status: 'active', planExpiresAt: expiryDate, verifiedProfessional: true }
+              : p
+          )
+        );
+      }
+
       setToast(`Subscription successfully granted to "${entityName}" until ${expiryDate}!`);
       setManualSubModal(null);
-      await loadData();
     } catch (err: any) {
       alert('Failed to grant subscription: ' + (err.message || err));
     } finally {
@@ -1377,6 +1454,7 @@ export default function DedicatedAdminConsole() {
               title: notificationForm.title.trim(),
               body: notificationForm.body.trim(),
               targetScreen: notificationForm.actionUrl.trim() || 'Home',
+              targetAudience: notificationForm.targetAudience || 'all',
               imageUrl: notificationForm.imageUrl.trim() || '',
             }),
           });
@@ -2148,12 +2226,12 @@ export default function DedicatedAdminConsole() {
           {/* ─── TAB 1: OVERVIEW & ANALYTICS ─────────────────────────────────── */}
           {activeTab === 'overview' && (
             <div className="space-y-6">
-              {/* Stat Cards */}
+              {/* Stat Cards (Powered by lightweight getCountFromServer aggregations) */}
               <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
                 <div className="p-5 rounded-2xl bg-slate-900 border border-slate-800">
                   <span className="block text-xs font-bold text-slate-400">Total Businesses</span>
                   <span className="text-3xl font-black text-white mt-1 block">
-                    {businesses.length}
+                    {overviewCounts.businesses ?? businesses.length}
                   </span>
                   <span className="text-[10px] text-blue-400 font-medium mt-1 block">
                     Commercial listings
@@ -2163,7 +2241,7 @@ export default function DedicatedAdminConsole() {
                 <div className="p-5 rounded-2xl bg-slate-900 border border-slate-800">
                   <span className="block text-xs font-bold text-slate-400">Skilled Pros</span>
                   <span className="text-3xl font-black text-white mt-1 block">
-                    {professionals.length}
+                    {overviewCounts.professionals ?? professionals.length}
                   </span>
                   <span className="text-[10px] text-teal-400 font-medium mt-1 block">
                     Personal profiles
@@ -2173,7 +2251,7 @@ export default function DedicatedAdminConsole() {
                 <div className="p-5 rounded-2xl bg-slate-900 border border-slate-800">
                   <span className="block text-xs font-bold text-slate-400">Tourist Places</span>
                   <span className="text-3xl font-black text-white mt-1 block">
-                    {places.length}
+                    {overviewCounts.places ?? places.length}
                   </span>
                   <span className="text-[10px] text-purple-400 font-medium mt-1 block">
                     Forts, Caves, Parks
@@ -2183,7 +2261,7 @@ export default function DedicatedAdminConsole() {
                 <div className="p-5 rounded-2xl bg-slate-900 border border-slate-800">
                   <span className="block text-xs font-bold text-slate-400">Places of Worship</span>
                   <span className="text-3xl font-black text-white mt-1 block">
-                    {worshipPlaces.length}
+                    {overviewCounts.worship ?? worshipPlaces.length}
                   </span>
                   <span className="text-[10px] text-amber-400 font-medium mt-1 block">
                     Temples, Masjids, Churches
@@ -2192,7 +2270,7 @@ export default function DedicatedAdminConsole() {
 
                 <div className="p-5 rounded-2xl bg-slate-900 border border-slate-800">
                   <span className="block text-xs font-bold text-slate-400">Customer Leads</span>
-                  <span className="text-3xl font-black text-white mt-1 block">{leads.length}</span>
+                  <span className="text-3xl font-black text-white mt-1 block">{overviewCounts.leads ?? leads.length}</span>
                   <span className="text-[10px] text-emerald-400 font-medium mt-1 block">
                     Citizen inquiries
                   </span>
@@ -2412,16 +2490,18 @@ export default function DedicatedAdminConsole() {
                     </tbody>
                   </table>
                 </div>
-                {filteredUsers.length > getVisibleCount('users') && (
+                {(filteredUsers.length > getVisibleCount('users') || hasMoreServer.users) && (
                   <div className="p-4 border-t border-slate-800 flex items-center justify-between bg-slate-950/50">
                     <span className="text-xs text-slate-400">
-                      Showing {Math.min(getVisibleCount('users'), filteredUsers.length)} of {filteredUsers.length} users
+                      Showing {Math.min(getVisibleCount('users'), filteredUsers.length)} loaded ({overviewCounts.users ?? filteredUsers.length} total users)
                     </span>
                     <button
+                      type="button"
+                      disabled={loadingMoreKey === 'users'}
                       onClick={() => loadMoreRows('users')}
-                      className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold transition"
+                      className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-white text-xs font-bold transition"
                     >
-                      Load More (+{ADMIN_PAGE_SIZE})
+                      {loadingMoreKey === 'users' ? 'Loading...' : `Load More (+${ADMIN_PAGE_SIZE})`}
                     </button>
                   </div>
                 )}
@@ -2541,16 +2621,18 @@ export default function DedicatedAdminConsole() {
                     </tbody>
                   </table>
                 </div>
-                {filteredSubscriptions.length > getVisibleCount('subscriptions') && (
+                {(filteredSubscriptions.length > getVisibleCount('subscriptions') || hasMoreServer.subscriptions) && (
                   <div className="p-4 border-t border-slate-800 flex items-center justify-between bg-slate-950/50">
                     <span className="text-xs text-slate-400">
-                      Showing {Math.min(getVisibleCount('subscriptions'), filteredSubscriptions.length)} of {filteredSubscriptions.length} subscriptions
+                      Showing {Math.min(getVisibleCount('subscriptions'), filteredSubscriptions.length)} loaded ({overviewCounts.subscriptions ?? filteredSubscriptions.length} total)
                     </span>
                     <button
+                      type="button"
+                      disabled={loadingMoreKey === 'subscriptions'}
                       onClick={() => loadMoreRows('subscriptions')}
-                      className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold transition"
+                      className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-white text-xs font-bold transition"
                     >
-                      Load More (+{ADMIN_PAGE_SIZE})
+                      {loadingMoreKey === 'subscriptions' ? 'Loading...' : `Load More (+${ADMIN_PAGE_SIZE})`}
                     </button>
                   </div>
                 )}
@@ -2738,16 +2820,18 @@ export default function DedicatedAdminConsole() {
                     )}
                   </tbody>
                 </table>
-                {filteredBusinesses.length > getVisibleCount('businesses') && (
+                {(filteredBusinesses.length > getVisibleCount('businesses') || hasMoreServer.businesses) && (
                   <div className="p-4 border-t border-slate-800 flex items-center justify-between bg-slate-950/50">
                     <span className="text-xs text-slate-400">
-                      Showing {Math.min(getVisibleCount('businesses'), filteredBusinesses.length)} of {filteredBusinesses.length} businesses
+                      Showing {Math.min(getVisibleCount('businesses'), filteredBusinesses.length)} loaded ({overviewCounts.businesses ?? filteredBusinesses.length} total businesses)
                     </span>
                     <button
+                      type="button"
+                      disabled={loadingMoreKey === 'businesses'}
                       onClick={() => loadMoreRows('businesses')}
-                      className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold transition"
+                      className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-white text-xs font-bold transition"
                     >
-                      Load More (+{ADMIN_PAGE_SIZE})
+                      {loadingMoreKey === 'businesses' ? 'Loading...' : `Load More (+${ADMIN_PAGE_SIZE})`}
                     </button>
                   </div>
                 )}
@@ -3140,16 +3224,18 @@ export default function DedicatedAdminConsole() {
                     )}
                   </tbody>
                 </table>
-                {filteredPros.length > getVisibleCount('professionals') && (
+                {(filteredPros.length > getVisibleCount('professionals') || hasMoreServer.professionals) && (
                   <div className="p-4 border-t border-slate-800 flex items-center justify-between bg-slate-950/50">
                     <span className="text-xs text-slate-400">
-                      Showing {Math.min(getVisibleCount('professionals'), filteredPros.length)} of {filteredPros.length} professionals
+                      Showing {Math.min(getVisibleCount('professionals'), filteredPros.length)} loaded ({overviewCounts.professionals ?? filteredPros.length} total pros)
                     </span>
                     <button
+                      type="button"
+                      disabled={loadingMoreKey === 'professionals'}
                       onClick={() => loadMoreRows('professionals')}
-                      className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold transition"
+                      className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-white text-xs font-bold transition"
                     >
-                      Load More (+{ADMIN_PAGE_SIZE})
+                      {loadingMoreKey === 'professionals' ? 'Loading...' : `Load More (+${ADMIN_PAGE_SIZE})`}
                     </button>
                   </div>
                 )}
@@ -3654,16 +3740,18 @@ export default function DedicatedAdminConsole() {
                     </table>
                   </div>
                 )}
-                {filteredLeads.length > getVisibleCount('leads') && (
+                {(filteredLeads.length > getVisibleCount('leads') || hasMoreServer.leads) && (
                   <div className="p-4 border-t border-slate-800 flex items-center justify-between bg-slate-950/50">
                     <span className="text-xs text-slate-400">
-                      Showing {Math.min(getVisibleCount('leads'), filteredLeads.length)} of {filteredLeads.length} leads
+                      Showing {Math.min(getVisibleCount('leads'), filteredLeads.length)} loaded ({overviewCounts.leads ?? filteredLeads.length} total leads)
                     </span>
                     <button
+                      type="button"
+                      disabled={loadingMoreKey === 'leads'}
                       onClick={() => loadMoreRows('leads')}
-                      className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold transition"
+                      className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-white text-xs font-bold transition"
                     >
-                      Load More (+{ADMIN_PAGE_SIZE})
+                      {loadingMoreKey === 'leads' ? 'Loading...' : `Load More (+${ADMIN_PAGE_SIZE})`}
                     </button>
                   </div>
                 )}
@@ -4468,16 +4556,18 @@ export default function DedicatedAdminConsole() {
                     )}
                   </tbody>
                 </table>
-                {filteredBazaar.length > getVisibleCount('marketplace') && (
+                {(filteredBazaar.length > getVisibleCount('marketplace') || hasMoreServer.marketplace) && (
                   <div className="p-4 border-t border-slate-800 flex items-center justify-between bg-slate-950/50">
                     <span className="text-xs text-slate-400">
-                      Showing {Math.min(getVisibleCount('marketplace'), filteredBazaar.length)} of {filteredBazaar.length} listings
+                      Showing {Math.min(getVisibleCount('marketplace'), filteredBazaar.length)} loaded ({overviewCounts.marketplace ?? filteredBazaar.length} total listings)
                     </span>
                     <button
+                      type="button"
+                      disabled={loadingMoreKey === 'marketplace'}
                       onClick={() => loadMoreRows('marketplace')}
-                      className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold transition"
+                      className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-white text-xs font-bold transition"
                     >
-                      Load More (+{ADMIN_PAGE_SIZE})
+                      {loadingMoreKey === 'marketplace' ? 'Loading...' : `Load More (+${ADMIN_PAGE_SIZE})`}
                     </button>
                   </div>
                 )}
@@ -4909,8 +4999,13 @@ export default function DedicatedAdminConsole() {
                         {deletionRequestsList.map((req: any) => (
                           <tr key={req.id} className="hover:bg-slate-800/40">
                             <td className="p-4">
-                              <div className="font-bold text-white">{req.name || req.email || 'User'}</div>
-                              <div className="text-slate-400">{req.phone || req.email || req.userId || '—'}</div>
+                              <div className="font-bold text-white">
+                                {req.name || req.identifier || req.email || 'User'}
+                              </div>
+                              <div className="text-slate-400 font-mono text-[11px]">
+                                {req.identifier || req.phone || req.email || req.userId || '—'}
+                                {req.accountType ? ` • ${req.accountType}` : ''}
+                              </div>
                             </td>
                             <td className="p-4 text-slate-300 max-w-xs">{req.reason || 'User requested account erasure'}</td>
                             <td className="p-4">
@@ -4931,23 +5026,50 @@ export default function DedicatedAdminConsole() {
                                 <button
                                   type="button"
                                   onClick={async () => {
-                                    await updateDoc(doc(db, 'deletion_requests', req.id), {
-                                      status: 'completed',
-                                      processedAt: new Date().toISOString(),
-                                    });
-                                    await logAdminAction(
-                                      'deletion_completed',
-                                      'user',
-                                      req.id,
-                                      `Marked account deletion request completed for ${req.phone || req.email || req.id}`,
-                                      req.name || req.phone || req.email
-                                    );
-                                    setToast('Deletion request marked as Completed');
-                                    await loadData();
+                                    const contactLabel = req.identifier || req.phone || req.email || req.id;
+                                    if (!confirm(`Permanently erase Firebase Auth & Firestore data for "${contactLabel}" and mark completed?`)) {
+                                      return;
+                                    }
+                                    try {
+                                      const idToken = await auth.currentUser?.getIdToken();
+                                      if (!idToken) {
+                                        alert('Admin session expired. Please re-sign in.');
+                                        return;
+                                      }
+                                      const res = await fetch('/api/account/delete', {
+                                        method: 'POST',
+                                        headers: {
+                                          'Content-Type': 'application/json',
+                                          Authorization: `Bearer ${idToken}`,
+                                        },
+                                        body: JSON.stringify({
+                                          requestId: req.id,
+                                          targetUid: req.userId || '',
+                                          identifier: req.identifier || req.email || req.phone || '',
+                                        }),
+                                      });
+                                      const data = await res.json().catch(() => ({}));
+                                      if (!res.ok || !data?.success) {
+                                        throw new Error(data?.error || 'Server deletion failed');
+                                      }
+                                      await logAdminAction(
+                                        'deletion_completed',
+                                        'user',
+                                        req.id,
+                                        `Erased ${data.deletedDocsCount || 0} docs & completed request for ${contactLabel}`,
+                                        contactLabel
+                                      );
+                                      setDeletionRequestsList((prev) =>
+                                        prev.map((d) => (d.id === req.id ? { ...d, status: 'completed' } : d))
+                                      );
+                                      setToast(`Account erased (${data.deletedDocsCount || 0} docs) & marked Completed!`);
+                                    } catch (err: any) {
+                                      alert('Deletion failed: ' + (err?.message || err));
+                                    }
                                   }}
                                   className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px] transition"
                                 >
-                                  Mark Completed
+                                  Erase &amp; Complete
                                 </button>
                               )}
                             </td>
@@ -5094,16 +5216,18 @@ export default function DedicatedAdminConsole() {
                     </tbody>
                   </table>
                 </div>
-                {filteredAuditLogs.length > getVisibleCount('activity_logs') && (
+                {(filteredAuditLogs.length > getVisibleCount('activity_logs') || hasMoreServer.activity_logs) && (
                   <div className="p-4 border-t border-slate-800 flex items-center justify-between bg-slate-950/50">
                     <span className="text-xs text-slate-400">
-                      Showing {Math.min(getVisibleCount('activity_logs'), filteredAuditLogs.length)} of {filteredAuditLogs.length} logs
+                      Showing {Math.min(getVisibleCount('activity_logs'), filteredAuditLogs.length)} loaded logs
                     </span>
                     <button
+                      type="button"
+                      disabled={loadingMoreKey === 'activity_logs'}
                       onClick={() => loadMoreRows('activity_logs')}
-                      className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold transition"
+                      className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-white text-xs font-bold transition"
                     >
-                      Load More (+{ADMIN_PAGE_SIZE})
+                      {loadingMoreKey === 'activity_logs' ? 'Loading...' : `Load More (+${ADMIN_PAGE_SIZE})`}
                     </button>
                   </div>
                 )}

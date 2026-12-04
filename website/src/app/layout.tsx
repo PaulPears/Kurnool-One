@@ -19,9 +19,6 @@ export const metadata: Metadata = {
     "Rayalaseema Food",
   ],
   metadataBase: new URL("https://kurnoolone.com"),
-  alternates: {
-    canonical: "https://kurnoolone.com",
-  },
   openGraph: {
     title: "Kurnool One | Digital City Directory & Services",
     description: "The comprehensive digital platform for Kurnool City, connecting residents with local businesses, skilled service professionals, and city offers.",

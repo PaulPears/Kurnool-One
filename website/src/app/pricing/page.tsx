@@ -5,6 +5,7 @@ import { ArrowLeft, CheckCircle2, Crown, Briefcase, Wrench, ShieldCheck } from '
 export const metadata = {
   title: 'Pricing & Plans | Kurnool One',
   description: 'Transparent INR pricing for Kurnool One local Business and Skilled Professional visibility plans.',
+  alternates: { canonical: 'https://kurnoolone.com/pricing' },
 };
 
 const PLANS = [
@@ -37,9 +38,9 @@ const PLANS = [
     features: [
       'Gold Featured card & top homepage/category placement',
       'Verified Business badge + priority search ranking',
-      'Unlimited Offers & Kurnool Bazaar product posts',
-      'Full Live Customer Leads & analytics dashboard',
-      'One-time payment — no auto-renewal',
+      'Unlimited Offers & Kurnool Bazaar posts (subject to anti-spam guidelines)',
+      'Full Customer Leads & analytics dashboard',
+      'One-time payment (inclusive of all applicable taxes) — no auto-renewal',
     ],
   },
   {

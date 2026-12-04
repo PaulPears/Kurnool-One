@@ -1,5 +1,12 @@
 import React from 'react';
+import type { Metadata } from 'next';
 import Link from 'next/link';
+
+export const metadata: Metadata = {
+  alternates: {
+    canonical: 'https://kurnoolone.com',
+  },
+};
 import Image from 'next/image';
 import { getTodayWorkingHours } from '@/utils/workingHoursHelper';
 import {
@@ -177,9 +184,9 @@ export default async function HomePage() {
               <div className="w-10 h-10 rounded-xl bg-amber-600 text-white flex items-center justify-center shrink-0 shadow-sm group-hover:scale-105 transition">
                 <Sparkles className="w-5 h-5" />
               </div>
-              <div>
-                <span className="text-[11px] font-bold text-amber-700 uppercase tracking-wider block">Grow Business</span>
-                <span className="text-sm font-extrabold text-slate-900 block leading-tight">Plans &amp; Pricing</span>
+              <div className="min-w-0">
+                <span className="text-[11px] font-bold text-amber-700 uppercase tracking-wider block whitespace-nowrap">Grow Business</span>
+                <span className="text-sm font-extrabold text-slate-900 block leading-tight whitespace-nowrap">Plans &amp; Pricing</span>
               </div>
             </Link>
 
@@ -190,9 +197,9 @@ export default async function HomePage() {
               <div className="w-10 h-10 rounded-xl bg-teal-700 text-white flex items-center justify-center shrink-0 shadow-sm group-hover:scale-105 transition">
                 <Home className="w-5 h-5" />
               </div>
-              <div>
-                <span className="text-[11px] font-bold text-teal-700 uppercase tracking-wider block">No Brokerage</span>
-                <span className="text-sm font-extrabold text-slate-900 block leading-tight">Rent Houses</span>
+              <div className="min-w-0">
+                <span className="text-[11px] font-bold text-teal-700 uppercase tracking-wider block whitespace-nowrap">No Brokerage</span>
+                <span className="text-sm font-extrabold text-slate-900 block leading-tight whitespace-nowrap">Rent Houses</span>
               </div>
             </Link>
 
@@ -203,9 +210,9 @@ export default async function HomePage() {
               <div className="w-10 h-10 rounded-xl bg-blue-700 text-white flex items-center justify-center shrink-0 shadow-sm group-hover:scale-105 transition">
                 <Newspaper className="w-5 h-5" />
               </div>
-              <div>
+              <div className="min-w-0">
                 <span className="text-[11px] font-bold text-blue-700 uppercase tracking-wider block whitespace-nowrap">Featured</span>
-                <span className="text-sm font-extrabold text-slate-900 block leading-tight">City Updates</span>
+                <span className="text-sm font-extrabold text-slate-900 block leading-tight whitespace-nowrap">City Updates</span>
               </div>
             </Link>
 
@@ -216,9 +223,9 @@ export default async function HomePage() {
               <div className="w-10 h-10 rounded-xl bg-amber-600 text-white flex items-center justify-center shrink-0 shadow-sm group-hover:scale-105 transition">
                 <Tag className="w-5 h-5" />
               </div>
-              <div>
-                <span className="text-[11px] font-bold text-amber-700 uppercase tracking-wider block">Offers</span>
-                <span className="text-sm font-extrabold text-slate-900 block leading-tight">Offers & Bazaar</span>
+              <div className="min-w-0">
+                <span className="text-[11px] font-bold text-amber-700 uppercase tracking-wider block whitespace-nowrap">Offers</span>
+                <span className="text-sm font-extrabold text-slate-900 block leading-tight whitespace-nowrap">Offers &amp; Bazaar</span>
               </div>
             </Link>
           </div>
@@ -425,7 +432,7 @@ export default async function HomePage() {
 
               <Link
                 href="/directory?tab=professionals"
-                className="py-2.5 px-5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-black shadow-md transition shrink-0"
+                className="py-2.5 px-5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-black shadow-md transition shrink-0 whitespace-nowrap"
               >
                 Browse All 28+ Pro Categories →
               </Link>
@@ -661,7 +668,7 @@ export default async function HomePage() {
             </div>
             <div className="flex flex-wrap items-center gap-3 shrink-0">
               <Link
-                href="/profile"
+                href="/partner"
                 className="px-5 py-3 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-black shadow-md transition whitespace-nowrap"
               >
                 Open Partner Dashboard →
