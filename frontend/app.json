@@ -1,7 +1,8 @@
 {
   "expo": {
     "name": "Kurnool One",
-    "slug": "kurnool-one",
+    "slug": "kurnool-kaburlu",
+    "owner": "mpaulpears",
     "version": "1.0.2",
     "orientation": "portrait",
     "icon": "./assets/logo.png",
@@ -42,7 +43,7 @@
     ],
     "extra": {
       "eas": {
-        "projectId": "bf56e987-d647-4995-ae04-6caf9308a4bd"
+        "projectId": "5403418c-013b-4118-92c3-593748bd3d98"
       }
     }
   }

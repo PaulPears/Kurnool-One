@@ -4,7 +4,7 @@ import * as Notifications from 'expo-notifications';
 import { doc, serverTimestamp, setDoc } from 'firebase/firestore';
 import { db } from '../config/firebase';
 
-const EAS_PROJECT_ID = 'bf56e987-d647-4995-ae04-6caf9308a4bd';
+const EAS_PROJECT_ID = '5403418c-013b-4118-92c3-593748bd3d98';
 
 let handlerConfigured = false;
 
