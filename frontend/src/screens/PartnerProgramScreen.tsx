@@ -655,8 +655,8 @@ export default function PartnerProgramScreen({ navigation }: any) {
             <Ionicons name="alert-circle" size={16} color="#DC2626" />
             <Text style={{ fontSize: 11, color: '#991B1B', fontWeight: '700', flex: 1 }}>
               {language === 'en'
-                ? 'Zero-Cash Policy: Never collect cash. All paid subscriptions must be purchased directly on kurnoolone.com via Razorpay.'
-                : 'నగదు స్వీకరణ నిషిద్ధం: వినియోగదారులు నేరుగా kurnoolone.com ద్వారా మాత్రమే ఆన్‌లైన్ చెల్లింపులు చేయాలి.'}
+                ? 'Zero-Cash Policy: Partners must never collect cash or direct personal UPI transfers from merchants.'
+                : 'నగదు స్వీకరణ నిషిద్ధం: పార్ట్‌నర్లు ఎప్పుడూ వ్యాపారుల నుండి నగదు లేదా వ్యక్తిగత UPI బదిలీలను వసూలు చేయకూడదు.'}
             </Text>
           </View>
         </View>
@@ -771,7 +771,7 @@ export default function PartnerProgramScreen({ navigation }: any) {
             ⚠️ Important Payment & Cash Policy
           </Text>
           <Text style={{ fontSize: 11, color: '#7F1D1D', lineHeight: 16 }}>
-            All Kurnool One paid listing plans must be purchased ONLY on the official Kurnool One website (kurnoolone.com) via Razorpay. Kurnool One is NOT responsible if any Partner or individual collects cash or direct UPI transfers in our name.
+            Kurnool One is NOT responsible if any Partner or individual collects cash or direct personal UPI transfers in our name. Never hand over cash or personal transfers to any individual.
           </Text>
         </View>
 

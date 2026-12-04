@@ -40,7 +40,7 @@ const getProfessionalPlanMeta = (p: ProfessionalItem | null) => {
       badgeBg: '#F1F5F9',
       badgeColor: '#475569',
       planTitle: '🆓 Free Basic Professional',
-      planDesc: 'Direct Call only. Upgrade to Standard Pro or Elite Pro for Blue Tick, WhatsApp, Live Client Leads, Offers & Products.',
+      planDesc: 'Includes profile card, Direct Call button, service areas & hours. Active visibility tiers sync automatically to your account.',
       maxProducts: 0,
     };
   }
@@ -72,8 +72,8 @@ const getProfessionalPlanMeta = (p: ProfessionalItem | null) => {
       shortBadge: 'EXPIRED',
       badgeBg: '#FEE2E2',
       badgeColor: '#B91C1C',
-      planTitle: '⚠️ Pro Subscription Expired',
-      planDesc: 'Paid features (WhatsApp, Live Leads, Offers, Products) are paused. Renew your plan to reactivate immediately.',
+      planTitle: '⚠️ Pro Plan Expired',
+      planDesc: 'Extended tier perks (WhatsApp, Live Leads, Offers, Products) are currently paused. Any active plan on your account syncs automatically.',
       maxProducts: 0,
     };
   }
@@ -117,14 +117,13 @@ const getProfessionalPlanMeta = (p: ProfessionalItem | null) => {
     badgeBg: '#F1F5F9',
     badgeColor: '#475569',
     planTitle: '🆓 Free Basic Professional',
-    planDesc: 'Direct Call only. Upgrade to Standard Pro or Elite Pro for Blue Tick, WhatsApp, Live Client Leads, Offers & Products.',
+    planDesc: 'Includes profile card, Direct Call button, service areas & hours. Active visibility tiers sync automatically to your account.',
     maxProducts: 0,
   };
 };
 import { auth, db } from '../config/firebase';
 import { doc, getDoc } from 'firebase/firestore';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import RazorpayModal from '../components/RazorpayModal';
 import BusinessHoursSelector from '../components/BusinessHoursSelector';
 import { CalendarDatePickerModal } from '../components/CalendarDatePickerModal';
 import { pickImageWithFreeStyleCrop } from '../utils/imageUploadHelper';
@@ -140,9 +139,6 @@ export default function ManageProfessionalScreen({ navigation, route }: any) {
   const [leadsHasMore, setLeadsHasMore] = useState(false);
   const [loadingMoreLeads, setLoadingMoreLeads] = useState(false);
   const [showAllLeadsModal, setShowAllLeadsModal] = useState(false);
-  const [showRazorpayModal, setShowRazorpayModal] = useState(false);
-  const [showUpgradeModal, setShowUpgradeModal] = useState(false);
-  const [selectedUpgradePlan, setSelectedUpgradePlan] = useState<'pro_standard' | 'pro_premium'>('pro_standard');
 
   // Edit fields
   const [fullName, setFullName] = useState('');
@@ -249,8 +245,6 @@ export default function ManageProfessionalScreen({ navigation, route }: any) {
   useEffect(() => {
     const onBackPress = () => {
       if (showProductsManagerModal) { setShowProductsManagerModal(false); return true; }
-      if (showRazorpayModal) { setShowRazorpayModal(false); return true; }
-      if (showUpgradeModal) { setShowUpgradeModal(false); return true; }
       if (offerModalVisible) { setOfferModalVisible(false); return true; }
       if (bazaarModalVisible) { setBazaarModalVisible(false); return true; }
       if (showAllLeadsModal) { setShowAllLeadsModal(false); return true; }
@@ -259,7 +253,7 @@ export default function ManageProfessionalScreen({ navigation, route }: any) {
     };
     const sub = BackHandler.addEventListener('hardwareBackPress', onBackPress);
     return () => sub.remove();
-  }, [showProductsManagerModal, showRazorpayModal, showUpgradeModal, offerModalVisible, bazaarModalVisible, showAllLeadsModal, showProfilePicker]);
+  }, [showProductsManagerModal, offerModalVisible, bazaarModalVisible, showAllLeadsModal, showProfilePicker]);
 
   const populateProfessionalFields = async (p: ProfessionalItem, uid?: string) => {
     selectedProIdRef.current = p.id;
@@ -532,12 +526,11 @@ export default function ManageProfessionalScreen({ navigation, route }: any) {
     if (!profile) return;
     if (!getProfessionalPlanMeta(profile).isPaidActive) {
       Alert.alert(
-        'Subscription Required',
-        'Uploading up to 4 additional portfolio photos is available after completing a Standard or Elite Pro subscription payment.',
-        [
-          { text: 'Cancel', style: 'cancel' },
-          { text: 'Upgrade Now', onPress: () => setShowUpgradeModal(true) },
-        ]
+        language === 'en' ? 'Standard & Elite Account Feature' : 'స్టాండర్డ్ / ఎలైట్ ఫీచర్',
+        language === 'en'
+          ? 'Uploading up to 4 additional portfolio photos is included with Standard Pro & Elite Pro accounts. Listing tiers cannot be purchased inside this app — any active tier on your account syncs here automatically.'
+          : '4 అదనపు పోర్ట్‌ఫోలియో ఫోటోలు స్టాండర్డ్ ప్రో మరియు ఎలైట్ ప్రో ఖాతాలకు అందుబాటులో ఉంటాయి. ఈ యాప్‌లో ప్లాన్‌లు కొనుగోలు చేయలేరు — మీ ఖాతాలోని యాక్టివ్ ప్లాన్ ఆటోమేటిక్‌గా సింక్ అవుతుంది.',
+        [{ text: language === 'en' ? 'OK' : 'సరే', style: 'cancel' }]
       );
       return;
     }
@@ -841,19 +834,6 @@ export default function ManageProfessionalScreen({ navigation, route }: any) {
               </Text>
             ) : null}
           </View>
-          {!planMeta.isElite && (
-            <TouchableOpacity
-              onPress={() => {
-                setSelectedUpgradePlan(planMeta.tierKey === 'standard' ? 'pro_premium' : 'pro_standard');
-                setShowUpgradeModal(true);
-              }}
-              style={styles.proUpgradeBtn}
-            >
-              <Text style={styles.proUpgradeBtnText}>
-                {planMeta.isExpired ? 'Renew' : planMeta.tierKey === 'standard' ? 'Go Elite' : 'Upgrade'}
-              </Text>
-            </TouchableOpacity>
-          )}
         </View>
 
         {/* Analytics Card */}
@@ -886,7 +866,7 @@ export default function ManageProfessionalScreen({ navigation, route }: any) {
           </View>
         </View>
 
-        {/* Payment Verification Wall */}
+        {/* Pending Activation Info Notice (Read-Only) */}
         {profile.paymentStatus === 'unpaid' && (
           <View
             style={{
@@ -899,33 +879,16 @@ export default function ManageProfessionalScreen({ navigation, route }: any) {
             }}
           >
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 6 }}>
-              <Ionicons name="card" size={20} color="#DC2626" />
+              <Ionicons name="time-outline" size={20} color="#DC2626" />
               <Text style={{ fontSize: 15, fontWeight: '900', color: '#991B1B' }}>
-                {language === 'en' ? 'Professional Subscription Pending' : 'సభ్యత్వ చెల్లింపు పెండింగ్‌లో ఉంది'}
+                {language === 'en' ? 'Profile Pending Activation' : 'ప్రొఫైల్ యాక్టివేషన్ పెండింగ్‌లో ఉంది'}
               </Text>
             </View>
-            <Text style={{ fontSize: 12.5, color: '#7F1D1D', lineHeight: 18, marginBottom: 12 }}>
+            <Text style={{ fontSize: 12.5, color: '#7F1D1D', lineHeight: 18 }}>
               {language === 'en'
-                ? 'Your professional profile is currently unpaid. Complete subscription payment via Razorpay to activate your profile across Kurnool and receive direct client phone calls.'
-                : 'మీ ప్రొఫైల్ ఇంకా చెల్లింపు పూర్తి కాలేదు. రేజర్‌పే ద్వారా చెల్లింపు పూర్తి చేసి మీ ప్రొఫైల్‌ను యాక్టివేట్ చేయండి.'}
+                ? 'This profile is currently awaiting account tier activation outside this app. Once active on your account, it syncs here automatically.'
+                : 'ఈ ప్రొఫైల్ ప్రస్తుతం యాక్టివేషన్ కోసం వేచి ఉంది. మీ ఖాతాలో యాక్టివేట్ అయిన వెంటనే ఇక్కడ ఆటోమేటిక్‌గా సింక్ అవుతుంది.'}
             </Text>
-            <TouchableOpacity
-              onPress={() => setShowRazorpayModal(true)}
-              style={{
-                backgroundColor: '#0D9488',
-                flexDirection: 'row',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: 8,
-                paddingVertical: 12,
-                borderRadius: 12,
-              }}
-            >
-              <Ionicons name="shield-checkmark" size={16} color="#FFFFFF" />
-              <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 13 }}>
-                {language === 'en' ? 'Complete Subscription via Razorpay' : 'రేజర్‌పే ద్వారా చెల్లించండి'}
-              </Text>
-            </TouchableOpacity>
           </View>
         )}
 
@@ -935,14 +898,11 @@ export default function ManageProfessionalScreen({ navigation, route }: any) {
           onPress={() => {
             if (!planMeta.isPaidActive) {
               Alert.alert(
-                language === 'en' ? 'Verified Professional Feature' : 'వెరిఫైడ్ ప్రొఫెషనల్ ఫీచర్',
+                language === 'en' ? 'Standard & Elite Account Feature' : 'వెరిఫైడ్ ప్రొఫెషనల్ ఫీచర్',
                 language === 'en'
-                  ? 'Broadcasting service offers and discounts is exclusively available to Standard Pro and Elite Pro subscribers. Upgrade your profile to reach customers across Kurnool.'
-                  : 'ఆఫర్లను ప్రసారం చేయడానికి మీ ప్రొఫైల్‌ను స్టాండర్డ్ లేదా ఎలైట్‌కు అప్‌గ్రేడ్ చేయండి.',
-                [
-                  { text: language === 'en' ? 'Cancel' : 'రద్దు', style: 'cancel' },
-                  { text: language === 'en' ? 'Upgrade Plan' : 'అప్‌గ్రేడ్ చేయండి', onPress: () => setShowUpgradeModal(true) },
-                ]
+                  ? 'Broadcasting service offers and discounts is included with Standard Pro and Elite Pro accounts. Listing tiers cannot be purchased inside this app — any active tier on your account syncs here automatically.'
+                  : 'సేవా ఆఫర్లు స్టాండర్డ్ ప్రో మరియు ఎలైట్ ప్రో ఖాతాలకు అందుబాటులో ఉంటాయి. ఈ యాప్‌లో ప్లాన్‌లు కొనుగోలు చేయలేరు — మీ ఖాతాలోని యాక్టివ్ ప్లాన్ ఆటోమేటిక్‌గా సింక్ అవుతుంది.',
+                [{ text: language === 'en' ? 'OK' : 'సరే', style: 'cancel' }]
               );
               return;
             }
@@ -956,7 +916,7 @@ export default function ManageProfessionalScreen({ navigation, route }: any) {
               <Text style={styles.offerCtaTitle}>Post an Offer</Text>
               {!planMeta.isPaidActive && (
                 <View style={{ backgroundColor: 'rgba(0,0,0,0.25)', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6 }}>
-                  <Text style={{ color: '#FFFFFF', fontSize: 10, fontWeight: '800' }}>🔒 UPGRADE</Text>
+                  <Text style={{ color: '#FFFFFF', fontSize: 10, fontWeight: '800' }}>STANDARD+</Text>
                 </View>
               )}
             </View>
@@ -974,21 +934,18 @@ export default function ManageProfessionalScreen({ navigation, route }: any) {
           onPress={() => {
             if (!planMeta.isPaidActive) {
               Alert.alert(
-                language === 'en' ? 'Pro Product Feature' : 'ప్రో ప్రొడక్ట్ ఫీచర్',
+                language === 'en' ? 'Standard & Elite Account Feature' : 'ప్రో ప్రొడక్ట్ ఫీచర్',
                 language === 'en'
-                  ? 'Listing products, tools, or equipment in Kurnool Bazaar is exclusive to Standard Pro (up to 15 items) and Elite Pro (up to 50 items) subscribers.'
-                  : 'కర్నూలు బజార్‌లో ఉత్పత్తులను జాబితా చేయడానికి మీ ప్లాన్‌ను అప్‌గ్రేడ్ చేయండి.',
-                [
-                  { text: language === 'en' ? 'Cancel' : 'రద్దు', style: 'cancel' },
-                  { text: language === 'en' ? 'Upgrade Plan' : 'అప్‌గ్రేడ్ చేయండి', onPress: () => setShowUpgradeModal(true) },
-                ]
+                  ? 'Listing products, tools, or equipment in Kurnool Bazaar is included with Standard Pro (up to 15 items) and Elite Pro (up to 50 items) accounts. Listing tiers cannot be purchased inside this app — any active tier on your account syncs here automatically.'
+                  : 'కర్నూలు బజార్‌లో ఉత్పత్తుల జాబితా స్టాండర్డ్ ప్రో మరియు ఎలైట్ ప్రో ఖాతాలకు అందుబాటులో ఉంటుంది. ఈ యాప్‌లో ప్లాన్‌లు కొనుగోలు చేయలేరు — మీ ఖాతాలోని యాక్టివ్ ప్లాన్ ఆటోమేటిక్‌గా సింక్ అవుతుంది.',
+                [{ text: 'OK', style: 'cancel' }]
               );
               return;
             }
             if (myBazaarItems.length >= planMeta.maxProducts) {
               Alert.alert(
                 'Product Limit Reached',
-                `Your current plan allows up to ${planMeta.maxProducts} listed products. Manage existing items or upgrade to Elite Pro (up to 50 products).`
+                `Your current account tier allows up to ${planMeta.maxProducts} listed products. Remove an older item to add a new one.`
               );
               return;
             }
@@ -1004,7 +961,7 @@ export default function ManageProfessionalScreen({ navigation, route }: any) {
               </Text>
               {!planMeta.isPaidActive && (
                 <View style={{ backgroundColor: 'rgba(0,0,0,0.28)', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6 }}>
-                  <Text style={{ color: '#FFFFFF', fontSize: 10, fontWeight: '800' }}>🔒 UPGRADE</Text>
+                  <Text style={{ color: '#FFFFFF', fontSize: 10, fontWeight: '800' }}>STANDARD+</Text>
                 </View>
               )}
             </View>
@@ -1039,7 +996,7 @@ export default function ManageProfessionalScreen({ navigation, route }: any) {
                     if (myBazaarItems.length >= maxProducts) {
                       Alert.alert(
                         'Product Limit Reached',
-                        `Your current plan allows up to ${maxProducts} listed products. Delete an old item or upgrade to Elite Pro (up to 50 products).`
+                        `Your current account tier allows up to ${maxProducts} listed products. Remove an older item to add a new one.`
                       );
                       return;
                     }
@@ -1141,19 +1098,12 @@ export default function ManageProfessionalScreen({ navigation, route }: any) {
             <Ionicons name="lock-closed" size={26} color="#D97706" />
             <Text style={[styles.emptyLeadsTitle, { color: '#92400E' }]}>
               {leads.length > 0
-                ? `${leads.length} Client Lead${leads.length > 1 ? 's' : ''} Waiting!`
-                : 'Client Leads Locked'}
+                ? `${leads.length} Client Lead${leads.length > 1 ? 's' : ''} Recorded`
+                : 'Live Client Leads'}
             </Text>
             <Text style={[styles.emptyLeadsSub, { color: '#78350F' }]}>
-              Upgrade to Standard Pro (₹199) or Elite Pro (₹499) to unlock client phone numbers, Call & WhatsApp inquiry details, and 1-tap callback.
+              Live client inquiry details are included with Standard Pro &amp; Elite Pro accounts. Listing tiers cannot be purchased inside this app — any active tier on your account syncs here automatically.
             </Text>
-            <TouchableOpacity
-              onPress={() => setShowUpgradeModal(true)}
-              style={{ marginTop: 12, backgroundColor: '#0D9488', paddingHorizontal: 16, paddingVertical: 9, borderRadius: 10, flexDirection: 'row', alignItems: 'center', gap: 6 }}
-            >
-              <Ionicons name="sparkles" size={14} color="#FFFFFF" />
-              <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '800' }}>Upgrade to Unlock Leads</Text>
-            </TouchableOpacity>
           </View>
         ) : leads.length === 0 ? (
           <View style={styles.emptyLeadsBox}>
@@ -1310,7 +1260,7 @@ export default function ManageProfessionalScreen({ navigation, route }: any) {
             </View>
           </View>
 
-          {/* 4 Additional Portfolio Photos (Paid Subscribers Only) */}
+          {/* 4 Additional Portfolio Photos (Standard & Elite Accounts) */}
           <View style={{ marginTop: 14, paddingTop: 14, borderTopWidth: 1, borderTopColor: '#F1F5F9' }}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
               <View style={{ flex: 1, paddingRight: 8 }}>
@@ -1318,18 +1268,17 @@ export default function ManageProfessionalScreen({ navigation, route }: any) {
                   Work Portfolio Gallery ({portfolioPhotos.length}/4)
                 </Text>
                 <Text style={{ fontSize: 11, color: '#64748B' }}>
-                  {(profile as any)?.paymentStatus === 'paid'
+                  {planMeta.isPaidActive
                     ? 'Add up to 4 additional photos of your work & projects'
-                    : 'Unlocked automatically after subscription payment'}
+                    : 'Included with Standard Pro & Elite Pro accounts (syncs automatically)'}
                 </Text>
               </View>
-              {(profile as any)?.paymentStatus !== 'paid' && (
-                <TouchableOpacity
-                  onPress={() => setShowUpgradeModal(true)}
+              {!planMeta.isPaidActive && (
+                <View
                   style={{ backgroundColor: '#FEF3C7', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8, borderWidth: 1, borderColor: '#FDE68A' }}
                 >
-                  <Text style={{ fontSize: 11, fontWeight: '800', color: '#B45309' }}>🔒 Unlock</Text>
-                </TouchableOpacity>
+                  <Text style={{ fontSize: 10, fontWeight: '800', color: '#B45309' }}>STANDARD+</Text>
+                </View>
               )}
             </View>
 
@@ -1351,8 +1300,8 @@ export default function ManageProfessionalScreen({ navigation, route }: any) {
                   disabled={uploadingPortfolio}
                   style={{
                     width: 68, height: 68, borderRadius: 12, borderWidth: 1.5, borderStyle: 'dashed',
-                    borderColor: (profile as any)?.paymentStatus === 'paid' ? '#0D9488' : '#CBD5E1',
-                    backgroundColor: (profile as any)?.paymentStatus === 'paid' ? '#F0FDFA' : '#F8FAFC',
+                    borderColor: planMeta.isPaidActive ? '#0D9488' : '#CBD5E1',
+                    backgroundColor: planMeta.isPaidActive ? '#F0FDFA' : '#F8FAFC',
                     justifyContent: 'center', alignItems: 'center',
                   }}
                 >
@@ -1360,9 +1309,9 @@ export default function ManageProfessionalScreen({ navigation, route }: any) {
                     <ActivityIndicator size="small" color="#0D9488" />
                   ) : (
                     <>
-                      <Ionicons name={(profile as any)?.paymentStatus === 'paid' ? 'add-circle' : 'lock-closed'} size={22} color={(profile as any)?.paymentStatus === 'paid' ? '#0D9488' : '#94A3B8'} />
-                      <Text style={{ fontSize: 9, fontWeight: '700', color: (profile as any)?.paymentStatus === 'paid' ? '#0D9488' : '#94A3B8', marginTop: 2 }}>
-                        {(profile as any)?.paymentStatus === 'paid' ? 'Add Photo' : 'Locked'}
+                      <Ionicons name={planMeta.isPaidActive ? 'add-circle' : 'lock-closed'} size={22} color={planMeta.isPaidActive ? '#0D9488' : '#94A3B8'} />
+                      <Text style={{ fontSize: 9, fontWeight: '700', color: planMeta.isPaidActive ? '#0D9488' : '#94A3B8', marginTop: 2 }}>
+                        {planMeta.isPaidActive ? 'Add Photo' : 'Standard+'}
                       </Text>
                     </>
                   )}
@@ -1742,133 +1691,6 @@ export default function ManageProfessionalScreen({ navigation, route }: any) {
           </View>
         </KeyboardAvoidingView>
       </Modal>
-
-      {/* ─── PRO UPGRADE MODAL ─────────────────────────────────────── */}
-      <Modal visible={showUpgradeModal} transparent animationType="slide">
-        <View style={styles.modalBackdrop}>
-          <View style={styles.modalSheet}>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-              <View>
-                <Text style={styles.modalTitle}>⚡ Upgrade Professional Profile</Text>
-                <Text style={{ fontSize: 11, color: '#64748B' }}>Get verified badge, WhatsApp leads & post offers</Text>
-              </View>
-              <TouchableOpacity onPress={() => setShowUpgradeModal(false)}>
-                <Ionicons name="close" size={24} color="#64748B" />
-              </TouchableOpacity>
-            </View>
-
-            <View style={{ gap: 12, marginBottom: 16 }}>
-              {/* Standard Verified Plan */}
-              <TouchableOpacity
-                onPress={() => setSelectedUpgradePlan('pro_standard')}
-                style={[
-                  styles.upgradePlanOption,
-                  selectedUpgradePlan === 'pro_standard' && styles.upgradePlanOptionActive,
-                ]}
-              >
-                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                    <Ionicons
-                      name={selectedUpgradePlan === 'pro_standard' ? 'radio-button-on' : 'radio-button-off'}
-                      size={20}
-                      color={selectedUpgradePlan === 'pro_standard' ? '#0D9488' : '#94A3B8'}
-                    />
-                    <Text style={[styles.upgradePlanName, selectedUpgradePlan === 'pro_standard' && { color: '#0F766E' }]}>
-                      Standard Verified Pro
-                    </Text>
-                  </View>
-                  <View style={styles.upgradePriceBadge}>
-                    <Text style={styles.upgradePriceText}>₹199 / 6 Mo</Text>
-                  </View>
-                </View>
-                <View style={{ marginTop: 6, gap: 3, paddingLeft: 28 }}>
-                  <Text style={styles.upgradePerk}>• ☑️ Blue Tick Badge & Priority Ranking</Text>
-                  <Text style={styles.upgradePerk}>• Direct Call & WhatsApp inquiry buttons</Text>
-                  <Text style={styles.upgradePerk}>• Live Client Leads, Offers & up to 15 Products</Text>
-                </View>
-              </TouchableOpacity>
-
-              {/* Elite Featured Plan */}
-              <TouchableOpacity
-                onPress={() => setSelectedUpgradePlan('pro_premium')}
-                style={[
-                  styles.upgradePlanOption,
-                  selectedUpgradePlan === 'pro_premium' && styles.upgradePlanOptionActive,
-                  { borderColor: selectedUpgradePlan === 'pro_premium' ? '#0D9488' : '#CCFBF1' }
-                ]}
-              >
-                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                    <Ionicons
-                      name={selectedUpgradePlan === 'pro_premium' ? 'radio-button-on' : 'radio-button-off'}
-                      size={20}
-                      color={selectedUpgradePlan === 'pro_premium' ? '#0D9488' : '#94A3B8'}
-                    />
-                    <Text style={[styles.upgradePlanName, selectedUpgradePlan === 'pro_premium' && { color: '#0F766E' }]}>
-                      👑 Elite Pro (1 Year)
-                    </Text>
-                  </View>
-                  <View style={[styles.upgradePriceBadge, { backgroundColor: '#CCFBF1' }]}>
-                    <Text style={[styles.upgradePriceText, { color: '#0F766E' }]}>₹499 / 1 Yr</Text>
-                  </View>
-                </View>
-                <View style={{ marginTop: 6, gap: 3, paddingLeft: 28 }}>
-                  <Text style={styles.upgradePerk}>• 👑 Gold Crown & Homepage Spotlight</Text>
-                  <Text style={styles.upgradePerk}>• Live Client Leads & Unlimited Service Offers</Text>
-                  <Text style={styles.upgradePerk}>• Up to 50 Products & 4 Portfolio Photos</Text>
-                </View>
-              </TouchableOpacity>
-            </View>
-
-            <TouchableOpacity
-              onPress={() => {
-                setShowUpgradeModal(false);
-                setShowRazorpayModal(true);
-              }}
-              style={styles.proceedUpgradeBtn}
-            >
-              <Text style={styles.proceedUpgradeBtnText}>
-                Proceed to Pay {selectedUpgradePlan === 'pro_premium' ? '₹499' : '₹199'} via Razorpay
-              </Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </Modal>
-
-      {/* ─── RAZORPAY SUBSCRIPTION MODAL ─────────────────────────────────── */}
-      <RazorpayModal
-        visible={showRazorpayModal}
-        onClose={() => setShowRazorpayModal(false)}
-        planId={selectedUpgradePlan === 'pro_premium' ? 'pro_elite' : 'pro_standard'}
-        professionalId={profile?.id}
-        planName={selectedUpgradePlan === 'pro_premium' ? 'Elite Pro (1 Year)' : 'Standard Pro (6 Months)'}
-        amount={selectedUpgradePlan === 'pro_premium' ? 499 : 199}
-        entityName={profile?.fullName || 'Professional'}
-        customerPhone={profile?.phone}
-        onSuccess={async () => {
-          setShowRazorpayModal(false);
-          if (profile) {
-            // /api/payments/verify has already updated Firestore & subscriptions ledger via Admin SDK
-            const expiryDays = selectedUpgradePlan === 'pro_premium' ? 365 : 180;
-            const expiryDate = new Date(Date.now() + expiryDays * 86400000).toISOString().split('T')[0];
-            const newTier = selectedUpgradePlan === 'pro_premium' ? 'featured' : 'standard';
-            const targetPlanId = selectedUpgradePlan === 'pro_premium' ? 'pro_elite' : 'pro_standard';
-
-            const updatedPro: ProfessionalItem = {
-              ...profile,
-              paymentStatus: 'paid',
-              tier: newTier,
-              planId: targetPlanId,
-              verifiedProfessional: true,
-              planExpiresAt: expiryDate,
-              status: 'active',
-            };
-            setProfile(updatedPro);
-            setAllProfiles(prev => prev.map(item => (item.id === updatedPro.id ? updatedPro : item)));
-            Alert.alert('Upgrade Successful!', `Your profile is now upgraded to ${selectedUpgradePlan === 'pro_premium' ? 'Elite Pro' : 'Standard Pro'}!`);
-          }
-        }}
-      />
 
       {/* ─── POST ITEM TO KURNOOL BAZAAR MODAL ───────────────────────── */}
       <Modal visible={bazaarModalVisible} transparent animationType="slide" onRequestClose={() => setBazaarModalVisible(false)}>

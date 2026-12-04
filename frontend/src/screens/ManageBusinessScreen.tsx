@@ -41,7 +41,7 @@ const getBusinessPlanMeta = (b: BusinessItem | null) => {
       badgeColor: '#475569',
       heroPillBg: 'rgba(255,255,255,0.2)',
       planTitle: '🆓 Basic Merchant Listing (Free)',
-      planDesc: 'Direct Call only. Upgrade to Standard or Premium Featured for WhatsApp, Live Leads, Offers & Store Products.',
+      planDesc: 'Includes storefront profile, Direct Call button, address & timings. Active visibility tiers sync automatically to your account.',
       maxProducts: 0,
     };
   }
@@ -73,8 +73,8 @@ const getBusinessPlanMeta = (b: BusinessItem | null) => {
       badgeBg: '#FEE2E2',
       badgeColor: '#B91C1C',
       heroPillBg: '#DC2626',
-      planTitle: '⚠️ Subscription Expired',
-      planDesc: 'Paid features (WhatsApp, Live Leads, Offers, Products) are paused. Renew your plan to reactivate immediately.',
+      planTitle: '⚠️ Listing Plan Expired',
+      planDesc: 'Extended tier perks (WhatsApp, Live Leads, Offers, Products) are currently paused. Any active plan on your account syncs automatically.',
       maxProducts: 0,
     };
   }
@@ -121,14 +121,13 @@ const getBusinessPlanMeta = (b: BusinessItem | null) => {
     badgeColor: '#475569',
     heroPillBg: 'rgba(255,255,255,0.2)',
     planTitle: '🆓 Basic Merchant Listing (Free)',
-    planDesc: 'Direct Call only. Upgrade to Standard or Premium Featured for WhatsApp, Live Leads, Offers & Store Products.',
+    planDesc: 'Includes storefront profile, Direct Call button, address & timings. Active visibility tiers sync automatically to your account.',
     maxProducts: 0,
   };
 };
 import { auth, db } from '../config/firebase';
 import { doc, getDoc } from 'firebase/firestore';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import RazorpayModal from '../components/RazorpayModal';
 import BusinessHoursSelector, { OperatingHoursSchedule } from '../components/BusinessHoursSelector';
 import { CalendarDatePickerModal } from '../components/CalendarDatePickerModal';
 import { pickImageWithFreeStyleCrop } from '../utils/imageUploadHelper';
@@ -141,9 +140,6 @@ export default function ManageBusinessScreen({ navigation, route }: any) {
   const [business, setBusiness] = useState<BusinessItem | null>(null);
   const [allBusinesses, setAllBusinesses] = useState<BusinessItem[]>([]);
   const [showShopPicker, setShowShopPicker] = useState(false);
-  const [showRazorpayModal, setShowRazorpayModal] = useState(false);
-  const [showUpgradeModal, setShowUpgradeModal] = useState(false);
-  const [selectedUpgradePlan, setSelectedUpgradePlan] = useState<'biz_standard' | 'biz_premium'>('biz_standard');
   const [leads, setLeads] = useState<LeadItem[]>([]);
   const [leadsCursor, setLeadsCursor] = useState<any>(null);
   const [leadsHasMore, setLeadsHasMore] = useState(false);
@@ -256,8 +252,6 @@ export default function ManageBusinessScreen({ navigation, route }: any) {
   useEffect(() => {
     const onBackPress = () => {
       if (showProductsManagerModal) { setShowProductsManagerModal(false); return true; }
-      if (showRazorpayModal) { setShowRazorpayModal(false); return true; }
-      if (showUpgradeModal) { setShowUpgradeModal(false); return true; }
       if (offerModalVisible) { setOfferModalVisible(false); return true; }
       if (bazaarModalVisible) { setBazaarModalVisible(false); return true; }
       if (showAllLeadsModal) { setShowAllLeadsModal(false); return true; }
@@ -266,7 +260,7 @@ export default function ManageBusinessScreen({ navigation, route }: any) {
     };
     const sub = BackHandler.addEventListener('hardwareBackPress', onBackPress);
     return () => sub.remove();
-  }, [showProductsManagerModal, showRazorpayModal, showUpgradeModal, offerModalVisible, bazaarModalVisible, showAllLeadsModal, showShopPicker]);
+  }, [showProductsManagerModal, offerModalVisible, bazaarModalVisible, showAllLeadsModal, showShopPicker]);
 
   const loadData = async () => {
     setLoading(true);
@@ -513,14 +507,11 @@ export default function ManageBusinessScreen({ navigation, route }: any) {
     const planMeta = getBusinessPlanMeta(business);
     if (!planMeta.isPaidActive) {
       Alert.alert(
-        language === 'en' ? 'Standard / Featured Perk' : 'స్టాండర్డ్ / ఫీచర్డ్ ఫీచర్',
+        language === 'en' ? 'Standard & Featured Account Perk' : 'స్టాండర్డ్ / ఫీచర్డ్ ఫీచర్',
         language === 'en'
-          ? 'Free Basic accounts include 1 storefront photo. Upgrade to Standard or Featured to add up to 10 photos in your business gallery!'
-          : 'ఉచిత ఖాతాకు 1 ఫోటో మాత్రమే అనుమతించబడుతుంది. మీ వ్యాపారానికి 10 ఫోటోల గ్యాలరీని జోడించడానికి అప్‌గ్రేడ్ చేయండి!',
-        [
-          { text: language === 'en' ? 'Cancel' : 'రద్దు', style: 'cancel' },
-          { text: language === 'en' ? 'Upgrade Plan' : 'అప్‌గ్రేడ్ చేయండి', onPress: () => setShowUpgradeModal(true) },
-        ]
+          ? 'Free Basic accounts include 1 storefront photo. Extended 10-photo galleries are included with Standard & Featured accounts. Listing tiers cannot be purchased inside this app — any active tier on your account syncs here automatically.'
+          : 'ఉచిత ఖాతాలో 1 ఫోటో ఉంటుంది. 10 ఫోటోల గ్యాలరీ స్టాండర్డ్ మరియు ఫీచర్డ్ ఖాతాలకు అందుబాటులో ఉంటుంది. ఈ యాప్‌లో ప్లాన్‌లు కొనుగోలు చేయలేరు — మీ ఖాతాలోని యాక్టివ్ ప్లాన్ ఇక్కడ ఆటోమేటిక్‌గా సింక్ అవుతుంది.',
+        [{ text: language === 'en' ? 'OK' : 'సరే', style: 'cancel' }]
       );
       return;
     }
@@ -857,7 +848,7 @@ export default function ManageBusinessScreen({ navigation, route }: any) {
           </TouchableOpacity>
         </View>
 
-        {/* Plan Status & Upgrade Banner */}
+        {/* Read-Only Account Tier Status Banner (Consumption-Only Play Compliant) */}
         <View style={styles.planStatusCard}>
           <View style={{ flex: 1 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
@@ -874,23 +865,9 @@ export default function ManageBusinessScreen({ navigation, route }: any) {
               {planMeta.planDesc}
             </Text>
           </View>
-          {!planMeta.isFeatured && (
-            <TouchableOpacity
-              onPress={() => {
-                setSelectedUpgradePlan(planMeta.tierKey === 'standard' ? 'biz_premium' : 'biz_standard');
-                setShowUpgradeModal(true);
-              }}
-              style={styles.upgradeBtn}
-            >
-              <Ionicons name="sparkles" size={13} color="#FFFFFF" />
-              <Text style={styles.upgradeBtnText}>
-                {planMeta.isExpired ? 'Renew' : planMeta.tierKey === 'standard' ? 'Go Featured' : 'Upgrade'}
-              </Text>
-            </TouchableOpacity>
-          )}
         </View>
 
-        {/* Payment Verification Wall */}
+        {/* Pending Activation Info Notice (Read-Only) */}
         {business.paymentStatus === 'unpaid' && (
           <View
             style={{
@@ -903,33 +880,16 @@ export default function ManageBusinessScreen({ navigation, route }: any) {
             }}
           >
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 6 }}>
-              <Ionicons name="card" size={20} color="#DC2626" />
+              <Ionicons name="time-outline" size={20} color="#DC2626" />
               <Text style={{ fontSize: 15, fontWeight: '900', color: '#991B1B' }}>
-                {language === 'en' ? 'Subscription Payment Pending' : 'సభ్యత్వ చెల్లింపు పెండింగ్‌లో ఉంది'}
+                {language === 'en' ? 'Listing Pending Activation' : 'లిస్టింగ్ యాక్టివేషన్ పెండింగ్‌లో ఉంది'}
               </Text>
             </View>
-            <Text style={{ fontSize: 12.5, color: '#7F1D1D', lineHeight: 18, marginBottom: 12 }}>
+            <Text style={{ fontSize: 12.5, color: '#7F1D1D', lineHeight: 18 }}>
               {language === 'en'
-                ? 'Your storefront listing is currently unpaid. Complete payment via Razorpay to activate your public store listing across Kurnool and unlock direct customer inquiries.'
-                : 'మీ దుకాణం ఇంకా చెల్లింపు పూర్తి కాలేదు. రేజర్‌పే ద్వారా చెల్లింపు పూర్తి చేసి మీ లిస్టింగ్‌ను యాక్టివేట్ చేయండి.'}
+                ? 'This listing is currently awaiting account tier activation outside this app. Once active on your account, it syncs here automatically.'
+                : 'ఈ లిస్టింగ్ ప్రస్తుతం యాక్టివేషన్ కోసం వేచి ఉంది. మీ ఖాతాలో యాక్టివేట్ అయిన వెంటనే ఇక్కడ ఆటోమేటిక్‌గా సింక్ అవుతుంది.'}
             </Text>
-            <TouchableOpacity
-              onPress={() => setShowRazorpayModal(true)}
-              style={{
-                backgroundColor: '#DC2626',
-                flexDirection: 'row',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: 8,
-                paddingVertical: 12,
-                borderRadius: 12,
-              }}
-            >
-              <Ionicons name="shield-checkmark" size={16} color="#FFFFFF" />
-              <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 13 }}>
-                {language === 'en' ? 'Complete Subscription via Razorpay' : 'రేజర్‌పే ద్వారా చెల్లించండి'}
-              </Text>
-            </TouchableOpacity>
           </View>
         )}
 
@@ -969,7 +929,7 @@ export default function ManageBusinessScreen({ navigation, route }: any) {
             </Text>
             {!planMeta.isPaidActive && (
               <View style={{ backgroundColor: '#FEF3C7', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6 }}>
-                <Text style={{ fontSize: 10, fontWeight: '800', color: '#B45309' }}>🔒 PAID</Text>
+                <Text style={{ fontSize: 10, fontWeight: '800', color: '#B45309' }}>STANDARD / FEATURED</Text>
               </View>
             )}
           </View>
@@ -986,19 +946,12 @@ export default function ManageBusinessScreen({ navigation, route }: any) {
             <Ionicons name="lock-closed" size={26} color="#D97706" />
             <Text style={[styles.emptyLeadsTitle, { color: '#92400E' }]}>
               {leads.length > 0
-                ? `${leads.length} Customer Lead${leads.length > 1 ? 's' : ''} Waiting!`
-                : 'Customer Leads Locked'}
+                ? `${leads.length} Customer Lead${leads.length > 1 ? 's' : ''} Recorded`
+                : 'Live Customer Leads'}
             </Text>
             <Text style={[styles.emptyLeadsSub, { color: '#78350F' }]}>
-              Upgrade to Standard Listing (₹399) or Premium Featured (₹999) to unlock live customer phone numbers, Call & WhatsApp inquiry details, and 1-tap callback.
+              Live customer inquiry details are included with Standard &amp; Featured business accounts. Listing tiers cannot be purchased inside this app — any active tier on your account syncs here automatically.
             </Text>
-            <TouchableOpacity
-              onPress={() => setShowUpgradeModal(true)}
-              style={{ marginTop: 12, backgroundColor: '#D97706', paddingHorizontal: 16, paddingVertical: 9, borderRadius: 10, flexDirection: 'row', alignItems: 'center', gap: 6 }}
-            >
-              <Ionicons name="sparkles" size={14} color="#FFFFFF" />
-              <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '800' }}>Upgrade to Unlock Leads</Text>
-            </TouchableOpacity>
           </View>
         ) : leads.length === 0 ? (
           <View style={styles.emptyLeadsBox}>
@@ -1096,14 +1049,11 @@ export default function ManageBusinessScreen({ navigation, route }: any) {
           onPress={() => {
             if (!planMeta.isPaidActive) {
               Alert.alert(
-                language === 'en' ? 'Promotional Feature' : 'ప్రచార ఫీచర్',
+                language === 'en' ? 'Standard & Featured Account Feature' : 'ప్రచార ఫీచర్',
                 language === 'en'
-                  ? 'Publishing Hot Deals and Festival Offers is exclusively available to Standard and Premium Featured merchants. Upgrade your store listing to broadcast discounts to all Kurnool citizens.'
-                  : 'హాట్ డీల్స్ మరియు పండుగ ఆఫర్లను పోస్ట్ చేయడానికి మీ వ్యాపారాన్ని స్టాండర్డ్ లేదా ప్రీమియంకు అప్‌గ్రేడ్ చేయండి.',
-                [
-                  { text: language === 'en' ? 'Cancel' : 'రద్దు', style: 'cancel' },
-                  { text: language === 'en' ? 'Upgrade Plan' : 'అప్‌గ్రేడ్ చేయండి', onPress: () => setShowUpgradeModal(true) },
-                ]
+                  ? 'Publishing Hot Deals and Festival Offers is included with Standard and Featured merchant accounts. Listing tiers cannot be purchased inside this app — any active tier on your account syncs here automatically.'
+                  : 'హాట్ డీల్స్ మరియు ఆఫర్లు స్టాండర్డ్ మరియు ఫీచర్డ్ ఖాతాలకు అందుబాటులో ఉంటాయి. ఈ యాప్‌లో ప్లాన్‌లు కొనుగోలు చేయలేరు — మీ ఖాతాలోని యాక్టివ్ ప్లాన్ ఆటోమేటిక్‌గా సింక్ అవుతుంది.',
+                [{ text: language === 'en' ? 'OK' : 'సరే', style: 'cancel' }]
               );
               return;
             }
@@ -1116,7 +1066,7 @@ export default function ManageBusinessScreen({ navigation, route }: any) {
               <Text style={styles.offerCtaTitle}>🎁 Post an Offer</Text>
               {!planMeta.isPaidActive && (
                 <View style={{ backgroundColor: 'rgba(255,255,255,0.25)', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6 }}>
-                  <Text style={{ color: '#FFFFFF', fontSize: 10, fontWeight: '800' }}>🔒 UPGRADE</Text>
+                  <Text style={{ color: '#FFFFFF', fontSize: 10, fontWeight: '800' }}>STANDARD+</Text>
                 </View>
               )}
             </View>
@@ -1131,21 +1081,18 @@ export default function ManageBusinessScreen({ navigation, route }: any) {
           onPress={() => {
             if (!planMeta.isPaidActive) {
               Alert.alert(
-                language === 'en' ? 'Store Product Feature' : 'స్టోర్ ప్రొడక్ట్ ఫీచర్',
+                language === 'en' ? 'Standard & Featured Account Feature' : 'స్టోర్ ప్రొడక్ట్ ఫీచర్',
                 language === 'en'
-                  ? 'Posting store products in Kurnool Bazaar is exclusive to Standard (up to 15 products) and Premium Featured (up to 50 products) subscribers. Upgrade to start selling your products online.'
-                  : 'కర్నూలు బజార్‌లో స్టోర్ ఉత్పత్తులను జాబితా చేయడానికి మీ ప్లాన్‌ను అప్‌గ్రేడ్ చేయండి.',
-                [
-                  { text: 'Cancel', style: 'cancel' },
-                  { text: 'Upgrade Plan', onPress: () => setShowUpgradeModal(true) },
-                ]
+                  ? 'Posting store products in Kurnool Bazaar is included with Standard (up to 15 products) and Featured (up to 50 products) accounts. Listing tiers cannot be purchased inside this app — any active tier on your account syncs here automatically.'
+                  : 'కర్నూలు బజార్‌లో స్టోర్ ఉత్పత్తుల పోస్టింగ్ స్టాండర్డ్ మరియు ఫీచర్డ్ ఖాతాలకు అందుబాటులో ఉంటుంది. ఈ యాప్‌లో ప్లాన్‌లు కొనుగోలు చేయలేరు — మీ ఖాతాలోని యాక్టివ్ ప్లాన్ ఆటోమేటిక్‌గా సింక్ అవుతుంది.',
+                [{ text: 'OK', style: 'cancel' }]
               );
               return;
             }
             if (myBazaarItems.length >= planMeta.maxProducts) {
               Alert.alert(
                 'Product Limit Reached',
-                `Your current plan allows up to ${planMeta.maxProducts} listed products. Manage existing items or upgrade to Premium Featured (up to 50 products).`
+                `Your current account tier allows up to ${planMeta.maxProducts} listed products. Remove an older item to add a new one.`
               );
               return;
             }
@@ -1158,7 +1105,7 @@ export default function ManageBusinessScreen({ navigation, route }: any) {
               <Text style={styles.offerCtaTitle}>📦 Post a Product</Text>
               {!planMeta.isPaidActive && (
                 <View style={{ backgroundColor: 'rgba(255,255,255,0.25)', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6 }}>
-                  <Text style={{ color: '#FFFFFF', fontSize: 10, fontWeight: '800' }}>🔒 UPGRADE</Text>
+                  <Text style={{ color: '#FFFFFF', fontSize: 10, fontWeight: '800' }}>STANDARD+</Text>
                 </View>
               )}
             </View>
@@ -1191,7 +1138,7 @@ export default function ManageBusinessScreen({ navigation, route }: any) {
                     if (myBazaarItems.length >= maxProducts) {
                       Alert.alert(
                         'Product Limit Reached',
-                        `Your current plan allows up to ${maxProducts} listed products. Delete an old item or upgrade to Premium Featured (up to 50 products).`
+                        `Your current account tier allows up to ${maxProducts} listed products. Remove an older item to add a new one.`
                       );
                       return;
                     }
@@ -1809,133 +1756,6 @@ export default function ManageBusinessScreen({ navigation, route }: any) {
           </View>
         </View>
       </Modal>
-
-      {/* ─── PLAN UPGRADE MODAL ─────────────────────────────────────── */}
-      <Modal visible={showUpgradeModal} transparent animationType="slide">
-        <View style={styles.modalBackdrop}>
-          <View style={styles.modalSheet}>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-              <View>
-                <Text style={styles.modalTitle}>⚡ Upgrade Store Listing</Text>
-                <Text style={{ fontSize: 11, color: '#64748B' }}>Unlock blue checkmark, customer leads & Hot Deals</Text>
-              </View>
-              <TouchableOpacity onPress={() => setShowUpgradeModal(false)}>
-                <Ionicons name="close" size={24} color="#64748B" />
-              </TouchableOpacity>
-            </View>
-
-            <View style={{ gap: 12, marginBottom: 16 }}>
-              {/* Standard Verified Plan */}
-              <TouchableOpacity
-                onPress={() => setSelectedUpgradePlan('biz_standard')}
-                style={[
-                  styles.upgradePlanOption,
-                  selectedUpgradePlan === 'biz_standard' && styles.upgradePlanOptionActive,
-                ]}
-              >
-                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                    <Ionicons
-                      name={selectedUpgradePlan === 'biz_standard' ? 'radio-button-on' : 'radio-button-off'}
-                      size={20}
-                      color={selectedUpgradePlan === 'biz_standard' ? '#2563EB' : '#94A3B8'}
-                    />
-                    <Text style={[styles.upgradePlanName, selectedUpgradePlan === 'biz_standard' && { color: '#1D4ED8' }]}>
-                      Standard Listing
-                    </Text>
-                  </View>
-                  <View style={styles.upgradePriceBadge}>
-                    <Text style={styles.upgradePriceText}>₹399 / 6 Mo</Text>
-                  </View>
-                </View>
-                <View style={{ marginTop: 6, gap: 3, paddingLeft: 28 }}>
-                  <Text style={styles.upgradePerk}>• ☑️ Blue Tick Badge & Priority Ranking</Text>
-                  <Text style={styles.upgradePerk}>• Direct Call, WhatsApp & Google Maps</Text>
-                  <Text style={styles.upgradePerk}>• Live Customer Leads, Offers & up to 15 Products</Text>
-                </View>
-              </TouchableOpacity>
-
-              {/* Premium Featured Plan */}
-              <TouchableOpacity
-                onPress={() => setSelectedUpgradePlan('biz_premium')}
-                style={[
-                  styles.upgradePlanOption,
-                  selectedUpgradePlan === 'biz_premium' && styles.upgradePlanOptionActive,
-                  { borderColor: selectedUpgradePlan === 'biz_premium' ? '#D97706' : '#FDE68A' }
-                ]}
-              >
-                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                    <Ionicons
-                      name={selectedUpgradePlan === 'biz_premium' ? 'radio-button-on' : 'radio-button-off'}
-                      size={20}
-                      color={selectedUpgradePlan === 'biz_premium' ? '#D97706' : '#94A3B8'}
-                    />
-                    <Text style={[styles.upgradePlanName, selectedUpgradePlan === 'biz_premium' && { color: '#B45309' }]}>
-                      👑 Premium Featured (1 Year)
-                    </Text>
-                  </View>
-                  <View style={[styles.upgradePriceBadge, { backgroundColor: '#FEF3C7' }]}>
-                    <Text style={[styles.upgradePriceText, { color: '#B45309' }]}>₹999 / 1 Yr</Text>
-                  </View>
-                </View>
-                <View style={{ marginTop: 6, gap: 3, paddingLeft: 28 }}>
-                  <Text style={styles.upgradePerk}>• 👑 Gold Crown & Homepage Featured Spotlight</Text>
-                  <Text style={styles.upgradePerk}>• Live Customer Leads & Unlimited Offers</Text>
-                  <Text style={styles.upgradePerk}>• Up to 50 Store Products & 10-photo Gallery</Text>
-                </View>
-              </TouchableOpacity>
-            </View>
-
-            <TouchableOpacity
-              onPress={() => {
-                setShowUpgradeModal(false);
-                setShowRazorpayModal(true);
-              }}
-              style={styles.proceedUpgradeBtn}
-            >
-              <Text style={styles.proceedUpgradeBtnText}>
-                Proceed to Pay {selectedUpgradePlan === 'biz_premium' ? '₹999' : '₹399'} via Razorpay
-              </Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </Modal>
-
-      {/* ─── RAZORPAY SUBSCRIPTION MODAL ─────────────────────────────────── */}
-      <RazorpayModal
-        visible={showRazorpayModal}
-        onClose={() => setShowRazorpayModal(false)}
-        planId={selectedUpgradePlan === 'biz_premium' ? 'biz_premium' : 'biz_standard'}
-        businessId={business?.id}
-        planName={selectedUpgradePlan === 'biz_premium' ? 'Premium Featured Business (1 Year)' : 'Standard Business Listing (6 Months)'}
-        amount={selectedUpgradePlan === 'biz_premium' ? 999 : 399}
-        entityName={business?.name_en || 'Business'}
-        customerPhone={business?.phone}
-        onSuccess={async () => {
-          setShowRazorpayModal(false);
-          if (business) {
-            // /api/payments/verify has already updated Firestore & subscriptions ledger via Admin SDK
-            const expiryDays = selectedUpgradePlan === 'biz_premium' ? 365 : 180;
-            const expiryDate = new Date(Date.now() + expiryDays * 86400000).toISOString().split('T')[0];
-            const newTier: 'featured' | 'standard' = selectedUpgradePlan === 'biz_premium' ? 'featured' : 'standard';
-            const targetPlanId = selectedUpgradePlan === 'biz_premium' ? 'biz_premium' : 'biz_standard';
-
-            const updatedBiz: BusinessItem = {
-              ...business,
-              paymentStatus: 'paid',
-              tier: newTier,
-              planId: targetPlanId as any,
-              verificationBadge: 'verified_business',
-              planExpiresAt: expiryDate,
-              status: 'published',
-            };
-            setBusiness(updatedBiz);
-            setAllBusinesses(prev => prev.map(item => (item.id === updatedBiz.id ? updatedBiz : item)));
-            Alert.alert('Upgrade Successful!', `Your store is now upgraded to ${selectedUpgradePlan === 'biz_premium' ? 'Premium Featured' : 'Standard Listing'}!`);
-          }
-        }}
-      />
 
       {/* ─── POST PRODUCT TO BAZAAR MODAL ───────────────────────── */}
       <Modal visible={bazaarModalVisible} transparent animationType="slide">

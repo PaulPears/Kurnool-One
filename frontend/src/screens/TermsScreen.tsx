@@ -117,8 +117,8 @@ export default function TermsScreen({ navigation }: any) {
           </Text>
           <Text style={styles.bodyText}>
             {language === 'en'
-              ? 'Users must be 18+ under the Indian Contract Act, 1872. By posting content, you confirm ownership and grant Kurnool One a revocable license to display your listing while active. Optional paid Business plans (₹399 / 6 months; ₹999 / 1 year) and Professional plans (₹199 / 6 months; ₹499 / 1 year) — inclusive of all applicable taxes, one-time with no auto-renewal — are managed securely on KurnoolOne.com via Razorpay. Duplicate charges or verified activation failures reported within 7 days to kurnoolone1@gmail.com are refunded in 5–7 business days.'
-              : 'వినియోగదారులు 18+ సంవత్సరాలు కలిగి ఉండాలి. ఐచ్ఛిక చెల్లింపు ప్లాన్‌లు (₹199–₹999, పన్నులతో కలిపి, ఆటో-రెన్యూవల్ లేదు) KurnoolOne.com ద్వారా Razorpay లో సురక్షితంగా నిర్వహించబడతాయి. 7 రోజులలోపు నివేదించిన డబుల్ ఛార్జీలకు 5–7 పనిదినాల్లో రీఫండ్ చేయబడుతుంది.'}
+              ? 'Users must be 18+ under the Indian Contract Act, 1872. By posting content, you confirm ownership and grant Kurnool One a revocable license to display your listing while active. Listing creation and account management inside this Android app are 100% free. Optional visibility tiers for merchant or professional accounts are managed and billed solely outside this Android application, with no auto-renewal, and sync automatically to your account when active. Billing inquiries or refund requests reported within 7 days to kurnoolone1@gmail.com are processed within 5–7 business days.'
+              : 'వినియోగదారులు 18+ సంవత్సరాలు కలిగి ఉండాలి. ఈ Android యాప్‌లో లిస్టింగ్ నమోదు మరియు నిర్వహణ 100% ఉచితం. ఐచ్ఛిక విజిబిలిటీ టైర్లు ఈ యాప్ వెలుపల మాత్రమే నిర్వహించబడతాయి మరియు యాక్టివ్ అయినప్పుడు మీ ఖాతాకు ఆటోమేటిక్‌గా సింక్ అవుతాయి. 7 రోజులలోపు kurnoolone1@gmail.com కు నివేదించిన బిల్లింగ్ అభ్యర్థనలు 5–7 పనిదినాల్లో పరిష్కరించబడతాయి.'}
           </Text>
         </View>
 

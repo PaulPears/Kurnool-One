@@ -11,17 +11,14 @@ import { useLanguage } from '../context/LanguageContext';
 import { pickImageWithFreeStyleCrop } from '../utils/imageUploadHelper';
 import {
   PROFESSIONAL_CATEGORIES,
-  PROFESSIONAL_PRICING_PLANS,
   registerProfessional,
   uploadProfessionalAvatar,
   fetchMyProfessionalProfile,
   ProfessionalItem,
 } from '../services/directoryService';
-import RazorpayModal from '../components/RazorpayModal';
 import BusinessHoursSelector from '../components/BusinessHoursSelector';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { auth, db } from '../config/firebase';
-import { collection, query, where, getDocs } from 'firebase/firestore';
+import { auth } from '../config/firebase';
 import {
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
@@ -37,7 +34,6 @@ export default function RegisterProfessionalScreen({ navigation }: any) {
   const [currentUser, setCurrentUser] = useState(auth.currentUser);
   const [localUser, setLocalUser] = useState<any>(null);
   const [demoLoading, setDemoLoading] = useState(false);
-  const [showRazorpayModal, setShowRazorpayModal] = useState(false);
 
   // Existing profile detection state
   const [existingProfile, setExistingProfile] = useState<ProfessionalItem | null>(null);
@@ -53,10 +49,6 @@ export default function RegisterProfessionalScreen({ navigation }: any) {
   useFocusEffect(
     useCallback(() => {
       const onBackPress = () => {
-        if (showRazorpayModal) {
-          setShowRazorpayModal(false);
-          return true;
-        }
         if (showExistingModal) {
           setShowExistingModal(false);
           return true;
@@ -65,7 +57,7 @@ export default function RegisterProfessionalScreen({ navigation }: any) {
       };
       const backSub = BackHandler.addEventListener('hardwareBackPress', onBackPress);
       return () => backSub.remove();
-    }, [showRazorpayModal, showExistingModal])
+    }, [showExistingModal])
   );
 
   useEffect(() => {
@@ -98,13 +90,6 @@ export default function RegisterProfessionalScreen({ navigation }: any) {
   }, [isFocused]);
 
   const isUserAuthenticated = !!(currentUser || localUser);
-  const [selectedPlan, setSelectedPlan] = useState<'pro_free' | 'pro_standard' | 'pro_elite'>('pro_free');
-
-  const getPlanDetails = () => {
-    if (selectedPlan === 'pro_free') return { amount: 0, name: 'Free Basic Profile (₹0)' };
-    if (selectedPlan === 'pro_elite') return { amount: 499, name: 'Elite Pro (1 Year - ₹499)' };
-    return { amount: 199, name: 'Standard Verified (6 Months - ₹199)' };
-  };
   const [fullName, setFullName] = useState('');
   const [formErrors, setFormErrors] = useState<{ [key: string]: string }>({});
   const [selectedCatId, setSelectedCatId] = useState(PROFESSIONAL_CATEGORIES[0]?.id || 'influencers_creators');
@@ -196,7 +181,7 @@ export default function RegisterProfessionalScreen({ navigation }: any) {
     }
   };
 
-  const handleInitiatePayment = async () => {
+  const handleSubmitRegistration = async () => {
     if (loading) return;
     if (!isUserAuthenticated) {
       Alert.alert('Login Required', 'You must log in to your profile before listing a professional profile.');
@@ -222,17 +207,6 @@ export default function RegisterProfessionalScreen({ navigation }: any) {
     }
     setFormErrors({});
 
-    if (selectedPlan === 'pro_free') {
-      handlePaymentSuccess({ id: 'free_basic', amount: 0, status: 'free' });
-      return;
-    }
-
-    setShowRazorpayModal(true);
-  };
-
-  const handlePaymentSuccess = async (paymentData: any) => {
-    if (loading) return;
-    setShowRazorpayModal(false);
     setLoading(true);
     try {
       const exclusivity = await checkPhoneRoleExclusivity(phone, 'professional');
@@ -260,7 +234,7 @@ export default function RegisterProfessionalScreen({ navigation }: any) {
       const effectiveUid = currentUser?.uid || localUser?.uid || localUser?.id || '';
 
       const createdProId = await registerProfessional({
-        fullName: fullName.trim(),
+        fullName: fullName.trim().slice(0, 100),
         category: selectedCatId === 'other_professionals' && customCategory.trim() ? customCategory.trim() : selectedCat.name_en,
         categoryName_te: selectedCatId === 'other_professionals' && customCategory.trim() ? customCategory.trim() : selectedCat.name_te,
         customCategory: selectedCatId === 'other_professionals' ? customCategory.trim() : undefined,
@@ -280,14 +254,14 @@ export default function RegisterProfessionalScreen({ navigation }: any) {
         websiteUrl: websiteUrl.trim() || undefined,
         description: description.trim() || `Professional ${selectedCat.name_en} serving Kurnool.`,
         portfolioPhotos: [],
-        verifiedProfessional: selectedPlan !== 'pro_free',
-        tier: selectedPlan === 'pro_free' ? 'free' : selectedPlan === 'pro_elite' ? 'premium' : 'standard',
+        verifiedProfessional: false,
+        tier: 'free',
         status: 'active',
         userId: effectiveUid,
-        planId: selectedPlan,
+        planId: 'pro_free',
         partnerCode: partnerCode.trim().toUpperCase() || undefined,
-        paymentStatus: selectedPlan === 'pro_free' ? 'free' : 'paid',
-        paymentId: selectedPlan === 'pro_free' ? '' : (paymentData.razorpay_payment_id || `pay_${Date.now()}`),
+        paymentStatus: 'free',
+        paymentId: '',
       });
 
       if (effectiveUid) {
@@ -310,11 +284,9 @@ export default function RegisterProfessionalScreen({ navigation }: any) {
       } catch {}
 
       Alert.alert(
-        selectedPlan === 'pro_free'
-          ? (language === 'en' ? 'Profile Published! 🛡️' : 'ప్రొఫైల్ ప్రచురించబడింది!')
-          : (language === 'en' ? 'Payment Verified & Profile Published! 🛡️' : 'చెల్లింపు పూర్తయింది & ప్రొఫైల్ ప్రచురించబడింది!'),
+        language === 'en' ? 'Profile Published! 🛡️' : 'ప్రొఫైల్ ప్రచురించబడింది!',
         language === 'en'
-          ? `Your professional profile (${getPlanDetails().name}) is now live in Kurnool One.`
+          ? 'Your Free Basic professional profile is now live in Kurnool One.'
           : 'మీ ప్రొఫైల్ ఇప్పుడు కర్నూలు వన్‌లో ప్రత్యక్షంగా ఉంది.',
         [{ text: 'Open My Dashboard', onPress: () => navigation.replace('ManageProfessional', { proId: createdProId }) }]
       );
@@ -763,63 +735,42 @@ export default function RegisterProfessionalScreen({ navigation }: any) {
           </View>
         )}
 
-        {/* Commercial Advertising & Directory Plan Selection */}
-        <Text style={[styles.label, { marginTop: 20, fontWeight: '800', color: '#0F172A', fontSize: 16 }]}>
-          {language === 'en' ? 'Choose Professional Plan' : 'ప్రొఫెషనల్ ప్లాన్ ఎంచుకోండి'}
-        </Text>
-        <Text style={{ fontSize: 12, color: '#64748B', marginBottom: 12, lineHeight: 16 }}>
-          {language === 'en'
-            ? 'Official professional listing, active pro badge, direct client call & WhatsApp inquiry buttons.'
-            : 'అధికారిక ప్రొఫైల్, యాక్టివ్ బ్యాడ్జ్ మరియు కస్టమర్ కాల్స్.'}
-        </Text>
-
-        <View style={{ gap: 12, marginBottom: 16 }}>
-          {PROFESSIONAL_PRICING_PLANS.map((plan) => {
-            const isSelected = selectedPlan === plan.id;
-            return (
-              <TouchableOpacity
-                key={plan.id}
-                onPress={() => setSelectedPlan(plan.id as any)}
-                style={[
-                  styles.planItemCard,
-                  isSelected && styles.planItemCardActive,
-                  plan.recommended && !isSelected && { borderColor: '#0D9488', borderWidth: 1.5 }
-                ]}
-              >
-                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                    <Ionicons
-                      name={isSelected ? 'radio-button-on' : 'radio-button-off'}
-                      size={20}
-                      color={isSelected ? '#0D9488' : '#94A3B8'}
-                    />
-                    <Text style={[styles.planItemTitle, isSelected && { color: '#0F766E' }]}>{plan.name}</Text>
-                  </View>
-                  <View style={[styles.proPriceBadge, plan.price > 0 && { backgroundColor: '#CCFBF1' }]}>
-                    <Text style={[styles.proPriceBadgeText, plan.price > 0 && { color: '#0F766E' }]}>
-                      {plan.price === 0 ? 'FREE' : `₹${plan.price}`}
-                    </Text>
-                  </View>
-                </View>
-                <Text style={styles.planItemSub}>{plan.badge} • {plan.period}</Text>
-
-                {/* Benefit Perks Checklist */}
-                <View style={{ marginTop: 8, paddingTop: 8, borderTopWidth: 1, borderTopColor: '#F1F5F9', gap: 5 }}>
-                  {plan.features.map((feat, fIdx) => (
-                    <View key={fIdx} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                      <Ionicons name="checkmark-circle" size={14} color={isSelected ? '#0D9488' : '#059669'} />
-                      <Text style={{ fontSize: 11, color: '#334155', fontWeight: '500' }}>{feat}</Text>
-                    </View>
-                  ))}
-                </View>
-              </TouchableOpacity>
-            );
-          })}
+        {/* Free Professional Profile Summary (Consumption-Only Play Compliant) */}
+        <View style={[styles.planItemCard, styles.planItemCardActive, { marginTop: 20, marginBottom: 16 }]}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <Ionicons name="checkmark-circle" size={20} color="#0D9488" />
+              <Text style={[styles.planItemTitle, { color: '#0F766E' }]}>
+                {language === 'en' ? 'Free Basic Professional Profile' : 'ఉచిత ప్రొఫెషనల్ ప్రొఫైల్'}
+              </Text>
+            </View>
+            <View style={styles.proPriceBadge}>
+              <Text style={styles.proPriceBadgeText}>FREE</Text>
+            </View>
+          </View>
+          <Text style={styles.planItemSub}>
+            {language === 'en'
+              ? '100% Free inside Kurnool One Android App • Instant Publication'
+              : 'కర్నూలు వన్ యాప్‌లో 100% ఉచితం • తక్షణ ప్రచురణ'}
+          </Text>
+          <View style={{ marginTop: 8, paddingTop: 8, borderTopWidth: 1, borderTopColor: '#F1F5F9', gap: 5 }}>
+            {[
+              'Personal profile card in your selected skill category',
+              'Direct Call button, service areas & working hours display',
+              'Full profile & rates editing anytime from Pro Dashboard',
+              'Any active account visibility tier syncs automatically',
+            ].map((feat, fIdx) => (
+              <View key={fIdx} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <Ionicons name="checkmark-circle" size={14} color="#0D9488" />
+                <Text style={{ fontSize: 11, color: '#334155', fontWeight: '500', flex: 1 }}>{feat}</Text>
+              </View>
+            ))}
+          </View>
         </View>
 
         {/* Submit Button */}
         <TouchableOpacity
-          onPress={handleInitiatePayment}
+          onPress={handleSubmitRegistration}
           disabled={loading}
           style={[styles.submitBtn, loading && { opacity: 0.7 }]}
         >
@@ -827,29 +778,15 @@ export default function RegisterProfessionalScreen({ navigation }: any) {
             <ActivityIndicator color="#FFFFFF" />
           ) : (
             <>
-              <Ionicons name={selectedPlan === 'pro_free' ? 'checkmark-circle-outline' : 'card-outline'} size={18} color="#FFFFFF" />
+              <Ionicons name="checkmark-circle-outline" size={18} color="#FFFFFF" />
               <Text style={styles.submitBtnText}>
-                {selectedPlan === 'pro_free'
-                  ? (language === 'en' ? 'Register Profile for Free' : 'ఉచితంగా ప్రొఫైల్ నమోదు చేయండి')
-                  : (language === 'en' ? `Pay ₹${getPlanDetails().amount} & Publish Profile` : `₹${getPlanDetails().amount} చెల్లించి ప్రచురించు`)}
+                {language === 'en' ? 'Publish Professional Profile (Free)' : 'ఉచితంగా ప్రొఫైల్ నమోదు చేయండి'}
               </Text>
             </>
           )}
         </TouchableOpacity>
       </ScrollView>
     </KeyboardAvoidingView>
-
-      {/* In-App Razorpay Checkout Modal */}
-      <RazorpayModal
-        visible={showRazorpayModal}
-        onClose={() => setShowRazorpayModal(false)}
-        onSuccess={handlePaymentSuccess}
-        planName={getPlanDetails().name}
-        amount={getPlanDetails().amount}
-        entityName={fullName.trim() || 'My Profile'}
-        customerPhone={phone.trim() || '9876500002'}
-        customerEmail={currentUser?.email || 'pro@kurnoolone.com'}
-      />
 
       {/* Category Dropdown Modal */}
       <Modal visible={showCategoryDropdown} transparent animationType="slide" onRequestClose={() => setShowCategoryDropdown(false)}>

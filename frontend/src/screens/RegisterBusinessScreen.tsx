@@ -11,18 +11,15 @@ import { useLanguage } from '../context/LanguageContext';
 import { pickImageWithFreeStyleCrop } from '../utils/imageUploadHelper';
 import {
   MASTER_CATEGORIES,
-  BUSINESS_PRICING_PLANS,
   registerBusiness,
   uploadBusinessLogo,
   uploadBusinessCover,
   fetchMyBusinesses,
   BusinessItem,
 } from '../services/directoryService';
-import RazorpayModal from '../components/RazorpayModal';
 import BusinessHoursSelector from '../components/BusinessHoursSelector';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { auth, db } from '../config/firebase';
-import { collection, query, where, getDocs } from 'firebase/firestore';
+import { auth } from '../config/firebase';
 import {
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
@@ -41,7 +38,6 @@ export default function RegisterBusinessScreen({ navigation }: any) {
   // Existing listing detection state
   const [existingBusinesses, setExistingBusinesses] = useState<BusinessItem[]>([]);
   const [showExistingModal, setShowExistingModal] = useState(false);
-  const [showRazorpayModal, setShowRazorpayModal] = useState(false);
 
   useEffect(() => {
     const unsub = auth.onAuthStateChanged((u) => {
@@ -53,10 +49,6 @@ export default function RegisterBusinessScreen({ navigation }: any) {
   useFocusEffect(
     useCallback(() => {
       const onBackPress = () => {
-        if (showRazorpayModal) {
-          setShowRazorpayModal(false);
-          return true;
-        }
         if (showExistingModal) {
           setShowExistingModal(false);
           return true;
@@ -65,7 +57,7 @@ export default function RegisterBusinessScreen({ navigation }: any) {
       };
       const backSub = BackHandler.addEventListener('hardwareBackPress', onBackPress);
       return () => backSub.remove();
-    }, [showRazorpayModal, showExistingModal])
+    }, [showExistingModal])
   );
 
   useEffect(() => {
@@ -98,13 +90,6 @@ export default function RegisterBusinessScreen({ navigation }: any) {
   }, [isFocused]);
 
   const isUserAuthenticated = !!(currentUser || localUser);
-  const [selectedPlan, setSelectedPlan] = useState<'biz_free' | 'biz_standard' | 'biz_premium'>('biz_free');
-
-  const getPlanDetails = () => {
-    if (selectedPlan === 'biz_free') return { amount: 0, name: 'Free Basic Listing (₹0)' };
-    if (selectedPlan === 'biz_premium') return { amount: 999, name: 'Premium Featured (1 Year - ₹999)' };
-    return { amount: 399, name: 'Standard Listing (6 Months - ₹399)' };
-  };
   const [nameEn, setNameEn] = useState('');
   const [formErrors, setFormErrors] = useState<{ [key: string]: string }>({});
   const [nameTe, setNameTe] = useState('');
@@ -214,7 +199,7 @@ export default function RegisterBusinessScreen({ navigation }: any) {
     }
   };
 
-  const handleInitiatePayment = () => {
+  const handleSubmitRegistration = async () => {
     if (loading) return;
     if (!isUserAuthenticated) {
       Alert.alert('Login Required', 'You must be logged in before registering a business.');
@@ -248,17 +233,6 @@ export default function RegisterBusinessScreen({ navigation }: any) {
       }
     }
 
-    if (selectedPlan === 'biz_free') {
-      handlePaymentSuccess({ id: 'free_basic', amount: 0, status: 'free' });
-      return;
-    }
-
-    setShowRazorpayModal(true);
-  };
-
-  const handlePaymentSuccess = async (paymentData: any) => {
-    if (loading) return;
-    setShowRazorpayModal(false);
     setLoading(true);
     try {
       const exclusivity = await checkPhoneRoleExclusivity(phone, 'business');
@@ -321,11 +295,11 @@ export default function RegisterBusinessScreen({ navigation }: any) {
           youtube: youtube.trim() || undefined,
           linkedin: linkedin.trim() || undefined,
         },
-        planId: selectedPlan === 'biz_free' ? 'free' : selectedPlan === 'biz_premium' ? 'yearly' : 'half_yearly',
-        paymentStatus: selectedPlan === 'biz_free' ? 'free' : 'paid',
-        paymentId: selectedPlan === 'biz_free' ? '' : (paymentData.razorpay_payment_id || `pay_${Date.now()}`),
-        tier: selectedPlan === 'biz_free' ? 'free' : selectedPlan === 'biz_premium' ? 'premium' : 'standard',
-        verificationBadge: selectedPlan === 'biz_free' ? 'none' : 'verified_business',
+        planId: 'free',
+        paymentStatus: 'free',
+        paymentId: '',
+        tier: 'free',
+        verificationBadge: 'none',
         claimStatus: 'claimed',
         ownerUid: effectiveUid,
         operatingHours,
@@ -353,10 +327,8 @@ export default function RegisterBusinessScreen({ navigation }: any) {
       } catch { }
 
       Alert.alert(
-        selectedPlan === 'biz_free'
-          ? 'Business Published! 🛡️'
-          : 'Payment Verified & Business Published! 🛡️',
-        `Your business listing (${getPlanDetails().name}) is now live on Kurnool One.`,
+        'Business Published! 🛡️',
+        'Your Free Basic business listing is now live on Kurnool One.',
         [{ text: 'Open My Dashboard', onPress: () => navigation.replace('ManageBusiness', { businessId: createdBizId }) }]
       );
     } catch (e: any) {
@@ -798,60 +770,41 @@ export default function RegisterBusinessScreen({ navigation }: any) {
             </View>
           )}
 
-          {/* Commercial Advertising & Directory Plan Selection */}
-          <Text style={[styles.label, { marginTop: 20, fontWeight: '800', color: '#0F172A', fontSize: 16 }]}>
-            Choose Listing & Advertising Plan
-          </Text>
-          <Text style={{ fontSize: 12, color: '#64748B', marginBottom: 12, lineHeight: 16 }}>
-            Commercial directory listing, Featured/Standard promotion badges, direct customer call button & promotion on Kurnool One.
-          </Text>
-
-          <View style={{ gap: 12, marginBottom: 16 }}>
-            {BUSINESS_PRICING_PLANS.map((plan) => {
-              const isSelected = selectedPlan === plan.id;
-              return (
-                <TouchableOpacity
-                  key={plan.id}
-                  onPress={() => setSelectedPlan(plan.id as any)}
-                  style={[
-                    styles.planOptionCard,
-                    isSelected && styles.planOptionCardActive,
-                    plan.recommended && !isSelected && { borderColor: '#F59E0B', borderWidth: 1.5 }
-                  ]}
-                >
-                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                      <Ionicons
-                        name={isSelected ? 'radio-button-on' : 'radio-button-off'}
-                        size={20}
-                        color={isSelected ? '#2563EB' : '#94A3B8'}
-                      />
-                      <Text style={[styles.planOptionTitle, isSelected && { color: '#1D4ED8' }]}>{plan.name}</Text>
-                    </View>
-                    <View style={[styles.priceBadge, plan.price > 0 && { backgroundColor: '#EFF6FF' }]}>
-                      <Text style={[styles.priceBadgeText, plan.price > 0 && { color: '#1D4ED8' }]}>
-                        {plan.price === 0 ? 'FREE' : `₹${plan.price}`}
-                      </Text>
-                    </View>
-                  </View>
-                  <Text style={styles.planOptionSub}>{plan.badge} • {plan.period}</Text>
-
-                  {/* Benefit Perks Checklist */}
-                  <View style={{ marginTop: 8, paddingTop: 8, borderTopWidth: 1, borderTopColor: '#F1F5F9', gap: 5 }}>
-                    {plan.features.map((feat, fIdx) => (
-                      <View key={fIdx} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                        <Ionicons name="checkmark-circle" size={14} color={isSelected ? '#2563EB' : '#059669'} />
-                        <Text style={{ fontSize: 11, color: '#334155', fontWeight: '500' }}>{feat}</Text>
-                      </View>
-                    ))}
-                  </View>
-                </TouchableOpacity>
-              );
-            })}
+          {/* Free Business Listing Summary (Consumption-Only Play Compliant) */}
+          <View style={[styles.planOptionCard, styles.planOptionCardActive, { marginTop: 20, marginBottom: 16 }]}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <Ionicons name="checkmark-circle" size={20} color="#2563EB" />
+                <Text style={[styles.planOptionTitle, { color: '#1D4ED8' }]}>
+                  {language === 'en' ? 'Free Basic Business Listing' : 'ఉచిత వ్యాపార లిస్టింగ్'}
+                </Text>
+              </View>
+              <View style={styles.priceBadge}>
+                <Text style={styles.priceBadgeText}>FREE</Text>
+              </View>
+            </View>
+            <Text style={styles.planOptionSub}>
+              {language === 'en'
+                ? '100% Free inside Kurnool One Android App • Instant Publication'
+                : 'కర్నూలు వన్ యాప్‌లో 100% ఉచితం • తక్షణ ప్రచురణ'}
+            </Text>
+            <View style={{ marginTop: 8, paddingTop: 8, borderTopWidth: 1, borderTopColor: '#F1F5F9', gap: 5 }}>
+              {[
+                'Business storefront card in selected Kurnool category',
+                'Direct Call button, address & operating hours display',
+                'Full storefront editing anytime from My Business dashboard',
+                'Any active account visibility tier syncs automatically',
+              ].map((feat, fIdx) => (
+                <View key={fIdx} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  <Ionicons name="checkmark-circle" size={14} color="#059669" />
+                  <Text style={{ fontSize: 11, color: '#334155', fontWeight: '500', flex: 1 }}>{feat}</Text>
+                </View>
+              ))}
+            </View>
           </View>
 
           <TouchableOpacity
-            onPress={handleInitiatePayment}
+            onPress={handleSubmitRegistration}
             disabled={loading}
             style={styles.submitBtn}
           >
@@ -859,27 +812,15 @@ export default function RegisterBusinessScreen({ navigation }: any) {
               <ActivityIndicator color="#FFFFFF" />
             ) : (
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                <Ionicons name={selectedPlan === 'biz_free' ? 'checkmark-circle-outline' : 'card-outline'} size={18} color="#FFFFFF" />
+                <Ionicons name="checkmark-circle-outline" size={18} color="#FFFFFF" />
                 <Text style={styles.submitBtnText}>
-                  {selectedPlan === 'biz_free' ? 'Register Business for Free' : `Pay ₹${getPlanDetails().amount} & Activate via Razorpay`}
+                  {language === 'en' ? 'Publish Business Listing (Free)' : 'ఉచితంగా వ్యాపారాన్ని నమోదు చేయండి'}
                 </Text>
               </View>
             )}
           </TouchableOpacity>
         </ScrollView>
       </KeyboardAvoidingView>
-
-      {/* In-App Razorpay Checkout Modal */}
-      <RazorpayModal
-        visible={showRazorpayModal}
-        onClose={() => setShowRazorpayModal(false)}
-        onSuccess={handlePaymentSuccess}
-        planName={getPlanDetails().name}
-        amount={getPlanDetails().amount}
-        entityName={nameEn.trim() || 'My Business'}
-        customerPhone={phone.trim() || '9876500001'}
-        customerEmail={currentUser?.email || 'merchant@kurnoolone.com'}
-      />
 
       {/* Category Dropdown Modal */}
       <Modal visible={showCategoryDropdown} transparent animationType="slide" onRequestClose={() => setShowCategoryDropdown(false)}>
