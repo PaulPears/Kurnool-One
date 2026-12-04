@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getAuth } from 'firebase-admin/auth';
-import { getAdminDb } from '@/config/firebaseAdmin';
+import { getAdminAuth, getAdminDb } from '@/config/firebaseAdmin';
 
 const ADMIN_EMAILS = [
   'kurnoolone1@gmail.com',
@@ -19,9 +18,10 @@ export async function POST(req: NextRequest) {
     }
 
     const adminDb = getAdminDb();
+    const adminAuth = getAdminAuth();
     let decoded;
     try {
-      decoded = await getAuth().verifyIdToken(idToken);
+      decoded = await adminAuth.verifyIdToken(idToken);
     } catch {
       return NextResponse.json({ success: false, error: 'Invalid admin session' }, { status: 401 });
     }
@@ -80,6 +80,8 @@ export async function POST(req: NextRequest) {
       const messages = chunk.map((to) => ({
         to,
         sound: 'default',
+        channelId: 'default',
+        priority: 'high',
         title,
         body: message,
         data: { screen: targetScreen, imageUrl: imageUrl || '' },

@@ -1,4 +1,5 @@
 import { getApps, initializeApp, cert } from 'firebase-admin/app';
+import { getAuth } from 'firebase-admin/auth';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 
 function initAdminApp() {
@@ -23,8 +24,13 @@ function initAdminApp() {
 }
 
 export function getAdminDb() {
-  initAdminApp();
-  return getFirestore();
+  const app = initAdminApp();
+  return getFirestore(app);
+}
+
+export function getAdminAuth() {
+  const app = initAdminApp();
+  return getAuth(app);
 }
 
 export { FieldValue };
