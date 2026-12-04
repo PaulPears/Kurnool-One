@@ -605,9 +605,9 @@ export default function OffersPage() {
                     <div
                       key={offer.id}
                       onClick={() => handleOpenOffer(offer)}
-                      className={`bg-white rounded-3xl border overflow-hidden shadow-xs transition flex flex-col justify-between cursor-pointer group ${
+                      className={`relative bg-white rounded-3xl border overflow-hidden shadow-xs transition flex flex-col justify-between cursor-pointer group ${
                         expired
-                          ? 'border-slate-200 opacity-75 grayscale-[35%]'
+                          ? 'border-slate-300 grayscale-[35%]'
                           : 'border-slate-200 hover:shadow-xl hover:border-rose-300'
                       }`}
                     >
@@ -624,15 +624,11 @@ export default function OffersPage() {
                               <Tag className="w-12 h-12" />
                             </div>
                           )}
-                          {expired ? (
-                            <span className="absolute top-3 left-3 bg-slate-700 text-white text-[11px] font-black px-3 py-1 rounded-full uppercase shadow">
-                              EXPIRED
-                            </span>
-                          ) : offer.discountText ? (
+                          {offer.discountText && (
                             <span className="absolute top-3 left-3 bg-rose-600 text-white text-[11px] font-black px-3 py-1 rounded-full uppercase shadow">
                               {offer.discountText}
                             </span>
-                          ) : null}
+                          )}
                           {offer.offerPrice && (
                             <span className="absolute top-3 right-3 bg-emerald-600 text-white text-xs font-black px-3 py-1 rounded-full shadow">
                               {offer.offerPrice}
@@ -674,6 +670,13 @@ export default function OffersPage() {
                           </div>
                         </div>
                       </div>
+                      {expired && (
+                        <div className="absolute inset-0 bg-slate-900/40 backdrop-blur-[1px] flex items-center justify-center pointer-events-none z-10">
+                          <span className="px-6 py-2 rounded-xl border-2 border-white bg-slate-700/95 text-white text-base font-black tracking-[0.22em] uppercase shadow-xl -rotate-12">
+                            EXPIRED
+                          </span>
+                        </div>
+                      )}
                     </div>
                   );
                 })}

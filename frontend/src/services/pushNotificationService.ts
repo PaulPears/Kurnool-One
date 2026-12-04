@@ -65,7 +65,10 @@ export async function registerForPushNotificationsAsync(uid: string): Promise<st
       projectId: EAS_PROJECT_ID,
     });
     const expoPushToken = tokenResponse?.data;
-    if (!expoPushToken) return null;
+    if (!expoPushToken) {
+      console.warn('[Push] No Expo push token returned');
+      return null;
+    }
 
     await setDoc(
       doc(db, 'users', uid),
@@ -78,9 +81,10 @@ export async function registerForPushNotificationsAsync(uid: string): Promise<st
       { merge: true }
     );
 
+    console.log('[Push] Registered Expo token for uid:', uid);
     return expoPushToken;
-  } catch (err) {
-    console.warn('Push notification registration warning:', err);
+  } catch (err: any) {
+    console.warn('[Push] Registration error:', err?.message || err);
     return null;
   }
 }

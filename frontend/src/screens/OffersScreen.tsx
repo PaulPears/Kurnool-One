@@ -729,7 +729,7 @@ export default function OffersScreen({ route, navigation }: any) {
               <TouchableOpacity
                 activeOpacity={0.92}
                 onPress={() => handleOpenDeal(item)}
-                style={[styles.compactDealCard, expired && { opacity: 0.72, borderColor: '#CBD5E1' }]}
+                style={[styles.compactDealCard, { position: 'relative', overflow: 'hidden' }, expired && { borderColor: '#CBD5E1' }]}
               >
                 {/* Left Thumbnail (92x92) */}
                 <View style={styles.compactDealImgWrap}>
@@ -740,13 +740,7 @@ export default function OffersScreen({ route, navigation }: any) {
                       <Ionicons name="pricetag" size={26} color="#2563EB" />
                     </View>
                   )}
-                  {expired ? (
-                    <View style={[styles.compactDiscountBadge, { backgroundColor: '#64748B' }]}>
-                      <Text style={styles.compactDiscountBadgeText} numberOfLines={1}>
-                        EXPIRED
-                      </Text>
-                    </View>
-                  ) : item.discountText ? (
+                  {item.discountText ? (
                     <View style={styles.compactDiscountBadge}>
                       <Text style={styles.compactDiscountBadgeText} numberOfLines={1}>
                         {item.discountText}
@@ -813,6 +807,46 @@ export default function OffersScreen({ route, navigation }: any) {
                     </View>
                   </View>
                 </View>
+
+                {expired && (
+                  <View
+                    pointerEvents="none"
+                    style={{
+                      position: 'absolute',
+                      top: 0,
+                      left: 0,
+                      right: 0,
+                      bottom: 0,
+                      backgroundColor: 'rgba(15, 23, 42, 0.38)',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      zIndex: 10,
+                    }}
+                  >
+                    <View
+                      style={{
+                        backgroundColor: 'rgba(51, 65, 85, 0.94)',
+                        borderWidth: 2,
+                        borderColor: '#FFFFFF',
+                        paddingHorizontal: 18,
+                        paddingVertical: 5,
+                        borderRadius: 8,
+                        transform: [{ rotate: '-10deg' }],
+                      }}
+                    >
+                      <Text
+                        style={{
+                          color: '#FFFFFF',
+                          fontSize: 14,
+                          fontWeight: '900',
+                          letterSpacing: 3,
+                        }}
+                      >
+                        EXPIRED
+                      </Text>
+                    </View>
+                  </View>
+                )}
               </TouchableOpacity>
             );
           }}
