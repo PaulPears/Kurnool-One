@@ -765,17 +765,51 @@ export default function DedicatedAdminConsole() {
     try {
       const discount = deal.discountText || 'Special Offer';
       const store = deal.businessName || 'Kurnool Merchant';
+      const pushTitle = `🔥 Hot Deal: ${discount} at ${store}`;
+      const pushBody = `${deal.title_en} • Tap to view deal on Kurnool One!`;
+      const pushImage = deal.bannerUrl || (deal.images && deal.images[0]) || '';
+
       await addDoc(collection(db, 'broadcast_notifications'), {
-        title: `🔥 Hot Deal: ${discount} at ${store}`,
-        body: `${deal.title_en} • Tap to view deal on Kurnool One!`,
+        title: pushTitle,
+        body: pushBody,
         category: 'deal',
         targetAudience: 'all',
         actionUrl: '/offers',
-        imageUrl: deal.bannerUrl || (deal.images && deal.images[0]) || '',
+        imageUrl: pushImage,
         createdAt: serverTimestamp(),
       });
-      await logAdminAction('broadcast_push', 'promotions', deal.id, `Broadcasted push notification for deal "${deal.title_en}"`);
-      setToast(`Instant push notification sent to all users for "${deal.title_en}"!`);
+
+      let pushNote = '';
+      try {
+        const idToken = await auth.currentUser?.getIdToken();
+        if (idToken) {
+          const pushRes = await fetch('/api/notifications/send', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${idToken}`,
+            },
+            body: JSON.stringify({
+              title: pushTitle,
+              body: pushBody,
+              targetScreen: 'Offers',
+              imageUrl: pushImage,
+            }),
+          });
+          const pushData = await pushRes.json();
+          if (pushRes.ok && pushData.success) {
+            pushNote =
+              pushData.sentCount > 0
+                ? ` (Delivered push to ${pushData.sentCount} mobile devices!)`
+                : ' (Saved in-app; 0 registered push tokens yet)';
+          }
+        }
+      } catch (pushErr) {
+        console.warn('Deal push delivery warning:', pushErr);
+      }
+
+      await logAdminAction('broadcast_push', 'promotions', deal.id, `Broadcasted push notification for deal "${deal.title_en}"${pushNote}`);
+      setToast(`Instant push sent for "${deal.title_en}"!${pushNote}`);
     } catch (e: any) {
       alert('Broadcast push failed: ' + e.message);
     }
@@ -2755,8 +2789,17 @@ export default function DedicatedAdminConsole() {
                     No active deals found. Merchant and Professional offers published from the mobile app will appear here.
                   </div>
                 ) : (
-                  offersList.map((deal) => (
-                    <div key={deal.id} className="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden shadow-lg flex flex-col">
+                  offersList.map((deal) => {
+                    const rawExp = (deal as any).expiresAt || deal.validUntil;
+                    const expMs =
+                      rawExp && typeof rawExp === 'string'
+                        ? /^\d{4}-\d{2}-\d{2}$/.test(rawExp.trim())
+                          ? new Date(`${rawExp.trim()}T23:59:59+05:30`).getTime()
+                          : new Date(rawExp.trim()).getTime()
+                        : NaN;
+                    const dealExpired = !Number.isNaN(expMs) && expMs < Date.now();
+                    return (
+                    <div key={deal.id} className={`bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden shadow-lg flex flex-col ${dealExpired ? 'opacity-80' : ''}`}>
                       <div className="h-44 w-full relative overflow-hidden bg-slate-950">
                         {deal.bannerUrl || (deal.images && deal.images[0]) ? (
                           <img
@@ -2772,6 +2815,11 @@ export default function DedicatedAdminConsole() {
                         <span className="absolute top-3 left-3 px-3 py-1 bg-rose-600 text-white font-black text-[11px] rounded-lg shadow-md uppercase">
                           {deal.discountText || 'SPECIAL OFFER'}
                         </span>
+                        {dealExpired && (
+                          <span className="absolute bottom-3 left-3 px-2.5 py-0.5 bg-slate-700/95 border border-white/70 text-white font-black text-[10px] rounded-md shadow-md uppercase tracking-wider">
+                            EXPIRED
+                          </span>
+                        )}
                         {deal.isFeatured && (
                           <span className="absolute top-3 right-3 px-2 py-0.5 bg-amber-500 text-slate-950 font-black text-[10px] rounded-md shadow-md uppercase">
                             ★ Featured
@@ -2841,7 +2889,8 @@ export default function DedicatedAdminConsole() {
                         </div>
                       </div>
                     </div>
-                  ))
+                  );
+                  })
                 )}
               </div>
             </div>
