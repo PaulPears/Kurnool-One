@@ -166,6 +166,7 @@ export default function DedicatedAdminConsole() {
   const selectTab = (tab: AdminTab) => {
     setActiveTab(tab);
     setMobileMenuOpen(false);
+    setVisibleCounts({});
   };
 
   // ─── DATA STATES ───────────────────────────────────────────────────────────
@@ -192,6 +193,13 @@ export default function DedicatedAdminConsole() {
   const [deletionRequestsList, setDeletionRequestsList] = useState<any[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditLogItem[]>([]);
   const [logFilterAction, setLogFilterAction] = useState('all');
+  const [leadActionFilter, setLeadActionFilter] = useState<'all' | 'contact' | 'view'>('all');
+  const [leadSearch, setLeadSearch] = useState('');
+  const ADMIN_PAGE_SIZE = 25;
+  const [visibleCounts, setVisibleCounts] = useState<Record<string, number>>({});
+  const getVisibleCount = (key: string) => visibleCounts[key] || ADMIN_PAGE_SIZE;
+  const loadMoreRows = (key: string) =>
+    setVisibleCounts((prev) => ({ ...prev, [key]: (prev[key] || ADMIN_PAGE_SIZE) + ADMIN_PAGE_SIZE }));
   const [payoutModalPartner, setPayoutModalPartner] = useState<any | null>(null);
   const [referralsModalPartner, setReferralsModalPartner] = useState<any | null>(null);
   const [payoutUtr, setPayoutUtr] = useState('');
@@ -1408,6 +1416,73 @@ export default function DedicatedAdminConsole() {
     });
   }, [professionals, searchQuery, statusFilter, categoryFilter]);
 
+  const filteredUsers = useMemo(() => {
+    if (!searchQuery.trim()) return registeredUsers;
+    const q = searchQuery.toLowerCase();
+    return registeredUsers.filter(
+      (u) =>
+        (u.phone || '').toLowerCase().includes(q) ||
+        (u.fullName || '').toLowerCase().includes(q) ||
+        (u.activationCode || '').toLowerCase().includes(q) ||
+        (u.role || '').toLowerCase().includes(q)
+    );
+  }, [registeredUsers, searchQuery]);
+
+  const filteredSubscriptions = useMemo(() => {
+    if (!searchQuery.trim()) return subscriptionsList;
+    const q = searchQuery.toLowerCase();
+    return subscriptionsList.filter(
+      (s) =>
+        (s.entityName || '').toLowerCase().includes(q) ||
+        (s.transactionId || '').toLowerCase().includes(q) ||
+        (s.userEmail || '').toLowerCase().includes(q) ||
+        (s.planName || '').toLowerCase().includes(q)
+    );
+  }, [subscriptionsList, searchQuery]);
+
+  const filteredLeads = useMemo(() => {
+    const q = leadSearch.trim().toLowerCase();
+    return leads.filter((l: any) => {
+      if (leadActionFilter === 'contact' && l.actionType !== 'call' && l.actionType !== 'whatsapp') {
+        return false;
+      }
+      if (leadActionFilter === 'view' && l.actionType !== 'view' && l.actionType !== 'quote') {
+        return false;
+      }
+      if (!q) return true;
+      return (
+        (l.citizenName || '').toLowerCase().includes(q) ||
+        (l.citizenPhone || '').toLowerCase().includes(q) ||
+        (l.targetName || l.targetTitle || '').toLowerCase().includes(q) ||
+        (l.citizenArea || '').toLowerCase().includes(q)
+      );
+    });
+  }, [leads, leadActionFilter, leadSearch]);
+
+  const filteredBazaar = useMemo(() => {
+    return marketplaceList.filter((item: any) => {
+      if (bazaarSellerFilter === 'business') return item.sourceType === 'business' || !!item.businessName;
+      if (bazaarSellerFilter === 'professional') return item.sourceType === 'professional' || !!item.proName;
+      if (bazaarSellerFilter === 'citizen') return (!item.sourceType || item.sourceType === 'user') && !item.businessName && !item.proName;
+      return true;
+    });
+  }, [marketplaceList, bazaarSellerFilter]);
+
+  const filteredAuditLogs = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return auditLogs.filter((l) => {
+      if (logFilterAction !== 'all' && l.action !== logFilterAction) return false;
+      if (!q) return true;
+      return (
+        l.adminEmail?.toLowerCase().includes(q) ||
+        l.action?.toLowerCase().includes(q) ||
+        l.targetType?.toLowerCase().includes(q) ||
+        l.targetName?.toLowerCase().includes(q) ||
+        l.details?.toLowerCase().includes(q)
+      );
+    });
+  }, [auditLogs, logFilterAction, searchQuery]);
+
   // ─── LOGIN SCREEN (WHEN NOT AUTHENTICATED) ──────────────────────────────────
   if (authChecking) {
     return (
@@ -2031,66 +2106,6 @@ export default function DedicatedAdminConsole() {
               <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} />
               <span>Refresh</span>
             </button>
-
-
-
-            {activeTab === 'places' && (
-              <button
-                onClick={() => {
-                  setEditingPlace(null);
-                  setPlaceForm({
-                    type: 'landmark',
-                    name_en: '',
-                    name_te: '',
-                    description_en: '',
-                    description_te: '',
-                    address: '',
-                    timings: '09:00 AM - 06:00 PM',
-                    entryFee: 'Free',
-                    bestTimeToVisit: 'Morning & Evening',
-                    dressCodeRules: '',
-                    photos: '',
-                    latitude: 15.8281,
-                    longitude: 78.0373,
-                    isPromoted: false,
-                  });
-                  setShowPlaceModal(true);
-                }}
-                className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-black shadow-md transition flex items-center gap-1.5"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                <span>+ Add Heritage Place</span>
-              </button>
-            )}
-
-            {activeTab === 'worship' && (
-              <button
-                onClick={() => {
-                  setEditingPlace(null);
-                  setPlaceForm({
-                    type: 'temple',
-                    name_en: '',
-                    name_te: '',
-                    description_en: '',
-                    description_te: '',
-                    address: '',
-                    timings: '06:00 AM - 08:30 PM',
-                    entryFee: 'Free',
-                    bestTimeToVisit: 'Morning & Evening Puja',
-                    dressCodeRules: 'Traditional Attire',
-                    photos: '',
-                    latitude: 15.8281,
-                    longitude: 78.0373,
-                    isPromoted: false,
-                  });
-                  setShowPlaceModal(true);
-                }}
-                className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-black shadow-md transition flex items-center gap-1.5"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                <span>+ Add Place of Worship</span>
-              </button>
-            )}
           </div>
         </header>
 
@@ -2310,25 +2325,14 @@ export default function DedicatedAdminConsole() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-800/60">
-                      {registeredUsers.length === 0 ? (
+                      {filteredUsers.length === 0 ? (
                         <tr>
                           <td colSpan={5} className="py-12 text-center text-slate-500">
                             No registered users found yet. Users will stream live when registering via mobile app or web.
                           </td>
                         </tr>
                       ) : (
-                        registeredUsers
-                          .filter(u => {
-                            if (!searchQuery.trim()) return true;
-                            const q = searchQuery.toLowerCase();
-                            return (
-                              (u.phone || '').toLowerCase().includes(q) ||
-                              (u.fullName || '').toLowerCase().includes(q) ||
-                              (u.activationCode || '').toLowerCase().includes(q) ||
-                              (u.role || '').toLowerCase().includes(q)
-                            );
-                          })
-                          .map((u) => (
+                        filteredUsers.slice(0, getVisibleCount('users')).map((u) => (
                             <tr key={u.id} className="hover:bg-slate-800/40 transition">
                               <td className="py-3 px-4">
                                 <span className="font-bold text-white block">{u.fullName}</span>
@@ -2374,6 +2378,19 @@ export default function DedicatedAdminConsole() {
                     </tbody>
                   </table>
                 </div>
+                {filteredUsers.length > getVisibleCount('users') && (
+                  <div className="p-4 border-t border-slate-800 flex items-center justify-between bg-slate-950/50">
+                    <span className="text-xs text-slate-400">
+                      Showing {Math.min(getVisibleCount('users'), filteredUsers.length)} of {filteredUsers.length} users
+                    </span>
+                    <button
+                      onClick={() => loadMoreRows('users')}
+                      className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold transition"
+                    >
+                      Load More (+{ADMIN_PAGE_SIZE})
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
           )}
@@ -2437,25 +2454,14 @@ export default function DedicatedAdminConsole() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-800/60">
-                      {subscriptionsList.length === 0 ? (
+                      {filteredSubscriptions.length === 0 ? (
                         <tr>
                           <td colSpan={5} className="py-12 text-center text-slate-500">
                             No subscription payments recorded yet. Paid merchant transactions will appear here live.
                           </td>
                         </tr>
                       ) : (
-                        subscriptionsList
-                          .filter(s => {
-                            if (!searchQuery.trim()) return true;
-                            const q = searchQuery.toLowerCase();
-                            return (
-                              (s.entityName || '').toLowerCase().includes(q) ||
-                              (s.transactionId || '').toLowerCase().includes(q) ||
-                              (s.userEmail || '').toLowerCase().includes(q) ||
-                              (s.planName || '').toLowerCase().includes(q)
-                            );
-                          })
-                          .map((s) => (
+                        filteredSubscriptions.slice(0, getVisibleCount('subscriptions')).map((s) => (
                             <tr key={s.id} className="hover:bg-slate-800/40 transition">
                               <td className="py-3 px-4">
                                 <span className="font-bold text-white block">{s.entityName}</span>
@@ -2501,6 +2507,19 @@ export default function DedicatedAdminConsole() {
                     </tbody>
                   </table>
                 </div>
+                {filteredSubscriptions.length > getVisibleCount('subscriptions') && (
+                  <div className="p-4 border-t border-slate-800 flex items-center justify-between bg-slate-950/50">
+                    <span className="text-xs text-slate-400">
+                      Showing {Math.min(getVisibleCount('subscriptions'), filteredSubscriptions.length)} of {filteredSubscriptions.length} subscriptions
+                    </span>
+                    <button
+                      onClick={() => loadMoreRows('subscriptions')}
+                      className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold transition"
+                    >
+                      Load More (+{ADMIN_PAGE_SIZE})
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
           )}
@@ -2570,7 +2589,7 @@ export default function DedicatedAdminConsole() {
                         </td>
                       </tr>
                     ) : (
-                      filteredBusinesses.map((b) => (
+                      filteredBusinesses.slice(0, getVisibleCount('businesses')).map((b) => (
                         <tr key={b.id} className="hover:bg-slate-800/40 transition">
                           <td className="p-4 max-w-xs">
                             <span className="block font-bold text-white text-sm">
@@ -2685,6 +2704,19 @@ export default function DedicatedAdminConsole() {
                     )}
                   </tbody>
                 </table>
+                {filteredBusinesses.length > getVisibleCount('businesses') && (
+                  <div className="p-4 border-t border-slate-800 flex items-center justify-between bg-slate-950/50">
+                    <span className="text-xs text-slate-400">
+                      Showing {Math.min(getVisibleCount('businesses'), filteredBusinesses.length)} of {filteredBusinesses.length} businesses
+                    </span>
+                    <button
+                      onClick={() => loadMoreRows('businesses')}
+                      className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold transition"
+                    >
+                      Load More (+{ADMIN_PAGE_SIZE})
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
           )}
@@ -2974,7 +3006,7 @@ export default function DedicatedAdminConsole() {
                         </td>
                       </tr>
                     ) : (
-                      filteredPros.map((p) => (
+                      filteredPros.slice(0, getVisibleCount('professionals')).map((p) => (
                         <tr key={p.id} className="hover:bg-slate-800/40 transition">
                           <td className="p-4">
                             <span className="block font-bold text-white text-sm">{p.fullName}</span>
@@ -3059,6 +3091,19 @@ export default function DedicatedAdminConsole() {
                     )}
                   </tbody>
                 </table>
+                {filteredPros.length > getVisibleCount('professionals') && (
+                  <div className="p-4 border-t border-slate-800 flex items-center justify-between bg-slate-950/50">
+                    <span className="text-xs text-slate-400">
+                      Showing {Math.min(getVisibleCount('professionals'), filteredPros.length)} of {filteredPros.length} professionals
+                    </span>
+                    <button
+                      onClick={() => loadMoreRows('professionals')}
+                      className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold transition"
+                    >
+                      Load More (+{ADMIN_PAGE_SIZE})
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
           )}
@@ -3404,26 +3449,75 @@ export default function DedicatedAdminConsole() {
 
               {/* Leads Table */}
               <div className="rounded-2xl bg-slate-900 border border-slate-800 overflow-hidden">
-                <div className="p-5 border-b border-slate-800 flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <PhoneCall className="w-5 h-5 text-emerald-400" />
-                    <div>
-                      <h3 className="text-sm font-black text-white">Customer &amp; Client Leads</h3>
-                      <p className="text-[11px] text-slate-400">Captured when Kurnool citizens call, WhatsApp, or request quotes from listings</p>
+                <div className="p-5 border-b border-slate-800 flex flex-col gap-4">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex items-center gap-3">
+                      <PhoneCall className="w-5 h-5 text-emerald-400" />
+                      <div>
+                        <h3 className="text-sm font-black text-white">Customer &amp; Client Leads ({filteredLeads.length})</h3>
+                        <p className="text-[11px] text-slate-400">Captured when Kurnool citizens call, WhatsApp, or view listings</p>
+                      </div>
+                    </div>
+                    <button
+                      onClick={loadData}
+                      className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-300 flex items-center gap-1.5"
+                    >
+                      <RefreshCw className="w-3.5 h-3.5" />
+                      <span>Refresh</span>
+                    </button>
+                  </div>
+
+                  {/* Filter Pills + Search */}
+                  <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+                    <div className="flex flex-wrap items-center gap-2">
+                      {[
+                        { id: 'all' as const, label: `All (${leads.length})` },
+                        {
+                          id: 'contact' as const,
+                          label: `📞 Calls & WhatsApp (${leads.filter((l) => l.actionType === 'call' || l.actionType === 'whatsapp').length})`,
+                        },
+                        {
+                          id: 'view' as const,
+                          label: `👁️ Views & Quotes (${leads.filter((l) => l.actionType === 'view' || l.actionType === 'quote').length})`,
+                        },
+                      ].map((tab) => (
+                        <button
+                          key={tab.id}
+                          onClick={() => {
+                            setLeadActionFilter(tab.id);
+                            setVisibleCounts((prev) => ({ ...prev, leads: ADMIN_PAGE_SIZE }));
+                          }}
+                          className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition ${
+                            leadActionFilter === tab.id
+                              ? 'bg-emerald-600 text-white border-emerald-500 shadow-sm'
+                              : 'bg-slate-950 text-slate-300 border-slate-800 hover:bg-slate-800'
+                          }`}
+                        >
+                          {tab.label}
+                        </button>
+                      ))}
+                    </div>
+                    <div className="relative w-full sm:w-72">
+                      <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                      <input
+                        type="text"
+                        value={leadSearch}
+                        onChange={(e) => {
+                          setLeadSearch(e.target.value);
+                          setVisibleCounts((prev) => ({ ...prev, leads: ADMIN_PAGE_SIZE }));
+                        }}
+                        placeholder="Search customer, phone, listing..."
+                        className="w-full pl-9 pr-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-white outline-none focus:border-emerald-500"
+                      />
                     </div>
                   </div>
-                  <button
-                    onClick={loadData}
-                    className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-300 flex items-center gap-1.5"
-                  >
-                    <RefreshCw className="w-3.5 h-3.5" />
-                    <span>Refresh</span>
-                  </button>
                 </div>
 
-                {leads.length === 0 ? (
+                {filteredLeads.length === 0 ? (
                   <div className="p-12 text-center text-slate-500 text-xs">
-                    No customer leads recorded yet. When users tap Call or WhatsApp on the web or mobile app, leads will appear here in real time.
+                    {leads.length === 0
+                      ? 'No customer leads recorded yet. When users tap Call or WhatsApp on the web or mobile app, leads will appear here in real time.'
+                      : 'No leads match your selected filter or search query.'}
                   </div>
                 ) : (
                   <div className="overflow-x-auto">
@@ -3439,7 +3533,7 @@ export default function DedicatedAdminConsole() {
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-800/80">
-                        {leads.map((lead) => {
+                        {filteredLeads.slice(0, getVisibleCount('leads')).map((lead) => {
                           const timeStr = lead.createdAt?.toDate
                             ? lead.createdAt.toDate().toLocaleString('en-IN')
                             : (lead.createdAt?.seconds ? new Date(lead.createdAt.seconds * 1000).toLocaleString('en-IN') : 'Just now');
@@ -3509,6 +3603,19 @@ export default function DedicatedAdminConsole() {
                         })}
                       </tbody>
                     </table>
+                  </div>
+                )}
+                {filteredLeads.length > getVisibleCount('leads') && (
+                  <div className="p-4 border-t border-slate-800 flex items-center justify-between bg-slate-950/50">
+                    <span className="text-xs text-slate-400">
+                      Showing {Math.min(getVisibleCount('leads'), filteredLeads.length)} of {filteredLeads.length} leads
+                    </span>
+                    <button
+                      onClick={() => loadMoreRows('leads')}
+                      className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold transition"
+                    >
+                      Load More (+{ADMIN_PAGE_SIZE})
+                    </button>
                   </div>
                 )}
               </div>
@@ -4250,23 +4357,14 @@ export default function DedicatedAdminConsole() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-800/60">
-                    {(() => {
-                      const filteredBazaar = marketplaceList.filter((item: any) => {
-                        if (bazaarSellerFilter === 'business') return item.sourceType === 'business' || !!item.businessName;
-                        if (bazaarSellerFilter === 'professional') return item.sourceType === 'professional' || !!item.proName;
-                        if (bazaarSellerFilter === 'citizen') return (!item.sourceType || item.sourceType === 'user') && !item.businessName && !item.proName;
-                        return true;
-                      });
-                      if (filteredBazaar.length === 0) {
-                        return (
-                          <tr>
-                            <td colSpan={9} className="text-center py-8 text-slate-500">
-                              No marketplace listings found for this filter.
-                            </td>
-                          </tr>
-                        );
-                      }
-                      return filteredBazaar.map(item => (
+                    {filteredBazaar.length === 0 ? (
+                      <tr>
+                        <td colSpan={9} className="text-center py-8 text-slate-500">
+                          No marketplace listings found for this filter.
+                        </td>
+                      </tr>
+                    ) : (
+                      filteredBazaar.slice(0, getVisibleCount('marketplace')).map(item => (
                         <tr key={item.id} className="hover:bg-slate-800/40 transition">
                           <td className="py-3 px-4 font-bold text-white max-w-[200px] truncate">
                             {item.title_en}
@@ -4317,10 +4415,23 @@ export default function DedicatedAdminConsole() {
                             </button>
                           </td>
                         </tr>
-                      ));
-                    })()}
+                      ))
+                    )}
                   </tbody>
                 </table>
+                {filteredBazaar.length > getVisibleCount('marketplace') && (
+                  <div className="p-4 border-t border-slate-800 flex items-center justify-between bg-slate-950/50">
+                    <span className="text-xs text-slate-400">
+                      Showing {Math.min(getVisibleCount('marketplace'), filteredBazaar.length)} of {filteredBazaar.length} listings
+                    </span>
+                    <button
+                      onClick={() => loadMoreRows('marketplace')}
+                      className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold transition"
+                    >
+                      Load More (+{ADMIN_PAGE_SIZE})
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
           )}
@@ -4872,27 +4983,14 @@ export default function DedicatedAdminConsole() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-800/60 text-slate-200">
-                      {auditLogs.length === 0 ? (
+                      {filteredAuditLogs.length === 0 ? (
                         <tr>
                           <td colSpan={6} className="py-12 text-center text-slate-500">
                             No administrative logs recorded yet. All actions will stream live here.
                           </td>
                         </tr>
                       ) : (
-                        auditLogs
-                          .filter((l) => {
-                            if (logFilterAction !== 'all' && l.action !== logFilterAction) return false;
-                            if (!searchQuery.trim()) return true;
-                            const q = searchQuery.toLowerCase();
-                            return (
-                              l.adminEmail?.toLowerCase().includes(q) ||
-                              l.action?.toLowerCase().includes(q) ||
-                              l.targetType?.toLowerCase().includes(q) ||
-                              l.targetName?.toLowerCase().includes(q) ||
-                              l.details?.toLowerCase().includes(q)
-                            );
-                          })
-                          .map((log) => {
+                        filteredAuditLogs.slice(0, getVisibleCount('activity_logs')).map((log) => {
                             const dateStr = log.timestamp?.toDate
                               ? log.timestamp.toDate().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })
                               : log.timestamp instanceof Date
@@ -4947,6 +5045,19 @@ export default function DedicatedAdminConsole() {
                     </tbody>
                   </table>
                 </div>
+                {filteredAuditLogs.length > getVisibleCount('activity_logs') && (
+                  <div className="p-4 border-t border-slate-800 flex items-center justify-between bg-slate-950/50">
+                    <span className="text-xs text-slate-400">
+                      Showing {Math.min(getVisibleCount('activity_logs'), filteredAuditLogs.length)} of {filteredAuditLogs.length} logs
+                    </span>
+                    <button
+                      onClick={() => loadMoreRows('activity_logs')}
+                      className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold transition"
+                    >
+                      Load More (+{ADMIN_PAGE_SIZE})
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
           )}

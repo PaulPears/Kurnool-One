@@ -87,17 +87,14 @@ function formatViewCount(count?: number): string {
 }
 
 function isOfferExpired(offer: OfferItem): boolean {
-  const todayStr = getISTDateString();
-  const todayTs = new Date(todayStr).getTime();
-  if (offer.expiresAt) {
-    const ts = new Date(offer.expiresAt).getTime();
-    if (!Number.isNaN(ts) && ts < todayTs) return true;
-  }
-  if (offer.validUntil) {
-    const ts = new Date(offer.validUntil).getTime();
-    if (!Number.isNaN(ts) && ts < todayTs) return true;
-  }
-  return false;
+  if ((offer as any).isExpired === true) return true;
+  const raw = offer.expiresAt || offer.validUntil;
+  if (!raw || typeof raw !== 'string') return false;
+  const trimmed = raw.trim();
+  const ts = /^\d{4}-\d{2}-\d{2}$/.test(trimmed)
+    ? new Date(`${trimmed}T23:59:59+05:30`).getTime()
+    : new Date(trimmed).getTime();
+  return !Number.isNaN(ts) && ts < Date.now();
 }
 
 function getOfferPhotos(offer: OfferItem): string[] {
@@ -199,8 +196,7 @@ export default function OffersPage() {
     try {
       if (activeTab === 'deals') {
         const data = await fetchOffers();
-        const live = (data || []).filter((o) => !isOfferExpired(o));
-        setOffers(live);
+        setOffers(data || []);
       } else {
         const data = await fetchMarketplaceItems();
         setMarketItems((data || []).filter((i) => i.status !== 'suspended'));
@@ -604,11 +600,16 @@ export default function OffersPage() {
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                 {filteredOffers.slice(0, dealsVisible).map((offer) => {
                   const photos = getOfferPhotos(offer);
+                  const expired = isOfferExpired(offer);
                   return (
                     <div
                       key={offer.id}
                       onClick={() => handleOpenOffer(offer)}
-                      className="bg-white rounded-3xl border border-slate-200 overflow-hidden shadow-xs hover:shadow-xl hover:border-rose-300 transition flex flex-col justify-between cursor-pointer group"
+                      className={`bg-white rounded-3xl border overflow-hidden shadow-xs transition flex flex-col justify-between cursor-pointer group ${
+                        expired
+                          ? 'border-slate-200 opacity-75 grayscale-[35%]'
+                          : 'border-slate-200 hover:shadow-xl hover:border-rose-300'
+                      }`}
                     >
                       <div>
                         <div className="h-44 bg-slate-100 overflow-hidden relative">
@@ -623,11 +624,15 @@ export default function OffersPage() {
                               <Tag className="w-12 h-12" />
                             </div>
                           )}
-                          {offer.discountText && (
+                          {expired ? (
+                            <span className="absolute top-3 left-3 bg-slate-700 text-white text-[11px] font-black px-3 py-1 rounded-full uppercase shadow">
+                              EXPIRED
+                            </span>
+                          ) : offer.discountText ? (
                             <span className="absolute top-3 left-3 bg-rose-600 text-white text-[11px] font-black px-3 py-1 rounded-full uppercase shadow">
                               {offer.discountText}
                             </span>
-                          )}
+                          ) : null}
                           {offer.offerPrice && (
                             <span className="absolute top-3 right-3 bg-emerald-600 text-white text-xs font-black px-3 py-1 rounded-full shadow">
                               {offer.offerPrice}

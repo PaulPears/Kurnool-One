@@ -1091,6 +1091,20 @@ export const recordCustomerLead = async (lead: CustomerLeadData): Promise<void> 
   }
 };
 
+const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
+
+export function getOfferExpiryMs(offer: { expiresAt?: string; validUntil?: string }): number | null {
+  const raw = offer?.expiresAt || offer?.validUntil;
+  if (!raw || typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+    const ms = new Date(`${trimmed}T23:59:59+05:30`).getTime();
+    return Number.isNaN(ms) ? null : ms;
+  }
+  const ms = new Date(trimmed).getTime();
+  return Number.isNaN(ms) ? null : ms;
+}
+
 export const fetchOffers = async (): Promise<OfferItem[]> => {
   try {
     const q = query(collection(db, 'promotions'), limit(60));
@@ -1098,13 +1112,25 @@ export const fetchOffers = async (): Promise<OfferItem[]> => {
     if (!snap.empty) {
       const now = Date.now();
       return snap.docs
-        .map(d => ({ id: d.id, ...d.data() } as OfferItem))
+        .map(d => {
+          const raw = d.data() as any;
+          const expMs = getOfferExpiryMs(raw);
+          const isExpired = expMs !== null && expMs < now;
+          return { id: d.id, ...raw, isExpired } as OfferItem & { isExpired?: boolean };
+        })
         .filter((o: any) => {
-          if (o.expiresAt) {
-            const exp = new Date(o.expiresAt).getTime();
-            if (!isNaN(exp) && exp < now) return false;
-          }
+          const expMs = getOfferExpiryMs(o);
+          if (expMs !== null && expMs < now && now - expMs > SEVEN_DAYS_MS) return false;
           return true;
+        })
+        .sort((a: any, b: any) => {
+          // Active offers first, then recently expired (within 7 days), newest first within each group
+          if (Boolean(a.isExpired) !== Boolean(b.isExpired)) {
+            return a.isExpired ? 1 : -1;
+          }
+          const tA = a.createdAt?.toMillis ? a.createdAt.toMillis() : new Date(a.createdAt || 0).getTime();
+          const tB = b.createdAt?.toMillis ? b.createdAt.toMillis() : new Date(b.createdAt || 0).getTime();
+          return tB - tA;
         });
     }
     return [];

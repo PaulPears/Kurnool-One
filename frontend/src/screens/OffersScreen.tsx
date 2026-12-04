@@ -723,12 +723,13 @@ export default function OffersScreen({ route, navigation }: any) {
           renderItem={({ item }) => {
             const offerImages = item.images && item.images.length > 0 ? item.images : item.bannerUrl ? [item.bannerUrl] : [];
             const hasImage = offerImages.length > 0;
+            const expired = Boolean((item as any).isExpired);
 
             return (
               <TouchableOpacity
                 activeOpacity={0.92}
                 onPress={() => handleOpenDeal(item)}
-                style={styles.compactDealCard}
+                style={[styles.compactDealCard, expired && { opacity: 0.72, borderColor: '#CBD5E1' }]}
               >
                 {/* Left Thumbnail (92x92) */}
                 <View style={styles.compactDealImgWrap}>
@@ -739,7 +740,13 @@ export default function OffersScreen({ route, navigation }: any) {
                       <Ionicons name="pricetag" size={26} color="#2563EB" />
                     </View>
                   )}
-                  {item.discountText ? (
+                  {expired ? (
+                    <View style={[styles.compactDiscountBadge, { backgroundColor: '#64748B' }]}>
+                      <Text style={styles.compactDiscountBadgeText} numberOfLines={1}>
+                        EXPIRED
+                      </Text>
+                    </View>
+                  ) : item.discountText ? (
                     <View style={styles.compactDiscountBadge}>
                       <Text style={styles.compactDiscountBadgeText} numberOfLines={1}>
                         {item.discountText}

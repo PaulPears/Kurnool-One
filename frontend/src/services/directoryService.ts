@@ -1212,6 +1212,20 @@ export const fetchWorshipPlaces = async (type?: string): Promise<PlaceItem[]> =>
   }
 };
 
+const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
+
+export function getOfferExpiryMs(offer: { expiresAt?: string; validUntil?: string }): number | null {
+  const raw = offer?.expiresAt || offer?.validUntil;
+  if (!raw || typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+    const ms = new Date(`${trimmed}T23:59:59+05:30`).getTime();
+    return Number.isNaN(ms) ? null : ms;
+  }
+  const ms = new Date(trimmed).getTime();
+  return Number.isNaN(ms) ? null : ms;
+}
+
 export const fetchOffers = async (forceRefresh = false): Promise<OfferItem[]> => {
   try {
     if (!forceRefresh && directoryCache.offers && Date.now() - directoryCache.offers.ts < CACHE_TTL_MS) {
@@ -1227,23 +1241,27 @@ export const fetchOffers = async (forceRefresh = false): Promise<OfferItem[]> =>
     const list = snap.docs
       .map(d => {
         const raw = d.data();
+        const expMs = getOfferExpiryMs(raw as any);
+        const isExpired = expMs !== null && expMs < now;
         return {
           id: d.id,
           ...raw,
+          isExpired,
           viewCount: Number(raw.viewCount ?? raw.views ?? 0),
           views: Number(raw.views ?? raw.viewCount ?? 0),
         } as unknown as OfferItem;
       })
       .filter(o => {
-        if (o.expiresAt) {
-          const exp = new Date(o.expiresAt).getTime();
-          if (!isNaN(exp) && exp < now) return false;
-        }
+        const expMs = getOfferExpiryMs(o as any);
+        if (expMs !== null && expMs < now && now - expMs > SEVEN_DAYS_MS) return false;
         return true;
       })
-      .sort((a, b) => {
-        const tA = (a as any).createdAt?.toMillis ? (a as any).createdAt.toMillis() : new Date((a as any).createdAt || 0).getTime();
-        const tB = (b as any).createdAt?.toMillis ? (b as any).createdAt.toMillis() : new Date((b as any).createdAt || 0).getTime();
+      .sort((a: any, b: any) => {
+        if (Boolean(a.isExpired) !== Boolean(b.isExpired)) {
+          return a.isExpired ? 1 : -1;
+        }
+        const tA = a.createdAt?.toMillis ? a.createdAt.toMillis() : new Date(a.createdAt || 0).getTime();
+        const tB = b.createdAt?.toMillis ? b.createdAt.toMillis() : new Date(b.createdAt || 0).getTime();
         return tB - tA;
       });
     directoryCache.offers = { data: list, ts: Date.now() };

@@ -37,7 +37,8 @@
           "iosAppId": "ca-app-pub-6894923761807901~1249968686"
         }
       ],
-      "expo-font"
+      "expo-font",
+      "expo-notifications"
     ],
     "extra": {
       "eas": {
