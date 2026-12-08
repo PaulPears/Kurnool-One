@@ -44,7 +44,7 @@ export default function TermsScreen({ navigation }: any) {
           {language === 'en' ? 'Terms of Service' : 'సేవా నిబంధనలు'}
         </Text>
         <Text style={styles.lastUpdated}>
-          {language === 'en' ? 'Last Updated: December 2026 • Operated by M PAUL PEARS • Effective for Kurnool One' : 'చివరిగా నవీకరించబడింది: డిసెంబర్ 2026 • M PAUL PEARS'}
+          {language === 'en' ? 'Last Updated: December 2026 • Operated by Virtual Net Hub (Proprietor: M Paul Pears) • Udyam Reg: UDYAM-AP-07-0117005' : 'చివరిగా నవీకరించబడింది: డిసెంబర్ 2026 • Virtual Net Hub (M Paul Pears)'}
         </Text>
 
         {/* Notice Card */}
@@ -129,7 +129,7 @@ export default function TermsScreen({ navigation }: any) {
           </Text>
           <Text style={styles.bodyText}>
             {language === 'en'
-              ? 'Kurnool One is provided "as-is" as an online intermediary. M PAUL PEARS (Kurnool One) is not liable for indirect/consequential damages or disputes between citizens and merchants; aggregate liability for any paid plan claim is capped at fees paid in the preceding 6 months. You agree to indemnify M PAUL PEARS against third-party claims arising from your listings or breach of these Terms.'
+              ? 'Kurnool One is provided "as-is" as an online directory. Virtual Net Hub (Proprietor: M Paul Pears) is not liable for indirect/consequential damages or disputes between citizens and merchants; aggregate liability for any paid plan claim is capped at fees paid in the preceding 6 months. You agree to indemnify Virtual Net Hub against third-party claims arising from your listings or breach of these Terms.'
               : 'కర్నూలు వన్ ఒక స్వతంత్ర మధ్యవర్తి వేదిక. వినియోగదారులు మరియు వ్యాపారుల మధ్య జరిగే వివాదాలకు M PAUL PEARS బాధ్యత వహించరు.'}
           </Text>
         </View>
@@ -141,7 +141,7 @@ export default function TermsScreen({ navigation }: any) {
           </Text>
           <Text style={styles.bodyText}>
             {language === 'en'
-              ? 'These terms are governed by the laws of India, with exclusive jurisdiction of competent courts in Kurnool, Andhra Pradesh.\n\nResident Grievance Officer (IT Rules 2021): M PAUL PEARS • Email: kurnoolone1@gmail.com (Acknowledged in 24h, resolved in 15 days)\nAddress: 44-72-A2, Prakash Nagar, Kurnool, Andhra Pradesh – 518004, India.'
+              ? 'These terms are governed by the laws of India, with exclusive jurisdiction of competent courts in Kurnool, Andhra Pradesh.\n\nOperator: Virtual Net Hub (Proprietor: M Paul Pears) • Udyam Reg: UDYAM-AP-07-0117005\nResident Grievance Officer (IT Rules 2021): M Paul Pears • Email: kurnoolone1@gmail.com (Acknowledged in 24h, resolved in 15 days)\nAddress: 44-72-A2, Cross Road 3, Prakash Nagar, Kurnool, Andhra Pradesh – 518004, India.'
               : 'ఈ నిబంధనలు భారతదేశ చట్టాలకు మరియు కర్నూలు, ఆంధ్రప్రదేశ్ కోర్టుల పరిధికి లోబడి ఉంటాయి.\n\nఫిర్యాదుల అధికారి: M PAUL PEARS • kurnoolone1@gmail.com (24 గంటల్లో స్పందన, 15 రోజుల్లో పరిష్కారం).'}
           </Text>
         </View>

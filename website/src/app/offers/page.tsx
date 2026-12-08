@@ -491,13 +491,13 @@ export default function OffersPage() {
             <div className="max-w-2xl space-y-3">
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/20 backdrop-blur-md text-white text-xs font-bold uppercase tracking-wider">
                 <Sparkles className="w-4 h-4 text-amber-200" />
-                <span>{t('Hot Deals & Kurnool Bazaar', 'హాట్ ఆఫర్లు & కర్నూలు బజార్')}</span>
+                <span>{t('Local Offers & Community Notices', 'స్థానిక ఆఫర్లు & కమ్యూనిటీ ప్రకటనలు')}</span>
               </div>
 
               <h1 className="text-3xl sm:text-4xl font-black text-white leading-tight">
                 {activeTab === 'deals'
-                  ? t('Hot Deals & City Offers', 'హాట్ డీల్స్ & నగర ఆఫర్లు')
-                  : t('Kurnool Bazaar • Buy & Sell', 'కర్నూలు బజార్ • అమ్మకాలు')}
+                  ? t('Local Deals & Store Offers', 'స్థానిక డీల్స్ & షాప్ ఆఫర్లు')
+                  : t('Community Notices', 'కమ్యూనిటీ ప్రకటనలు')}
               </h1>
 
               <p className="text-white/90 text-sm sm:text-base leading-relaxed">
@@ -507,7 +507,7 @@ export default function OffersPage() {
                       'కర్నూలు వ్యాపారాలు మరియు నిపుణుల నుండి ప్రత్యేక తగ్గింపులు మరియు ఆఫర్లు.'
                     )
                   : t(
-                      'Buy and sell pre-owned goods, local store products, and services directly with Kurnool residents.',
+                      'Free community notice board for Kurnool residents. Meet in person — Kurnool One does not sell these items or hold any item price.',
                       'కర్నూలు ప్రజలు మరియు స్థానిక దుకాణాలతో నేరుగా వస్తువులను కొనుగోలు & అమ్మకం చేయండి.'
                     )}
               </p>

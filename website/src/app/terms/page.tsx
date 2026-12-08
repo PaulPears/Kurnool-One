@@ -28,7 +28,7 @@ export default function TermsPage() {
             </div>
             <h1 className="text-3xl font-black text-slate-900 tracking-tight">Terms of Service</h1>
             <p className="text-xs text-slate-500">
-              Last Updated: December 2026 • Operated by <strong className="text-slate-700">M PAUL PEARS</strong> • Effective for Kurnool One Android App &amp; KurnoolOne.com
+              Last Updated: December 2026 • Operated by <strong className="text-slate-700">Virtual Net Hub (Proprietor: M Paul Pears)</strong> • Udyam Reg: UDYAM-AP-07-0117005
             </p>
           </div>
 
@@ -55,9 +55,9 @@ export default function TermsPage() {
           </section>
 
           <section className="space-y-2">
-            <h2 className="text-base font-bold text-slate-900">3. Independent Intermediary &amp; Directory Status</h2>
+            <h2 className="text-base font-bold text-slate-900">3. Paid Listing Scope &amp; Independent Directory Status</h2>
             <p className="text-xs text-slate-600 leading-relaxed">
-              Kurnool One operates strictly as an independent online intermediary and local discovery directory under the Information Technology Act, 2000 connecting Kurnool residents with third-party merchants, skilled workers, classifieds sellers, and property owners. Kurnool One does <strong>not</strong> employ, endorse, certify, or guarantee the quality, pricing, legality, or availability of any third-party service, product, or rental. All engagements and payments between citizens and merchants occur strictly between those parties.
+              Kurnool One charges only for a digital listing plan (₹399 or ₹999 for a business; ₹199 or ₹499 for a professional). It goes live on the website and app after payment. Kurnool One does not collect rent, deposits, item prices, or brokerage. Kurnool One operates strictly as an independent online local directory and is not the shop, landlord, service provider, or seller. All engagements and transactions between citizens and third parties occur directly between those parties.
             </p>
           </section>
 
@@ -71,23 +71,20 @@ export default function TermsPage() {
           <section className="space-y-2">
             <h2 className="text-base font-bold text-slate-900">5. Intellectual Property &amp; User Content License</h2>
             <p className="text-xs text-slate-600 leading-relaxed">
-              The Kurnool One name, logo, software, design, and taxonomy belong exclusively to <strong>M PAUL PEARS</strong>. By uploading photos, descriptions, or listings, you confirm that you own or hold valid rights to that content and grant Kurnool One a non-exclusive, royalty-free, revocable license to host, display, and promote your listing across Kurnool One App and KurnoolOne.com while active. To report copyright infringement under the Indian Copyright Act, 1957, email <a href="mailto:kurnoolone1@gmail.com" className="text-blue-600 font-semibold hover:underline">kurnoolone1@gmail.com</a>.
+              The Kurnool One name, logo, software, design, and taxonomy belong exclusively to <strong>Virtual Net Hub (Proprietor: M Paul Pears)</strong>. By uploading photos, descriptions, or listings, you confirm that you own or hold valid rights to that content and grant Kurnool One a non-exclusive, royalty-free, revocable license to host, display, and promote your listing across Kurnool One App and KurnoolOne.com while active. To report copyright infringement under the Indian Copyright Act, 1957, email <a href="mailto:kurnoolone1@gmail.com" className="text-blue-600 font-semibold hover:underline">kurnoolone1@gmail.com</a>.
             </p>
           </section>
 
           <section className="space-y-2">
-            <h2 className="text-base font-bold text-slate-900">6. Paid Visibility Plans, Taxes, Refunds &amp; Partner Program</h2>
+            <h2 className="text-base font-bold text-slate-900">6. Paid Listing Plans, Taxes &amp; Refunds</h2>
             <p className="text-xs text-slate-600 leading-relaxed">
-              Paid Business plans (₹399 / 6 months; ₹999 / 1 year) and Professional plans (₹199 / 6 months; ₹499 / 1 year) are one-time, non-recurring digital visibility subscriptions (prices inclusive of all applicable taxes; currently exempt from GST under statutory threshold limits) processed securely via Razorpay on KurnoolOne.com and governed by our{' '}
+              Paid Business listing plans (₹399 / 6 months; ₹999 / 1 year) and Professional listing plans (₹199 / 6 months; ₹499 / 1 year) are one-time, non-recurring digital visibility plans (prices inclusive of all applicable taxes; currently exempt from GST under statutory threshold limits) processed securely online on KurnoolOne.com and governed by our{' '}
               <Link href="/refund-policy" className="text-blue-600 font-bold hover:underline">
                 Refund &amp; Cancellation Policy
               </Link>{' '}
               and{' '}
               <Link href="/shipping-policy" className="text-blue-600 font-bold hover:underline">
                 Digital Service Delivery Policy
-              </Link>. Referral partners are additionally bound by the{' '}
-              <Link href="/partner-terms" className="text-blue-600 font-bold hover:underline">
-                Partner Program Terms &amp; Conditions
               </Link>.
             </p>
           </section>
@@ -95,14 +92,14 @@ export default function TermsPage() {
           <section className="space-y-2">
             <h2 className="text-base font-bold text-slate-900">7. Limitation of Liability &amp; Force Majeure</h2>
             <p className="text-xs text-slate-600 leading-relaxed">
-              The platform is provided on an &ldquo;as-is&rdquo; and &ldquo;as-available&rdquo; basis. To the fullest extent permitted by Indian law, <strong>M PAUL PEARS (Kurnool One)</strong> shall not be liable for any indirect, incidental, special, consequential, or punitive damages, loss of profits, or disputes arising between users and listed third parties. In any event, our aggregate liability for any claim relating to a paid subscription shall not exceed the actual subscription fee paid by you to Kurnool One during the preceding 6 months. We are not liable for delays or service outages caused by events beyond our reasonable control (Force Majeure), including network, telecom, cloud, or payment gateway disruptions.
+              The platform is provided on an &ldquo;as-is&rdquo; and &ldquo;as-available&rdquo; basis. To the fullest extent permitted by Indian law, <strong>Virtual Net Hub (Proprietor: M Paul Pears)</strong> shall not be liable for any indirect, incidental, special, consequential, or punitive damages, loss of profits, or disputes arising between users and listed third parties. In any event, our aggregate liability for any claim relating to a paid subscription shall not exceed the actual subscription fee paid by you to Kurnool One during the preceding 6 months. We are not liable for delays or service outages caused by events beyond our reasonable control (Force Majeure), including network, telecom, cloud, or payment gateway disruptions.
             </p>
           </section>
 
           <section className="space-y-2">
             <h2 className="text-base font-bold text-slate-900">8. Indemnification</h2>
             <p className="text-xs text-slate-600 leading-relaxed">
-              You agree to indemnify, defend, and hold harmless <strong>M PAUL PEARS (Kurnool One)</strong> from any third-party claims, losses, liabilities, damages, or legal costs arising out of your listings, uploaded content, breach of these Terms, violation of applicable laws, or disputes with customers, buyers, or tenants.
+              You agree to indemnify, defend, and hold harmless <strong>Virtual Net Hub (Proprietor: M Paul Pears)</strong> from any third-party claims, losses, liabilities, damages, or legal costs arising out of your listings, uploaded content, breach of these Terms, violation of applicable laws, or disputes with customers, buyers, or tenants.
             </p>
           </section>
 

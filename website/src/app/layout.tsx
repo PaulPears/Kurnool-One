@@ -50,6 +50,66 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
+      <head>
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify({
+              "@context": "https://schema.org",
+              "@graph": [
+                {
+                  "@type": "Organization",
+                  "@id": "https://kurnoolone.com/#organization",
+                  name: "Kurnool One",
+                  legalName: "Virtual Net Hub",
+                  url: "https://kurnoolone.com",
+                  logo: "https://kurnoolone.com/logo.png",
+                  email: "kurnoolone1@gmail.com",
+                  telephone: "+91-7780533086",
+                  address: {
+                    "@type": "PostalAddress",
+                    streetAddress: "44-72-A2, Cross Road 3, Prakash Nagar",
+                    addressLocality: "Kurnool",
+                    addressRegion: "Andhra Pradesh",
+                    postalCode: "518004",
+                    addressCountry: "IN",
+                  },
+                  geo: {
+                    "@type": "GeoCoordinates",
+                    latitude: 15.8281,
+                    longitude: 78.0373,
+                  },
+                  areaServed: [
+                    "Kurnool",
+                    "Prakash Nagar",
+                    "Nandyal Road",
+                    "C Camp",
+                    "Budhawarapet",
+                    "Kallur",
+                    "Joharapuram",
+                    "Sampath Nagar",
+                    "Gayatri Estate",
+                    "Orvakal",
+                  ],
+                },
+                {
+                  "@type": "WebSite",
+                  "@id": "https://kurnoolone.com/#website",
+                  url: "https://kurnoolone.com",
+                  name: "Kurnool One",
+                  inLanguage: ["en-IN", "te-IN"],
+                  publisher: { "@id": "https://kurnoolone.com/#organization" },
+                  potentialAction: {
+                    "@type": "SearchAction",
+                    target: "https://kurnoolone.com/directory?q={search_term_string}",
+                    "query-input": "required name=search_term_string",
+                  },
+                },
+              ],
+            }),
+          }}
+        />
+      </head>
       <body className="min-h-screen flex flex-col bg-slate-100 text-slate-900 font-sans antialiased selection:bg-blue-600 selection:text-white">
         <AuthProvider>
           <LanguageProvider>

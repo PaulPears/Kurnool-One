@@ -629,7 +629,7 @@ export default function HomeScreen({ navigation }: any) {
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
               <Ionicons name="cart" size={20} color="#059669" />
               <Text style={{ fontSize: 16, fontWeight: '900', color: '#111827' }}>
-                {language === 'en' ? 'Kurnool Bazaar • Buy & Sell' : 'కర్నూలు బజార్ • అమ్మకాలు'}
+                {language === 'en' ? 'Community Notices' : 'కమ్యూనిటీ ప్రకటనలు'}
               </Text>
             </View>
             <TouchableOpacity
@@ -745,7 +745,7 @@ export default function HomeScreen({ navigation }: any) {
             >
               <View style={{ flex: 1, paddingRight: 10 }}>
                 <Text style={{ fontSize: 13, fontWeight: '800', color: '#065F46' }}>
-                  {language === 'en' ? 'Buy & Sell in Kurnool Bazaar' : 'కర్నూలు బజార్‌లో కొనండి & అమ్మండి'}
+                  {language === 'en' ? 'Community Notices' : 'కమ్యూనిటీ ప్రకటనలు'}
                 </Text>
                 <Text style={{ fontSize: 11, color: '#047857', marginTop: 2 }}>
                   {language === 'en'
@@ -906,7 +906,7 @@ export default function HomeScreen({ navigation }: any) {
                 { icon: 'storefront-outline', label: language === 'en' ? 'Business Directory' : 'దుకాణాల డైరెక్టరీ', screen: 'Directory', params: { initialTab: 'businesses' } },
                 { icon: 'construct-outline', label: language === 'en' ? 'Professionals' : 'వృత్తి నిపుణులు', screen: 'Directory', params: { initialTab: 'professionals' } },
                 { icon: 'flame-outline', label: language === 'en' ? 'Hot Deals & Offers' : 'హాట్ డీల్స్ & ఆఫర్లు', screen: 'Offers', params: { initialTab: 'offers' } },
-                { icon: 'cart-outline', label: language === 'en' ? 'Kurnool Bazaar (Buy & Sell)' : 'కర్నూలు బజార్', screen: 'Offers', params: { initialTab: 'marketplace' } },
+                { icon: 'cart-outline', label: language === 'en' ? 'Community Notices' : 'కమ్యూనిటీ ప్రకటనలు', screen: 'Offers', params: { initialTab: 'marketplace' } },
                 { icon: 'key-outline', label: language === 'en' ? 'House Rentals (TO-LET)' : 'ఇంటి అద్దెలు (TO-LET)', screen: 'HouseRent' },
                 { icon: 'compass-outline', label: language === 'en' ? 'Explore & Heritage Spots' : 'దర్శనీయ స్థలాలు', screen: 'Explore' },
                 { icon: 'sparkles-outline', label: language === 'en' ? '🤝 Kurnool One Partner (Earn Money)' : '🤝 కర్నూలు వన్ పార్ట్‌నర్ (ఆదాయం)', screen: 'PartnerProgram' },

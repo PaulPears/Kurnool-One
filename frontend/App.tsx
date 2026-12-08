@@ -60,7 +60,7 @@ export default function App() {
           mobileAds()
             .initialize()
             .then(() => {
-              preloadAppOpenAd(true);
+              preloadAppOpenAd(false);
               preloadRewardedPhotoAd();
             })
             .catch((e: any) => console.log('AdMob init warning:', e));

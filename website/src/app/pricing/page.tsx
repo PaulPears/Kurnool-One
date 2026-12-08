@@ -20,9 +20,9 @@ const PLANS = [
     ctaText: 'Register Business',
     features: [
       'Verified Business badge & priority directory listing',
-      'Direct customer WhatsApp & Call inquiries',
-      'Post Offers & Kurnool Bazaar products',
-      'Live Customer Leads dashboard access',
+      'Call and WhatsApp buttons shown on your listing',
+      'Post local store offers on Kurnool One',
+      'Call & WhatsApp inquiry log in your dashboard',
       'One-time payment — no auto-renewal',
     ],
   },
@@ -38,8 +38,8 @@ const PLANS = [
     features: [
       'Gold Featured card & top homepage/category placement',
       'Verified Business badge + priority search ranking',
-      'Unlimited Offers & Kurnool Bazaar posts (subject to anti-spam guidelines)',
-      'Full Customer Leads & analytics dashboard',
+      'Unlimited local store offers (subject to anti-spam guidelines)',
+      'Full Call & WhatsApp inquiry log & profile analytics',
       'One-time payment (inclusive of all applicable taxes) — no auto-renewal',
     ],
   },
@@ -54,9 +54,9 @@ const PLANS = [
     ctaText: 'Register as Pro',
     features: [
       'Verified Pro badge in Professionals directory',
-      'Direct client WhatsApp & Call inquiries',
-      'Publish service offers & Kurnool Bazaar listings',
-      'Live Client Leads dashboard access',
+      'Call and WhatsApp buttons shown on your profile',
+      'Publish service offers on Kurnool One',
+      'Call & WhatsApp inquiry log in your dashboard',
       'One-time payment — no auto-renewal',
     ],
   },
@@ -72,8 +72,8 @@ const PLANS = [
     features: [
       'Gold Elite Pro badge & top placement in Professionals',
       'Priority search visibility across Kurnool city',
-      'Publish offers & service packages in Bazaar',
-      'Full Live Client Leads & review management',
+      'Publish service offers & promotional packages',
+      'Full Call & WhatsApp inquiry log & review management',
       'One-time payment — no auto-renewal',
     ],
   },
@@ -101,7 +101,7 @@ export default function PricingPage() {
               Simple Plans for Kurnool Businesses &amp; Professionals
             </h1>
             <p className="text-sm text-slate-600">
-              Basic citizen browsing and free listings are available at ₹0. Upgrade anytime with a one-time, non-recurring payment via Razorpay (UPI, Cards, Netbanking) for instant digital activation.
+              Kurnool One charges only for a digital listing plan (₹399 or ₹999 for a business; ₹199 or ₹499 for a professional). Your listing goes live on the website and app after payment. Kurnool One does not collect rent, deposits, item prices, or brokerage.
             </p>
           </div>
 
@@ -157,7 +157,7 @@ export default function PricingPage() {
           <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200 text-xs text-slate-600 space-y-2">
             <p className="font-bold text-slate-900 flex items-center gap-1.5">
               <ShieldCheck className="w-4 h-4 text-emerald-600" />
-              <span>Secure Razorpay Payments &amp; Policies</span>
+              <span>Secure Online Payments &amp; Policies</span>
             </p>
             <p>
               All prices are in Indian Rupees (INR). Plans are activated digitally and immediately upon payment confirmation (no physical shipping). Review our{' '}
@@ -166,7 +166,7 @@ export default function PricingPage() {
               <Link href="/terms" className="text-blue-600 font-bold hover:underline">Terms &amp; Conditions</Link>.
             </p>
             <p className="text-slate-500">
-              Operated by <strong>M PAUL PEARS (Kurnool One)</strong> • 44-72-A2, Prakash Nagar, Kurnool, Andhra Pradesh – 518004, India • Support: kurnoolone1@gmail.com
+              Operated by <strong>Virtual Net Hub (Proprietor: M Paul Pears)</strong> • Udyam Reg: UDYAM-AP-07-0117005 • 44-72-A2, Cross Road 3, Prakash Nagar, Kurnool, Andhra Pradesh – 518004, India • Support: kurnoolone1@gmail.com
             </p>
           </div>
         </div>

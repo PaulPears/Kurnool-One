@@ -29,7 +29,7 @@ export default function PrivacyPolicyPage() {
             </div>
             <h1 className="text-3xl font-black text-slate-900 tracking-tight">Privacy Policy</h1>
             <p className="text-xs text-slate-500">
-              Last Updated: December 2026 • Data Fiduciary: <strong className="text-slate-700">M PAUL PEARS (Kurnool One)</strong> • Effective for Kurnool One Android App and KurnoolOne.com
+              Last Updated: December 2026 • Data Fiduciary: <strong className="text-slate-700">Virtual Net Hub (Proprietor: M Paul Pears)</strong> • Udyam Reg: UDYAM-AP-07-0117005
             </p>
           </div>
 
@@ -37,7 +37,7 @@ export default function PrivacyPolicyPage() {
           <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-900 leading-relaxed">
             <p className="font-bold mb-1">Government Non-Affiliation Disclaimer:</p>
             <p>
-              Kurnool One is an independent private digital city directory and community discovery platform operated by <strong>M PAUL PEARS</strong>. It is <strong>NOT affiliated with, authorized by, endorsed by, or in any way officially connected</strong> with the Government of Andhra Pradesh, Kurnool Municipal Corporation (KMC), or the District Collectorate of Kurnool.
+              Kurnool One is an independent private digital city directory operated by <strong>Virtual Net Hub (Proprietor: M Paul Pears)</strong>. It is <strong>NOT affiliated with, authorized by, endorsed by, or in any way officially connected</strong> with the Government of Andhra Pradesh, Kurnool Municipal Corporation (KMC), or the District Collectorate of Kurnool.
             </p>
           </div>
 

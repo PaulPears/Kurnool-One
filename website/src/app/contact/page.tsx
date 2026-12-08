@@ -28,7 +28,7 @@ export default function ContactPage() {
             </div>
             <h1 className="text-3xl font-black text-slate-900 tracking-tight">Contact Us</h1>
             <p className="text-xs text-slate-500">
-              Kurnool One (Operated by <strong className="text-slate-700">M PAUL PEARS</strong>) — supporting Kurnool residents, local shop merchants, and skilled professionals.
+              Kurnool One — Operated by <strong className="text-slate-700">Virtual Net Hub (Proprietor: M Paul Pears)</strong> • Udyam Reg: UDYAM-AP-07-0117005
             </p>
           </div>
 
@@ -74,8 +74,9 @@ export default function ContactPage() {
                 <div className="flex items-start gap-2.5">
                   <MapPin className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
                   <span>
-                    <strong className="text-slate-900">M PAUL PEARS (Kurnool One)</strong><br />
-                    44-72-A2, Prakash Nagar, Kurnool,<br />
+                    <strong className="text-slate-900">Virtual Net Hub (Proprietor: M Paul Pears)</strong><br />
+                    Udyam Reg: UDYAM-AP-07-0117005<br />
+                    44-72-A2, Cross Road 3, Prakash Nagar, Kurnool,<br />
                     Andhra Pradesh – 518004, India
                   </span>
                 </div>
@@ -94,7 +95,7 @@ export default function ContactPage() {
               <div className="space-y-2 text-xs text-slate-700 bg-white p-3.5 rounded-xl border border-slate-200">
                 <p><strong>Officer:</strong> M PAUL PEARS (Resident Grievance Officer)</p>
                 <p><strong>Designation:</strong> Proprietor &amp; Compliance Lead</p>
-                <p><strong>Address:</strong> 44-72-A2, Prakash Nagar, Kurnool, Andhra Pradesh – 518004, India</p>
+                <p><strong>Address:</strong> 44-72-A2, Cross Road 3, Prakash Nagar, Kurnool, Andhra Pradesh – 518004, India</p>
                 <p><strong>Email:</strong> <a href="mailto:kurnoolone1@gmail.com" className="text-blue-600 font-bold hover:underline">kurnoolone1@gmail.com</a></p>
                 <p><strong>Turnaround:</strong> Grievance acknowledged within 24 hours, resolved within 15 days.</p>
               </div>

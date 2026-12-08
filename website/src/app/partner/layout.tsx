@@ -1,19 +1,15 @@
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: 'Kurnool One Partner Program — Earn ₹100 per Referral | Kurnool One',
+  title: 'Partner Account | Kurnool One',
   description:
-    'Join the Kurnool One Partner Program, share your KNL referral code with local businesses and professionals, and earn verified UPI commissions.',
+    'Manage your Kurnool One partner account and referral code. Partner payouts are settled separately by Virtual Net Hub from its own revenue.',
+  robots: {
+    index: false,
+    follow: false,
+  },
   alternates: {
     canonical: 'https://kurnoolone.com/partner',
-  },
-  openGraph: {
-    title: 'Kurnool One Partner Program | Kurnool One',
-    description:
-      'Refer Kurnool businesses & skilled professionals and track verified commission payouts directly in your dashboard.',
-    url: 'https://kurnoolone.com/partner',
-    siteName: 'Kurnool One',
-    type: 'website',
   },
 };
 

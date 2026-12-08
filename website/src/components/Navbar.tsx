@@ -152,7 +152,7 @@ export default function Navbar() {
             className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-bold text-slate-700 hover:text-teal-700 hover:bg-white transition shadow-none hover:shadow-sm whitespace-nowrap shrink-0"
           >
             <Home className="w-3.5 h-3.5 text-teal-600 shrink-0" />
-            <span>{t('Rent', 'అద్దె ఇళ్ళు')}</span>
+            <span>{t('To-Let Board', 'టూ-లెట్ బోర్డ్')}</span>
           </Link>
 
           <Link
@@ -168,7 +168,7 @@ export default function Navbar() {
             className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-bold text-slate-700 hover:text-amber-700 hover:bg-white transition shadow-none hover:shadow-sm whitespace-nowrap shrink-0"
           >
             <Tag className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-            <span>{t('Offers & Bazaar', 'ఆఫర్లు & బజార్')}</span>
+            <span>{t('Offers', 'ఆఫర్లు')}</span>
           </Link>
 
           <Link
@@ -322,7 +322,7 @@ export default function Navbar() {
             className="flex items-center gap-3 py-2.5 text-slate-800 font-semibold text-sm border-b border-slate-100"
           >
             <Home className="w-4 h-4 text-teal-600" />
-            <span>{t('Rent Houses', 'అద్దె ఇళ్ళు')}</span>
+            <span>{t('To-Let Board', 'టూ-లెట్ బోర్డ్')}</span>
           </Link>
 
           <Link
@@ -340,7 +340,7 @@ export default function Navbar() {
             className="flex items-center gap-3 py-2.5 text-slate-800 font-semibold text-sm border-b border-slate-100"
           >
             <Tag className="w-4 h-4 text-amber-600" />
-            <span>{t('Offers & Kurnool Bazaar', 'ఆఫర్లు & కర్నూలు బజార్')}</span>
+            <span>{t('Offers & Notices', 'ఆఫర్లు & ప్రకటనలు')}</span>
           </Link>
 
           <Link

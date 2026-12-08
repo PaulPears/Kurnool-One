@@ -665,17 +665,6 @@ export default function RegisterBusinessScreen({ navigation }: any) {
             onChangeText={setFacebook}
           />
 
-          <Text style={styles.label}>Twitter / X URL (Optional)</Text>
-          <TextInput
-            style={styles.input}
-            placeholder="https://x.com/your_shop"
-            placeholderTextColor="#9CA3AF"
-            autoCapitalize="none"
-            maxLength={100}
-            value={twitter}
-            onChangeText={setTwitter}
-          />
-
           <Text style={styles.label}>YouTube Channel URL (Optional)</Text>
           <TextInput
             style={styles.input}
@@ -685,17 +674,6 @@ export default function RegisterBusinessScreen({ navigation }: any) {
             maxLength={100}
             value={youtube}
             onChangeText={setYoutube}
-          />
-
-          <Text style={styles.label}>LinkedIn Company Page URL (Optional)</Text>
-          <TextInput
-            style={styles.input}
-            placeholder="https://linkedin.com/company/your_company"
-            placeholderTextColor="#9CA3AF"
-            autoCapitalize="none"
-            maxLength={100}
-            value={linkedin}
-            onChangeText={setLinkedin}
           />
 
           {/* Visual Branding Section: Single Primary Storefront / Shop Board Photo */}

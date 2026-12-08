@@ -191,15 +191,15 @@ export default async function HomePage() {
             </Link>
 
             <Link
-              href="/rent"
+              href="/explore"
               className="p-4 rounded-2xl bg-gradient-to-br from-teal-50 to-emerald-100 border border-teal-200/80 hover:shadow-lg transition flex items-center gap-3.5 group"
             >
               <div className="w-10 h-10 rounded-xl bg-teal-700 text-white flex items-center justify-center shrink-0 shadow-sm group-hover:scale-105 transition">
                 <Home className="w-5 h-5" />
               </div>
               <div className="min-w-0">
-                <span className="text-[11px] font-bold text-teal-700 uppercase tracking-wider block whitespace-nowrap">No Brokerage</span>
-                <span className="text-sm font-extrabold text-slate-900 block leading-tight whitespace-nowrap">Rent Houses</span>
+                <span className="text-[11px] font-bold text-teal-700 uppercase tracking-wider block whitespace-nowrap">City Guide</span>
+                <span className="text-sm font-extrabold text-slate-900 block leading-tight whitespace-nowrap">Explore Kurnool</span>
               </div>
             </Link>
 
@@ -224,8 +224,8 @@ export default async function HomePage() {
                 <Tag className="w-5 h-5" />
               </div>
               <div className="min-w-0">
-                <span className="text-[11px] font-bold text-amber-700 uppercase tracking-wider block whitespace-nowrap">Offers</span>
-                <span className="text-sm font-extrabold text-slate-900 block leading-tight whitespace-nowrap">Offers &amp; Bazaar</span>
+                <span className="text-[11px] font-bold text-amber-700 uppercase tracking-wider block whitespace-nowrap">Deals</span>
+                <span className="text-sm font-extrabold text-slate-900 block leading-tight whitespace-nowrap">Local Offers</span>
               </div>
             </Link>
           </div>
@@ -584,27 +584,27 @@ export default async function HomePage() {
         </section>
       </div>
 
-      {/* ─── 6. KURNOOL BAZAAR • BUY & SELL (WHITE BAND) ─────────────────── */}
+      {/* ─── 6. COMMUNITY NOTICES (WHITE BAND) ───────────────────────────── */}
       {bazaarItems.length > 0 && (
         <div className="bg-white border-b border-slate-200 py-12 sm:py-16">
           <section className="max-w-7xl mx-auto px-4 sm:px-8">
             <div className="flex items-center justify-between mb-8">
               <div>
                 <span className="text-xs font-black uppercase tracking-wider text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200">
-                  Kurnool Bazaar
+                  Free Community Board
                 </span>
                 <h2 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight mt-1">
-                  Kurnool Bazaar • Buy &amp; Sell
+                  Community Notices
                 </h2>
                 <p className="text-slate-500 text-xs sm:text-sm mt-0.5">
-                  Fresh local products, electronics, vehicles &amp; services from Kurnool sellers.
+                  Free posts from Kurnool residents. Kurnool One does not sell these items or handle any payments.
                 </p>
               </div>
               <Link
                 href="/offers?tab=bazaar"
                 className="hidden sm:flex items-center gap-1.5 text-xs font-bold text-emerald-700 hover:text-emerald-900 transition whitespace-nowrap"
               >
-                <span>Explore Kurnool Bazaar</span>
+                <span>View All Notices</span>
                 <ChevronRight className="w-4 h-4" />
               </Link>
             </div>
@@ -651,40 +651,7 @@ export default async function HomePage() {
         </div>
       )}
 
-      {/* ─── 7. KURNOOL ONE PARTNER PROGRAM BANNER ───────────────────────── */}
-      <div className="bg-amber-50/70 border-b border-amber-200/70 py-10">
-        <section className="max-w-7xl mx-auto px-4 sm:px-8">
-          <div className="bg-white rounded-3xl border border-amber-200 shadow-sm p-6 sm:p-8 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
-            <div className="space-y-1.5 max-w-2xl">
-              <span className="inline-flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-amber-800 bg-amber-100 px-3 py-1 rounded-full border border-amber-200">
-                🤝 Kurnool One Partner Program
-              </span>
-              <h2 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
-                Earn ₹50 – ₹250 Commission Per Paid Listing in Kurnool
-              </h2>
-              <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-                Refer local businesses and professionals to Kurnool One with your unique Partner Code and receive monthly UPI payouts on new listings &amp; renewals.
-              </p>
-            </div>
-            <div className="flex flex-wrap items-center gap-3 shrink-0">
-              <Link
-                href="/partner"
-                className="px-5 py-3 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-black shadow-md transition whitespace-nowrap"
-              >
-                Open Partner Dashboard →
-              </Link>
-              <Link
-                href="/partner-terms"
-                className="px-4 py-3 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 text-xs font-bold transition whitespace-nowrap"
-              >
-                View Commission Tiers
-              </Link>
-            </div>
-          </div>
-        </section>
-      </div>
-
-      {/* ─── 8. APP DOWNLOAD BANNER ───────────────────────────────────────── */}
+      {/* ─── 7. APP DOWNLOAD BANNER ───────────────────────────────────────── */}
       <div className="bg-slate-100 py-8">
         <section className="max-w-7xl mx-auto px-4 sm:px-8">
           <AppDownloadBanner />

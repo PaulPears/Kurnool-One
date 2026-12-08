@@ -70,9 +70,9 @@ export async function launchWebRazorpayUpgrade(params: UpgradeCheckoutParams): P
       key: orderData.keyId,
       amount: orderData.amount,
       currency: 'INR',
-      name: 'Kurnool One',
+      name: 'Virtual Net Hub (Kurnool One)',
       image: 'https://kurnoolone.com/logo.png',
-      description: `${orderData.planName || planId} - ${entityName}`,
+      description: orderData.planName || 'Kurnool One Listing Plan',
       order_id: orderData.orderId,
       prefill: {
         name: entityName,

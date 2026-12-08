@@ -4,27 +4,27 @@ import { getAdminAuth, getAdminDb, FieldValue } from '@/config/firebaseAdmin';
 
 const PLAN_PRICES: Record<string, { amount: number; name: string; targetType: 'business' | 'professional' }> = {
   // Primary Business Plans (synced with Mobile & Web UI)
-  biz_standard: { amount: 39900, name: 'Standard Business Listing (6 Months - ₹399)', targetType: 'business' },
-  biz_premium: { amount: 99900, name: 'Premium Featured Business (1 Year - ₹999)', targetType: 'business' },
+  biz_standard: { amount: 39900, name: 'Kurnool One Business Listing — 6 months — ₹399', targetType: 'business' },
+  biz_premium: { amount: 99900, name: 'Kurnool One Business Listing — 1 year — ₹999', targetType: 'business' },
 
   // Primary Professional Plans (synced with Mobile & Web UI: ₹199 / ₹499)
-  pro_standard: { amount: 19900, name: 'Standard Pro (6 Months - ₹199)', targetType: 'professional' },
-  pro_premium: { amount: 49900, name: 'Elite Pro (1 Year - ₹499)', targetType: 'professional' },
-  pro_elite: { amount: 49900, name: 'Elite Pro (1 Year - ₹499)', targetType: 'professional' },
+  pro_standard: { amount: 19900, name: 'Kurnool One Professional Listing — 6 months — ₹199', targetType: 'professional' },
+  pro_premium: { amount: 49900, name: 'Kurnool One Professional Listing — 1 year — ₹499', targetType: 'professional' },
+  pro_elite: { amount: 49900, name: 'Kurnool One Professional Listing — 1 year — ₹499', targetType: 'professional' },
 
   // Backward compatibility mappings
-  biz_monthly: { amount: 39900, name: 'Standard Business Listing (6 Months - ₹399)', targetType: 'business' },
-  biz_half_yearly: { amount: 39900, name: 'Standard Business Listing (6 Months - ₹399)', targetType: 'business' },
-  biz_yearly: { amount: 99900, name: 'Premium Featured Business (1 Year - ₹999)', targetType: 'business' },
-  pro_monthly: { amount: 19900, name: 'Standard Pro (6 Months - ₹199)', targetType: 'professional' },
-  pro_half_yearly: { amount: 19900, name: 'Standard Pro (6 Months - ₹199)', targetType: 'professional' },
-  pro_yearly: { amount: 49900, name: 'Elite Pro (1 Year - ₹499)', targetType: 'professional' },
-  monthly: { amount: 39900, name: 'Standard Business Listing (6 Months - ₹399)', targetType: 'business' },
-  half_yearly: { amount: 39900, name: 'Standard Business Listing (6 Months - ₹399)', targetType: 'business' },
-  yearly: { amount: 99900, name: 'Premium Featured Business (1 Year - ₹999)', targetType: 'business' },
-  standard: { amount: 39900, name: 'Standard Business Listing (6 Months - ₹399)', targetType: 'business' },
-  verified: { amount: 39900, name: 'Standard Business Listing (6 Months - ₹399)', targetType: 'business' },
-  premium: { amount: 99900, name: 'Premium Featured Business (1 Year - ₹999)', targetType: 'business' },
+  biz_monthly: { amount: 39900, name: 'Kurnool One Business Listing — 6 months — ₹399', targetType: 'business' },
+  biz_half_yearly: { amount: 39900, name: 'Kurnool One Business Listing — 6 months — ₹399', targetType: 'business' },
+  biz_yearly: { amount: 99900, name: 'Kurnool One Business Listing — 1 year — ₹999', targetType: 'business' },
+  pro_monthly: { amount: 19900, name: 'Kurnool One Professional Listing — 6 months — ₹199', targetType: 'professional' },
+  pro_half_yearly: { amount: 19900, name: 'Kurnool One Professional Listing — 6 months — ₹199', targetType: 'professional' },
+  pro_yearly: { amount: 49900, name: 'Kurnool One Professional Listing — 1 year — ₹499', targetType: 'professional' },
+  monthly: { amount: 39900, name: 'Kurnool One Business Listing — 6 months — ₹399', targetType: 'business' },
+  half_yearly: { amount: 39900, name: 'Kurnool One Business Listing — 6 months — ₹399', targetType: 'business' },
+  yearly: { amount: 99900, name: 'Kurnool One Business Listing — 1 year — ₹999', targetType: 'business' },
+  standard: { amount: 39900, name: 'Kurnool One Business Listing — 6 months — ₹399', targetType: 'business' },
+  verified: { amount: 39900, name: 'Kurnool One Business Listing — 6 months — ₹399', targetType: 'business' },
+  premium: { amount: 99900, name: 'Kurnool One Business Listing — 1 year — ₹999', targetType: 'business' },
 };
 
 // Sliding-window rate limiter per authenticated UID (prevents order creation spam)

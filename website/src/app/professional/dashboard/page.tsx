@@ -451,7 +451,7 @@ export default function ProfessionalDashboardPage() {
           <div>
             <h2 className="text-2xl font-black text-slate-900 tracking-tight">Manage Professional Profile</h2>
             <p className="text-slate-600 text-sm mt-1">
-              Please sign in with your professional account to manage your profile, rates, and client leads.
+              Please sign in with your professional account to manage your profile, rates, and inquiries.
             </p>
           </div>
           <div className="space-y-3 pt-2">
@@ -655,7 +655,7 @@ export default function ProfessionalDashboardPage() {
             {/* Client Leads (Gated to Paid Plans) */}
             <div className="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm space-y-4">
               <div className="flex items-center justify-between">
-                <h3 className="text-base font-black text-slate-900">Client Leads ({myLeads.length})</h3>
+                <h3 className="text-base font-black text-slate-900">Inquiries ({myLeads.length})</h3>
                 <span className={`text-[11px] font-black px-2.5 py-1 rounded-full ${isProPaidActive ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-amber-50 text-amber-700 border border-amber-200'}`}>
                   {isProPaidActive ? 'ACTIVE PAID' : 'LOCKED (FREE PLAN)'}
                 </span>
@@ -665,7 +665,7 @@ export default function ProfessionalDashboardPage() {
                   <div className="flex items-start gap-3">
                     <Lock className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
                     <p className="text-xs text-amber-900 font-semibold">
-                      Upgrade to Standard Pro (₹199 / 6mo) or Elite Pro (₹499 / 1yr) to unlock Client Leads.
+                      Upgrade to Standard Pro (₹199 / 6mo) or Elite Pro (₹499 / 1yr) to unlock your Call &amp; WhatsApp Inquiry Log.
                     </p>
                   </div>
                   <button onClick={() => setActiveTab('plan')} className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs shrink-0 cursor-pointer">
@@ -673,7 +673,7 @@ export default function ProfessionalDashboardPage() {
                   </button>
                 </div>
               ) : myLeads.length === 0 ? (
-                <p className="text-xs text-slate-500 py-4 text-center">No client leads recorded yet.</p>
+                <p className="text-xs text-slate-500 py-4 text-center">No inquiries recorded yet.</p>
               ) : (
                 <div className="divide-y divide-slate-100">
                   {myLeads.map((lead) => {
@@ -955,34 +955,6 @@ export default function ProfessionalDashboardPage() {
                       onChange={(e) => setYoutubeUrl(e.target.value)}
                       className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-sm focus:ring-2 focus:ring-teal-600 focus:outline-none"
                       placeholder="https://youtube.com/@channel"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1 flex items-center gap-1.5">
-                      <Globe className="w-3.5 h-3.5 text-blue-600" />
-                      LinkedIn Profile <span className="text-slate-400 font-normal">(Optional)</span>
-                    </label>
-                    <input
-                      type="text"
-                      value={linkedinUrl}
-                      onChange={(e) => setLinkedinUrl(e.target.value)}
-                      className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-sm focus:ring-2 focus:ring-teal-600 focus:outline-none"
-                      placeholder="https://linkedin.com/in/your_profile"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1 flex items-center gap-1.5">
-                      <Share2 className="w-3.5 h-3.5 text-slate-700" />
-                      Twitter / X Profile <span className="text-slate-400 font-normal">(Optional)</span>
-                    </label>
-                    <input
-                      type="text"
-                      value={twitterUrl}
-                      onChange={(e) => setTwitterUrl(e.target.value)}
-                      className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-sm focus:ring-2 focus:ring-teal-600 focus:outline-none"
-                      placeholder="https://x.com/your_handle"
                     />
                   </div>
 

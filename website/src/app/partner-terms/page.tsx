@@ -4,8 +4,12 @@ import { Metadata } from 'next';
 import { ArrowLeft, Handshake, ShieldCheck } from 'lucide-react';
 
 export const metadata: Metadata = {
-  title: 'Partner Program Terms & Conditions | Kurnool One',
-  description: 'Official Terms & Conditions for the Kurnool One Partner Referral Program including commission tiers, payout schedules, and anti-fraud rules.',
+  title: 'Partner Account Terms & Conditions | Kurnool One',
+  description: 'Terms & Conditions for existing Kurnool One partner accounts.',
+  robots: {
+    index: false,
+    follow: false,
+  },
   alternates: { canonical: 'https://kurnoolone.com/partner-terms' },
 };
 
@@ -45,7 +49,7 @@ export default function PartnerTermsPage() {
           <section className="space-y-2">
             <h2 className="text-base font-bold text-slate-900">2. Commission Structure &amp; Tiered Rates</h2>
             <p className="text-xs text-slate-600 leading-relaxed">
-              Commissions are credited only when a referred Business or Skilled Professional registers using your valid referral code (<code>KNL-XXXX</code>) and completes a verified, non-refunded online subscription payment via Razorpay:
+              Commissions are credited only when a referred Business or Skilled Professional registers using your valid referral code (<code>KNL-XXXX</code>) and completes a verified, non-refunded online listing plan payment on Kurnool One. Partner payouts are paid later by Virtual Net Hub (Kurnool One) from its own revenue and are never collected or split inside the payment gateway checkout:
             </p>
             <ul className="list-disc pl-5 text-xs text-slate-600 space-y-1">
               <li><strong>Business Standard (₹399 / 6 Months):</strong> ₹100 initial commission • ₹50 renewal commission</li>

@@ -204,7 +204,7 @@ export default function CitizenProfilePage() {
                 </div>
                 <p className="text-xs text-slate-500 mt-0.5">
                   {hasBusiness
-                    ? 'View customer leads, edit working hours, post offers & bazaar items'
+                    ? 'View Call & WhatsApp inquiries, edit working hours, and post store offers'
                     : 'List your Kurnool shop, get verified & receive direct customer inquiries'}
                 </p>
               </div>
@@ -232,7 +232,7 @@ export default function CitizenProfilePage() {
                 </div>
                 <p className="text-xs text-slate-500 mt-0.5">
                   {hasProfessional
-                    ? 'Manage service rates, areas, client leads & offers'
+                    ? 'Manage service rates, areas, inquiries & offers'
                     : 'List your skill (Electrician, Plumber, Doctor, Advocate, Freelancer, etc.)'}
                 </p>
               </div>

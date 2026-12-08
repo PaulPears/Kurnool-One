@@ -781,32 +781,6 @@ export default function RegisterProfessionalPage() {
 
             <div>
               <label className="block text-xs font-bold text-slate-700 mb-1">
-                LinkedIn Profile Link <span className="text-slate-400 font-normal">(Optional)</span>
-              </label>
-              <input
-                type="url"
-                placeholder="https://linkedin.com/in/your_profile"
-                value={linkedinUrl}
-                onChange={(e) => setLinkedinUrl(e.target.value)}
-                className="w-full px-4 py-2.5 rounded-xl bg-white border border-slate-200 focus:border-blue-600 outline-none text-sm text-slate-900"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">
-                Twitter / X Profile Link <span className="text-slate-400 font-normal">(Optional)</span>
-              </label>
-              <input
-                type="url"
-                placeholder="https://x.com/your_handle"
-                value={twitterUrl}
-                onChange={(e) => setTwitterUrl(e.target.value)}
-                className="w-full px-4 py-2.5 rounded-xl bg-white border border-slate-200 focus:border-blue-600 outline-none text-sm text-slate-900"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">
                 Facebook Profile / Page <span className="text-slate-400 font-normal">(Optional)</span>
               </label>
               <input

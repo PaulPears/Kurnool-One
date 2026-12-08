@@ -32,7 +32,7 @@ function MobileBottomNavContent() {
       isActive: pathname === '/directory',
     },
     {
-      label: t('Rent', 'అద్దె ఇళ్ళు'),
+      label: t('To-Let', 'టూ-లెట్'),
       href: '/rent',
       icon: HomeIcon,
       isActive: pathname === '/rent',

@@ -634,32 +634,6 @@ export default function RegisterProfessionalScreen({ navigation }: any) {
         />
 
         <Text style={styles.label}>
-          {language === 'en' ? 'LinkedIn Profile URL (Optional)' : 'లింక్డ్‌ఇన్ ప్రొఫైల్ (ఐచ్ఛికం)'}
-        </Text>
-        <TextInput
-          style={styles.input}
-          placeholder="https://linkedin.com/in/your_name"
-          placeholderTextColor="#9CA3AF"
-          autoCapitalize="none"
-          maxLength={100}
-          value={linkedinUrl}
-          onChangeText={setLinkedinUrl}
-        />
-
-        <Text style={styles.label}>
-          {language === 'en' ? 'Twitter / X Profile URL (Optional)' : 'ట్విట్టర్ / X ప్రొఫైల్ (ఐచ్ఛికం)'}
-        </Text>
-        <TextInput
-          style={styles.input}
-          placeholder="https://x.com/your_handle"
-          placeholderTextColor="#9CA3AF"
-          autoCapitalize="none"
-          maxLength={100}
-          value={twitterUrl}
-          onChangeText={setTwitterUrl}
-        />
-
-        <Text style={styles.label}>
           {language === 'en' ? 'Facebook Profile URL (Optional)' : 'ఫేస్‌బుక్ ప్రొఫైల్ (ఐచ్ఛికం)'}
         </Text>
         <TextInput

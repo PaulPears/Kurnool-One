@@ -28,7 +28,7 @@ export default function DisclaimerPage() {
             </div>
             <h1 className="text-3xl font-black text-slate-900 tracking-tight">Legal Disclaimers & Limitations</h1>
             <p className="text-xs text-slate-500">
-              Effective Date: December 2026 • Operated by <strong className="text-slate-700">M PAUL PEARS</strong> • Kurnool One Android App &amp; KurnoolOne.com
+              Effective Date: December 2026 • Operated by <strong className="text-slate-700">Virtual Net Hub (Proprietor: M Paul Pears)</strong> • Udyam Reg: UDYAM-AP-07-0117005
             </p>
           </div>
 
@@ -39,7 +39,7 @@ export default function DisclaimerPage() {
               <span>1. Government Non-Affiliation Statement</span>
             </div>
             <p className="text-xs text-amber-950 leading-relaxed">
-              Kurnool One is an independent, privately-operated civic discovery and local directory platform operated by <strong>M PAUL PEARS</strong>. Kurnool One is <strong>NOT</strong> affiliated with, operated by, endorsed by, or in any way officially associated with the Government of Andhra Pradesh, the District Collectorate of Kurnool, the Kurnool Municipal Corporation (KMC), Andhra Pradesh Police, or any official government agency.
+              Kurnool One is an independent, privately-operated digital city directory operated by <strong>Virtual Net Hub (Proprietor: M Paul Pears)</strong>. Kurnool One charges only for digital listing plans (₹399 or ₹999 for businesses; ₹199 or ₹499 for professionals) and does not collect rent, deposits, item prices, or brokerage. Kurnool One is <strong>NOT</strong> affiliated with, operated by, endorsed by, or in any way officially associated with the Government of Andhra Pradesh, the District Collectorate of Kurnool, the Kurnool Municipal Corporation (KMC), Andhra Pradesh Police, or any official government agency.
             </p>
           </div>
 
@@ -51,11 +51,11 @@ export default function DisclaimerPage() {
             </p>
           </section>
 
-          {/* 3. Peer-to-Peer Marketplace */}
+          {/* 3. Free Community Notice Board */}
           <section className="space-y-3">
-            <h2 className="text-base font-bold text-slate-900">3. Used Goods &amp; Marketplace Classifieds</h2>
+            <h2 className="text-base font-bold text-slate-900">3. Free Community Notice Board &amp; To-Let Board</h2>
             <p className="text-xs text-slate-600 leading-relaxed">
-              The Kurnool One Buy &amp; Sell Marketplace provides peer-to-peer classified advertisements. Buyers and sellers are strictly advised to inspect items in person, verify physical condition, and avoid sending advance bank or UPI payments before receiving products. Kurnool One is not responsible for second-hand product condition, ownership titles, or escrow transactions.
+              The Kurnool One Community Notice Board and To-Let Board are free community boards. Kurnool One does not sell listed items, hold deposits or item prices, or charge brokerage. Residents are advised to meet in person, inspect items or properties directly, and settle any transactions independently.
             </p>
           </section>
 
@@ -66,9 +66,10 @@ export default function DisclaimerPage() {
               In accordance with Information Technology (Intermediary Guidelines and Digital Media Ethics Code) Rules, 2021:
             </p>
             <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 text-xs text-slate-700 space-y-1">
-              <p className="font-bold text-slate-900">M PAUL PEARS — Resident Grievance Officer, Kurnool One</p>
+              <p className="font-bold text-slate-900">M Paul Pears — Proprietor &amp; Resident Grievance Officer, Virtual Net Hub (Kurnool One)</p>
+              <p>Udyam Registration: UDYAM-AP-07-0117005</p>
               <p>Email: <a href="mailto:kurnoolone1@gmail.com" className="text-blue-600 font-bold hover:underline">kurnoolone1@gmail.com</a></p>
-              <p>Physical Address: 44-72-A2, Prakash Nagar, Kurnool, Andhra Pradesh – 518004, India</p>
+              <p>Physical Address: 44-72-A2, Cross Road 3, Prakash Nagar, Kurnool, Andhra Pradesh – 518004, India</p>
               <p>Response SLA: Acknowledged within 24 hours, resolved within 15 days.</p>
             </div>
           </section>

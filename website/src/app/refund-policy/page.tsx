@@ -28,14 +28,14 @@ export default function RefundPolicyPage() {
             </div>
             <h1 className="text-3xl font-black text-slate-900 tracking-tight">Refund & Cancellation Policy</h1>
             <p className="text-xs text-slate-500">
-              Last Updated: December 2026 • Operated by <strong className="text-slate-700">M PAUL PEARS</strong> • Applicable to Paid Business &amp; Professional Visibility Plans
+              Last Updated: December 2026 • Operated by <strong className="text-slate-700">Virtual Net Hub (Proprietor: M Paul Pears)</strong> • Udyam Reg: UDYAM-AP-07-0117005
             </p>
           </div>
 
           <section className="space-y-3">
             <h2 className="text-base font-bold text-slate-900">1. Listing Subscription Plans &amp; Transparent Pricing (INR)</h2>
             <p className="text-xs text-slate-600 leading-relaxed">
-              Kurnool One offers optional paid visibility plans for local businesses and skilled professionals in Kurnool, providing priority search ranking, direct WhatsApp inquiries, verified badges, and offer/bazaar publishing privileges. All fees are one-time term payments in Indian Rupees (INR) with <strong>no automatic recurring debit</strong>.
+              Kurnool One charges only for a digital listing plan (₹399 or ₹999 for a business; ₹199 or ₹499 for a professional). It goes live on the website and app after payment. Kurnool One does not collect rent, deposits, item prices, or brokerage. All fees are one-time term payments in Indian Rupees (INR) with <strong>no automatic recurring debit</strong>.
             </p>
             <div className="overflow-x-auto rounded-2xl border border-slate-200">
               <table className="w-full text-left text-xs">
@@ -80,7 +80,7 @@ export default function RefundPolicyPage() {
           <section className="space-y-3">
             <h2 className="text-base font-bold text-slate-900">2. Service Delivery / Shipping Policy (Digital Services)</h2>
             <p className="text-xs text-slate-600 leading-relaxed">
-              Kurnool One provides purely digital directory and visibility services. Paid listing upgrades, verified/featured badges, and dashboard features are activated <strong>digitally and instantaneously</strong> upon successful payment confirmation from Razorpay (or within 15 minutes in case of bank/UPI confirmation delay). <strong>No physical goods or shipping are involved.</strong>
+              Kurnool One provides purely digital directory and visibility services. Paid listing upgrades, verified/featured badges, and dashboard features are activated <strong>digitally and instantaneously</strong> upon successful online payment confirmation (or within 15 minutes in case of bank/UPI confirmation delay). <strong>No physical goods or shipping are involved.</strong>
             </p>
           </section>
 
@@ -94,10 +94,10 @@ export default function RefundPolicyPage() {
           <section className="space-y-3">
             <h2 className="text-base font-bold text-slate-900">4. Refund Eligibility (7-Day Window)</h2>
             <p className="text-xs text-slate-600 leading-relaxed">
-              Once a paid listing is activated, subscription fees are generally non-refundable. However, a full refund will be issued if you experience a <strong>duplicate charge</strong> or a <strong>verified technical activation failure</strong> and report it within <strong>7 days of payment</strong> to <a href="mailto:kurnoolone1@gmail.com" className="text-blue-600 font-bold hover:underline">kurnoolone1@gmail.com</a> with your Razorpay Payment ID.
+              Once a paid listing is activated, subscription fees are generally non-refundable. However, a full refund will be issued if you experience a <strong>duplicate charge</strong> or a <strong>verified technical activation failure</strong> and report it within <strong>7 days of payment</strong> to <a href="mailto:kurnoolone1@gmail.com" className="text-blue-600 font-bold hover:underline">kurnoolone1@gmail.com</a> with your Payment ID.
             </p>
             <p className="text-xs text-slate-600 leading-relaxed">
-              Approved refunds are credited to the original payment method (via Razorpay UPI / Netbanking / Card) within 5–7 business days.
+              Approved refunds are credited to the original payment method (UPI / Netbanking / Card) within 5–7 business days.
             </p>
           </section>
 
@@ -109,8 +109,8 @@ export default function RefundPolicyPage() {
           </section>
 
           <section className="space-y-2 border-t border-slate-100 pt-5 text-xs text-slate-600">
-            <p><strong>Merchant / Operator:</strong> M PAUL PEARS (Kurnool One)</p>
-            <p><strong>Operating Address:</strong> 44-72-A2, Prakash Nagar, Kurnool, Andhra Pradesh – 518004, India</p>
+            <p><strong>Merchant / Operator:</strong> Virtual Net Hub (Proprietor: M Paul Pears) • Udyam Reg: UDYAM-AP-07-0117005</p>
+            <p><strong>Operating Address:</strong> 44-72-A2, Cross Road 3, Prakash Nagar, Kurnool, Andhra Pradesh – 518004, India</p>
             <p><strong>Support Email:</strong> <a href="mailto:kurnoolone1@gmail.com" className="text-blue-600 font-bold hover:underline">kurnoolone1@gmail.com</a> • <strong>Phone / WhatsApp:</strong> +91 77805 33086</p>
           </section>
         </div>

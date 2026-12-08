@@ -28,7 +28,7 @@ export default function ShippingPolicyPage() {
             </div>
             <h1 className="text-3xl font-black text-slate-900 tracking-tight">Shipping &amp; Digital Delivery Policy</h1>
             <p className="text-xs text-slate-500">
-              Last Updated: December 2026 • Operated by <strong className="text-slate-700">M PAUL PEARS</strong> • Kurnool One Android App &amp; KurnoolOne.com
+              Last Updated: December 2026 • Operated by <strong className="text-slate-700">Virtual Net Hub (Proprietor: M Paul Pears)</strong> • Udyam Reg: UDYAM-AP-07-0117005
             </p>
           </div>
 
@@ -38,14 +38,14 @@ export default function ShippingPolicyPage() {
               <span>100% Digital Service — No Physical Shipping</span>
             </div>
             <p className="text-xs text-emerald-950 leading-relaxed">
-              Kurnool One offers purely digital visibility subscriptions and directory listing services for local businesses and skilled professionals in Kurnool. <strong>No physical goods are sold or shipped</strong> by Kurnool One, and therefore no shipping charges, courier tracking, or physical delivery timelines apply.
+              Kurnool One charges only for a digital listing plan (₹399 or ₹999 for a business; ₹199 or ₹499 for a professional). It goes live on the website and the app after payment. Kurnool One does not collect rent, deposits, item prices, or brokerage, and <strong>no physical goods are sold or shipped</strong>.
             </p>
           </div>
 
           <section className="space-y-3">
             <h2 className="text-base font-bold text-slate-900">1. Delivery Timeline (Instant Digital Activation)</h2>
             <p className="text-xs text-slate-600 leading-relaxed">
-              Upon successful payment confirmation via Razorpay (UPI, Netbanking, Credit/Debit Card), your selected plan — <strong>Business Standard (₹399 / 6 Months)</strong>, <strong>Business Featured (₹999 / 1 Year)</strong>, <strong>Pro Standard (₹199 / 6 Months)</strong>, or <strong>Elite Pro (₹499 / 1 Year)</strong> — is activated <strong>digitally and instantaneously</strong> on both the Kurnool One Android App and KurnoolOne.com.
+              Upon successful online payment confirmation (UPI, Netbanking, Credit/Debit Card), your selected plan — <strong>Business Listing (₹399 / 6 Months)</strong>, <strong>Business Listing (₹999 / 1 Year)</strong>, <strong>Professional Listing (₹199 / 6 Months)</strong>, or <strong>Professional Listing (₹499 / 1 Year)</strong> — is activated <strong>digitally and instantaneously</strong> on both the Kurnool One Android App and KurnoolOne.com.
             </p>
             <p className="text-xs text-slate-600 leading-relaxed">
               In rare cases of bank or UPI network delay, automated webhook verification completes activation within <strong>15 minutes</strong>.
@@ -57,15 +57,15 @@ export default function ShippingPolicyPage() {
             <ul className="list-disc pl-5 space-y-1.5 text-xs text-slate-600 leading-relaxed">
               <li>Immediate upgrade of your Business or Professional listing tier and validity period (180 days or 365 days, or extended stacking on early renewal).</li>
               <li>Activation of Verified / Featured / Elite badges and priority directory ranking.</li>
-              <li>Unlocking of direct WhatsApp customer leads, Offers &amp; Kurnool Bazaar publishing privileges, and owner dashboard analytics.</li>
-              <li>Digital payment confirmation record visible in your account and via Razorpay receipt.</li>
+              <li>Your Call and WhatsApp buttons are shown on the listing, along with local store offers publishing and dashboard analytics.</li>
+              <li>Digital payment confirmation record visible in your account and via payment receipt.</li>
             </ul>
           </section>
 
           <section className="space-y-3">
             <h2 className="text-base font-bold text-slate-900">3. Delivery Support &amp; Non-Activation</h2>
             <p className="text-xs text-slate-600 leading-relaxed">
-              If your amount was debited but your listing status did not update within 15 minutes, please contact our support team with your Razorpay Payment ID and registered mobile number. We resolve activation issues within <strong>24 hours</strong>, or issue a full refund under our{' '}
+              If your amount was debited but your listing status did not update within 15 minutes, please contact our support team with your Payment ID and registered mobile number. We resolve activation issues within <strong>24 hours</strong>, or issue a full refund under our{' '}
               <Link href="/refund-policy" className="text-blue-600 font-bold hover:underline">
                 Cancellation &amp; Refund Policy
               </Link>.
@@ -79,7 +79,7 @@ export default function ShippingPolicyPage() {
             </p>
             <p className="flex items-center gap-2">
               <MapPin className="w-3.5 h-3.5 text-blue-600 shrink-0" />
-              <span><strong>M PAUL PEARS (Kurnool One)</strong> — 44-72-A2, Prakash Nagar, Kurnool, Andhra Pradesh – 518004, India</span>
+              <span><strong>Virtual Net Hub (Proprietor: M Paul Pears)</strong> • Udyam Reg: UDYAM-AP-07-0117005 — 44-72-A2, Cross Road 3, Prakash Nagar, Kurnool, Andhra Pradesh – 518004, India</span>
             </p>
             <p className="flex items-center gap-2">
               <Mail className="w-3.5 h-3.5 text-blue-600 shrink-0" />

@@ -17,7 +17,7 @@ export default function Footer() {
               <span className="font-extrabold text-2xl text-slate-900 tracking-tight">Kurnool One</span>
             </div>
             <p className="text-sm text-slate-600 leading-relaxed mb-5">
-              Kurnool One is the local digital city directory for Kurnool, connecting residents and visitors with local businesses, skilled professionals, rent houses, city updates, and local offers.
+              Kurnool One sells digital listing and promotional visibility plans on its Kurnool city directory, operated by Virtual Net Hub (Proprietor: M Paul Pears).
             </p>
             <a
               href="https://play.google.com/store/apps/details?id=com.kurnoolone"
@@ -54,12 +54,7 @@ export default function Footer() {
               </li>
               <li>
                 <Link href="/offers" className="hover:text-amber-700 font-semibold transition">
-                  Offers &amp; Kurnool Bazaar
-                </Link>
-              </li>
-              <li>
-                <Link href="/rent" className="text-teal-700 hover:text-teal-900 font-semibold transition">
-                  Rent Houses
+                  Local Offers
                 </Link>
               </li>
               <li>
@@ -70,6 +65,16 @@ export default function Footer() {
               <li>
                 <Link href="/explore" className="hover:text-blue-600 font-semibold transition">
                   Explore Kurnool
+                </Link>
+              </li>
+              <li className="pt-2 border-t border-slate-100 text-xs text-slate-500">
+                Free community boards:{' '}
+                <Link href="/rent" className="text-teal-700 hover:underline font-semibold">
+                  To-Let Board
+                </Link>{' '}
+                •{' '}
+                <Link href="/offers?tab=bazaar" className="text-emerald-700 hover:underline font-semibold">
+                  Community Notices
                 </Link>
               </li>
             </ul>
@@ -100,13 +105,8 @@ export default function Footer() {
                 </Link>
               </li>
               <li>
-                <Link href="/partner" className="text-amber-700 hover:text-amber-900 font-semibold transition">
-                  Kurnool One Partner Program
-                </Link>
-              </li>
-              <li>
-                <Link href="/partner-terms" className="text-slate-600 hover:text-amber-800 font-semibold transition">
-                  Partner Program Terms
+                <Link href="/pricing" className="text-amber-700 hover:text-amber-900 font-semibold transition">
+                  Listing Plans &amp; Pricing
                 </Link>
               </li>
             </ul>
@@ -118,7 +118,7 @@ export default function Footer() {
             <div className="space-y-3 text-sm">
               <div className="flex items-start gap-2.5">
                 <MapPin className="w-4 h-4 text-blue-600 shrink-0 mt-1" />
-                <span>44-72-A2, Prakash Nagar, Kurnool, Andhra Pradesh – 518004, India</span>
+                <span>Virtual Net Hub • 44-72-A2, Cross Road 3, Prakash Nagar, Kurnool, Andhra Pradesh – 518004, India</span>
               </div>
               <div className="flex items-center gap-2.5">
                 <Phone className="w-4 h-4 text-emerald-600 shrink-0" />
@@ -138,7 +138,7 @@ export default function Footer() {
 
         {/* Bottom Bar */}
         <div className="mt-14 pt-8 border-t border-slate-200 flex flex-col md:flex-row items-center justify-between text-xs text-slate-500 gap-4">
-          <p className="whitespace-nowrap">© {new Date().getFullYear()} Kurnool One (M PAUL PEARS). All rights reserved.</p>
+          <p className="text-center md:text-left">© {new Date().getFullYear()} Kurnool One • Operated by Virtual Net Hub (Proprietor: M Paul Pears) • Udyam Reg: UDYAM-AP-07-0117005.</p>
           <div className="flex flex-wrap items-center justify-center gap-3 text-xs font-semibold text-slate-600">
             <Link href="/pricing" className="hover:text-blue-600 transition whitespace-nowrap">Pricing</Link>
             <span>•</span>

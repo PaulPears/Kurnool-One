@@ -187,8 +187,8 @@ export default function HouseRentPage() {
 
           <p className="text-emerald-100 text-sm sm:text-base leading-relaxed">
             {t(
-              'Browse 1 RK, 1 BHK, 2 BHK, 3 BHK flats, independent houses, and commercial spaces directly from local landlords without brokerage.',
-              'బ్రోకరేజ్ లేకుండా నేరుగా ఇంటి యజమానుల నుండి 1 RK, 1 BHK, 2 BHK, 3 BHK ఫ్లాట్లు మరియు దుకాణాలను కనుగొనండి.'
+              'Free To-Let community board for 1 RK, 1 BHK, 2 BHK, 3 BHK flats, independent houses, and commercial spaces in Kurnool. Rent, deposit, and any terms are settled directly between landlord and tenant — Kurnool One does not collect rent, deposits, or brokerage.',
+              'కర్నూలులో 1 RK, 1 BHK, 2 BHK, 3 BHK ఫ్లాట్లు మరియు ఇళ్ళ కోసం ఉచిత టూ-లెట్ బోర్డ్. అద్దె మరియు డిపాజిట్ నేరుగా యజమాని మరియు అద్దెదారు మధ్య జరుగుతాయి — కర్నూలు వన్ ఎటువంటి అద్దె లేదా బ్రోకరేజ్ వసూలు చేయదు.'
             )}
           </p>
 

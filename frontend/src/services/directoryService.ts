@@ -2006,7 +2006,7 @@ export const BUSINESS_PRICING_PLANS: PricingPlan[] = [
       'Direct Call, WhatsApp Chat & Google Maps directions',
       'Post Hot Deals & Offers (up to 3 active)',
       'List up to 15 Store Products in Kurnool Bazaar',
-      'Logo, cover photo & live customer leads dashboard',
+      'Logo, cover photo & Call/WhatsApp inquiry log',
     ],
   },
   {
@@ -2054,7 +2054,7 @@ export const PROFESSIONAL_PRICING_PLANS: PricingPlan[] = [
       'Direct 1-tap Call & WhatsApp inquiry buttons',
       'Post Service Offers & Discounts (up to 3 active)',
       'List up to 15 Products / Tools in Kurnool Bazaar',
-      'Live customer leads & review ratings dashboard',
+      'Call/WhatsApp inquiry log & review ratings dashboard',
     ],
   },
   {

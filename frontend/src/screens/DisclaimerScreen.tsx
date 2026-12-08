@@ -44,7 +44,7 @@ export default function DisclaimerScreen({ navigation }: any) {
           {language === 'en' ? 'Disclaimers & Limitations' : 'నిరాకరణలు & పరిమితులు'}
         </Text>
         <Text style={styles.lastUpdated}>
-          {language === 'en' ? 'Effective Date: December 2026 • Operated by M PAUL PEARS • Kurnool One' : 'అమలు తేదీ: డిసెంబర్ 2026 • M PAUL PEARS'}
+          {language === 'en' ? 'Effective Date: December 2026 • Operated by Virtual Net Hub (Proprietor: M Paul Pears) • Udyam Reg: UDYAM-AP-07-0117005' : 'అమలు తేదీ: డిసెంబర్ 2026 • Virtual Net Hub (M Paul Pears)'}
         </Text>
 
         {/* 1. Government Non-Affiliation */}
@@ -97,12 +97,12 @@ export default function DisclaimerScreen({ navigation }: any) {
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 }}>
             <Ionicons name="pricetags" size={18} color="#059669" />
             <Text style={[styles.sectionHeading, { marginBottom: 0 }]}>
-              {language === 'en' ? '4. Peer-to-Peer Marketplace & Classifieds' : '4. పీర్-టు-పీర్ మార్కెట్‌ప్లేస్ నిరాకరణ'}
+              {language === 'en' ? '4. Free Community Notice Board & To-Let Board' : '4. ఉచిత కమ్యూనిటీ నోటీస్ బోర్డ్ & టూ-లెట్ బోర్డ్'}
             </Text>
           </View>
           <Text style={styles.bodyText}>
             {language === 'en'
-              ? 'The Kurnool One Buy & Sell Marketplace provides peer-to-peer classified advertisements. Buyers and sellers are strictly advised to inspect items in person, verify physical condition, and avoid sending advance bank or UPI payments before receiving products. Kurnool One is not responsible for second-hand product condition, ownership titles, or escrow transactions.'
+              ? 'The Kurnool One Community Notice Board and To-Let Board are free boards for Kurnool residents. Kurnool One does not sell listed items, hold item prices or rent deposits, or charge brokerage. Always meet in person and verify directly.'
               : 'సెకండ్ హ్యాండ్ వస్తువుల కొనుగోలుకు ముందు వస్తువును ప్రత్యక్షంగా పరిశీలించండి. అడ్వాన్స్ ఆన్‌లైన్ పేమెంట్లు చేయవద్దు.'}
           </Text>
         </View>
@@ -133,10 +133,11 @@ export default function DisclaimerScreen({ navigation }: any) {
               : 'ఐటీ రూల్స్ 2021 నిబంధనల ప్రకారం:'}
           </Text>
           <Text style={[styles.bodyText, { marginTop: 6, fontWeight: '700', color: '#1E293B' }]}>
-            M PAUL PEARS — Resident Grievance Officer, Kurnool One
+            M Paul Pears — Proprietor &amp; Resident Grievance Officer, Virtual Net Hub (Kurnool One)
           </Text>
+          <Text style={styles.bodyText}>Udyam Reg: UDYAM-AP-07-0117005</Text>
           <Text style={styles.bodyText}>Email: kurnoolone1@gmail.com</Text>
-          <Text style={styles.bodyText}>Address: 44-72-A2, Prakash Nagar, Kurnool, Andhra Pradesh – 518004</Text>
+          <Text style={styles.bodyText}>Address: 44-72-A2, Cross Road 3, Prakash Nagar, Kurnool, Andhra Pradesh – 518004</Text>
           <Text style={styles.bodyText}>Response SLA: Acknowledged within 24 hours, resolved within 15 days.</Text>
         </View>
       </ScrollView>

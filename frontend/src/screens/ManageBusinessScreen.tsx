@@ -894,7 +894,7 @@ export default function ManageBusinessScreen({ navigation, route }: any) {
         )}
 
         {/* ─── LEAD ANALYTICS CARDS ─────────────────────────────────────── */}
-        <Text style={styles.sectionHeader}>Customer Leads & Engagement</Text>
+        <Text style={styles.sectionHeader}>Inquiries &amp; Engagement</Text>
         <View style={styles.kpiGrid}>
           <View style={styles.kpiCard}>
             <Ionicons name="eye" size={22} color="#2563EB" />
@@ -911,7 +911,7 @@ export default function ManageBusinessScreen({ navigation, route }: any) {
           <View style={styles.kpiCard}>
             <Ionicons name="logo-whatsapp" size={22} color="#16A34A" />
             <Text style={styles.kpiValue}>{business.whatsappCount || 0}</Text>
-            <Text style={styles.kpiLabel}>WhatsApp Leads</Text>
+            <Text style={styles.kpiLabel}>WhatsApp Taps</Text>
           </View>
 
           <View style={styles.kpiCard}>
@@ -925,7 +925,7 @@ export default function ManageBusinessScreen({ navigation, route }: any) {
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 18, marginBottom: 10 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
             <Text style={styles.sectionHeader}>
-              {language === 'en' ? 'Customer Leads' : 'కస్టమర్ లీడ్స్'} ({leads.length})
+              {language === 'en' ? 'Inquiries' : 'విచారణలు'} ({leads.length})
             </Text>
             {!planMeta.isPaidActive && (
               <View style={{ backgroundColor: '#FEF3C7', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6 }}>
@@ -946,8 +946,8 @@ export default function ManageBusinessScreen({ navigation, route }: any) {
             <Ionicons name="lock-closed" size={26} color="#D97706" />
             <Text style={[styles.emptyLeadsTitle, { color: '#92400E' }]}>
               {leads.length > 0
-                ? `${leads.length} Customer Lead${leads.length > 1 ? 's' : ''} Recorded`
-                : 'Live Customer Leads'}
+                ? `${leads.length} Inquiry${leads.length > 1 ? ' Logs' : ' Log'} Recorded`
+                : 'Call & WhatsApp Inquiry Log'}
             </Text>
             <Text style={[styles.emptyLeadsSub, { color: '#78350F' }]}>
               Live customer inquiry details are included with Standard &amp; Featured business accounts. Listing tiers cannot be purchased inside this app — any active tier on your account syncs here automatically.
@@ -1447,16 +1447,6 @@ export default function ManageBusinessScreen({ navigation, route }: any) {
           onChangeText={setFacebook}
         />
 
-        <Text style={styles.label}>Twitter / X URL (Optional)</Text>
-        <TextInput
-          style={styles.input}
-          placeholder="https://x.com/your_shop"
-          placeholderTextColor="#94A3B8"
-          autoCapitalize="none"
-          value={twitter}
-          onChangeText={setTwitter}
-        />
-
         <Text style={styles.label}>YouTube Channel URL (Optional)</Text>
         <TextInput
           style={styles.input}
@@ -1465,16 +1455,6 @@ export default function ManageBusinessScreen({ navigation, route }: any) {
           autoCapitalize="none"
           value={youtube}
           onChangeText={setYoutube}
-        />
-
-        <Text style={styles.label}>LinkedIn Company Page URL (Optional)</Text>
-        <TextInput
-          style={styles.input}
-          placeholder="https://linkedin.com/company/your_company"
-          placeholderTextColor="#94A3B8"
-          autoCapitalize="none"
-          value={linkedin}
-          onChangeText={setLinkedin}
         />
 
         <Text style={styles.label}>Business Description</Text>

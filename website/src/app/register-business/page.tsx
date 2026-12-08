@@ -925,7 +925,7 @@ export default function RegisterBusinessPage() {
 
             <div>
               <label className="block text-xs font-extrabold text-slate-800 uppercase tracking-wider mb-2">
-                WhatsApp Number (For Instant Leads)
+                WhatsApp Number (Shown on Your Listing)
               </label>
               <div className="relative">
                 <MessageCircle className="w-4 h-4 text-emerald-500 absolute left-3.5 top-3.5" />
@@ -1118,19 +1118,6 @@ export default function RegisterBusinessPage() {
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">
-                  Twitter / X Profile <span className="text-slate-400 font-normal">(Optional)</span>
-                </label>
-                <input
-                  type="text"
-                  placeholder="https://x.com/yourbusiness"
-                  value={twitter}
-                  onChange={(e) => setTwitter(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs font-medium focus:ring-2 focus:ring-blue-500 outline-none"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
                   YouTube Channel <span className="text-slate-400 font-normal">(Optional)</span>
                 </label>
                 <input
@@ -1138,19 +1125,6 @@ export default function RegisterBusinessPage() {
                   placeholder="https://youtube.com/@yourbusiness"
                   value={youtube}
                   onChange={(e) => setYoutube(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs font-medium focus:ring-2 focus:ring-blue-500 outline-none"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
-                  LinkedIn Page / Company URL <span className="text-slate-400 font-normal">(Optional)</span>
-                </label>
-                <input
-                  type="url"
-                  placeholder="https://linkedin.com/company/yourbusiness"
-                  value={linkedin}
-                  onChange={(e) => setLinkedin(e.target.value)}
                   className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs font-medium focus:ring-2 focus:ring-blue-500 outline-none"
                 />
               </div>

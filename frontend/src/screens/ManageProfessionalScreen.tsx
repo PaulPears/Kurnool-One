@@ -1077,7 +1077,7 @@ export default function ManageProfessionalScreen({ navigation, route }: any) {
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 18, marginBottom: 10 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
             <Text style={styles.sectionHeader}>
-              {language === 'en' ? 'Client Leads' : 'క్లయింట్ లీడ్స్'} ({leads.length})
+              {language === 'en' ? 'Inquiries' : 'విచారణలు'} ({leads.length})
             </Text>
             {!planMeta.isPaidActive && (
               <View style={{ backgroundColor: '#FEF3C7', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6 }}>
@@ -1099,7 +1099,7 @@ export default function ManageProfessionalScreen({ navigation, route }: any) {
             <Text style={[styles.emptyLeadsTitle, { color: '#92400E' }]}>
               {leads.length > 0
                 ? `${leads.length} Client Lead${leads.length > 1 ? 's' : ''} Recorded`
-                : 'Live Client Leads'}
+                : 'Call & WhatsApp Inquiry Log'}
             </Text>
             <Text style={[styles.emptyLeadsSub, { color: '#78350F' }]}>
               Live client inquiry details are included with Standard Pro &amp; Elite Pro accounts. Listing tiers cannot be purchased inside this app — any active tier on your account syncs here automatically.
@@ -1402,30 +1402,6 @@ export default function ManageProfessionalScreen({ navigation, route }: any) {
             value={youtubeUrl}
             onChangeText={setYoutubeUrl}
             placeholder="https://youtube.com/@channel"
-            placeholderTextColor="#94A3B8"
-            autoCapitalize="none"
-          />
-        </View>
-
-        <View style={styles.formGroup}>
-          <Text style={styles.inputLabel}>LinkedIn Profile URL (Optional)</Text>
-          <TextInput
-            style={styles.textInput}
-            value={linkedinUrl}
-            onChangeText={setLinkedinUrl}
-            placeholder="https://linkedin.com/in/your_name"
-            placeholderTextColor="#94A3B8"
-            autoCapitalize="none"
-          />
-        </View>
-
-        <View style={styles.formGroup}>
-          <Text style={styles.inputLabel}>Twitter / X Profile URL (Optional)</Text>
-          <TextInput
-            style={styles.textInput}
-            value={twitterUrl}
-            onChangeText={setTwitterUrl}
-            placeholder="https://x.com/your_handle"
             placeholderTextColor="#94A3B8"
             autoCapitalize="none"
           />
