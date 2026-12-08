@@ -49,7 +49,7 @@ import {
   PROFESSIONAL_CATEGORIES,
 } from '@/services/directoryService';
 import { useAuth } from '@/context/AuthContext';
-import { launchWebRazorpayUpgrade } from '@/utils/webRazorpay';
+import { launchCashfreeCheckout } from '@/utils/webCashfree';
 
 type ProTab = 'overview' | 'rates' | 'offers' | 'products' | 'plan';
 
@@ -1386,7 +1386,7 @@ export default function ProfessionalDashboardPage() {
                       disabled={upgradingPlan !== null}
                       onClick={() => {
                         setUpgradingPlan(tier.id);
-                        launchWebRazorpayUpgrade({
+                        launchCashfreeCheckout({
                           user,
                           planId: tier.id,
                           entityType: 'professional',
@@ -1401,7 +1401,10 @@ export default function ProfessionalDashboardPage() {
                           },
                           onError: (msg) => {
                             setUpgradingPlan(null);
-                            alert(msg);
+                            if (msg) alert(msg);
+                          },
+                          onDismiss: () => {
+                            setUpgradingPlan(null);
                           },
                         });
                       }}

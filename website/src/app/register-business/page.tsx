@@ -43,6 +43,7 @@ import {
   DayOperatingHours,
 } from '@/services/directoryService';
 import { useAuth } from '@/context/AuthContext';
+import { launchCashfreeCheckout } from '@/utils/webCashfree';
 import { User as UserIcon, LogIn } from 'lucide-react';
 import { db } from '@/config/firebase';
 import { collection, query, where, getDocs } from 'firebase/firestore';
@@ -430,104 +431,39 @@ export default function RegisterBusinessPage() {
         return;
       }
 
-      // 3. Initiate Razorpay Checkout for paid plans
-      const scriptLoaded = await loadRazorpayScript();
-
-      if (!scriptLoaded) {
-        setErrorMsg('Payment gateway could not be loaded. Your listing is saved as pending payment — please retry from your dashboard.');
+      // 3. Initiate Cashfree Checkout for paid plans
+      if (!user) {
+        setErrorMsg('Please sign in to complete payment.');
         setLoading(false);
         return;
       }
 
-      // Create Order via server API (authenticated)
-      const idToken = user ? await user.getIdToken() : '';
-      const orderRes = await fetch('/api/payments/create-order', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(idToken ? { Authorization: `Bearer ${idToken}` } : {}),
-        },
-        body: JSON.stringify({
-          planId: selectedPlanId,
-          businessId: docId,
-          businessName: nameEn,
-          phone,
-          email,
-        }),
-      });
-
-      const orderData = await orderRes.json();
-
-      if (!orderData.success) {
-        setErrorMsg(orderData.error || 'Could not initialize payment order. Your listing is saved as pending payment.');
-        setLoading(false);
-        return;
-      }
-
-      const options = {
-        key: orderData.keyId || process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || '',
-        amount: orderData.amount,
-        currency: 'INR',
-        name: 'Kurnool One',
-        description: `${activePlan.name} Subscription`,
-        order_id: orderData.orderId,
-        handler: async function (response: any) {
-          // Verify payment on server before activating paid plan
-          try {
-            const verifyToken = user ? await user.getIdToken() : idToken;
-            const verifyRes = await fetch('/api/payments/verify', {
-              method: 'POST',
-              headers: {
-                'Content-Type': 'application/json',
-                Authorization: `Bearer ${verifyToken}`,
-              },
-              body: JSON.stringify({
-                orderId: response.razorpay_order_id,
-                paymentId: response.razorpay_payment_id,
-                signature: response.razorpay_signature,
-                businessId: docId,
-                planId: selectedPlanId,
-              }),
-            });
-            const verifyData = await verifyRes.json().catch(() => ({}));
-            if (!verifyRes.ok || !verifyData.success) {
-              setErrorMsg(verifyData.error || 'Payment verification failed. If money was deducted, please contact kurnoolone1@gmail.com with your Payment ID.');
-              setLoading(false);
-              return;
-            }
-          } catch (e) {
-            console.error('Verify call error:', e);
-            setErrorMsg('Could not verify payment with server. Please contact kurnoolone1@gmail.com with your Payment ID.');
-            setLoading(false);
-            return;
-          }
-
+      await launchCashfreeCheckout({
+        user,
+        planId: selectedPlanId as 'biz_standard' | 'biz_premium',
+        entityType: 'business',
+        entityId: docId,
+        entityName: nameEn.trim(),
+        phone: phone.trim(),
+        email: email.trim() || user.email || '',
+        onSuccess: (info) => {
           setPaymentDetails({
-            paymentId: response.razorpay_payment_id,
+            paymentId: info?.orderId || '',
             planName: activePlan.name,
             amount: activePlan.price,
           });
           setSuccess(true);
           setLoading(false);
         },
-        prefill: {
-          name: nameEn,
-          email: email || 'kurnoolone1@gmail.com',
-          contact: phone,
+        onError: (msg) => {
+          if (msg) setErrorMsg(msg);
+          setLoading(false);
         },
-        theme: {
-          color: '#1E3A8A',
+        onDismiss: () => {
+          setErrorMsg('Payment was cancelled. Your business draft is saved as pending payment — you can complete checkout anytime from your dashboard.');
+          setLoading(false);
         },
-        modal: {
-          ondismiss: function () {
-            setErrorMsg('Payment was cancelled. Your business draft is saved as pending payment — you can complete checkout anytime from your dashboard.');
-            setLoading(false);
-          },
-        },
-      };
-
-      const rzp = new window.Razorpay(options);
-      rzp.open();
+      });
     } catch (err: any) {
       console.error(err);
       setErrorMsg(err.message || 'Something went wrong while submitting. Please try again.');

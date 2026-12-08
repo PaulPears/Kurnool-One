@@ -49,7 +49,7 @@ import {
   MarketplaceItem,
 } from '@/services/directoryService';
 import { useAuth } from '@/context/AuthContext';
-import { launchWebRazorpayUpgrade } from '@/utils/webRazorpay';
+import { launchCashfreeCheckout } from '@/utils/webCashfree';
 
 type PortalTab = 'analytics' | 'edit' | 'offers' | 'products' | 'plan';
 
@@ -1498,7 +1498,7 @@ export default function BusinessDashboardPage() {
                       disabled={upgradingPlan !== null}
                       onClick={() => {
                         setUpgradingPlan(tier.id);
-                        launchWebRazorpayUpgrade({
+                        launchCashfreeCheckout({
                           user,
                           planId: tier.id,
                           entityType: 'business',
@@ -1513,7 +1513,10 @@ export default function BusinessDashboardPage() {
                           },
                           onError: (msg) => {
                             setUpgradingPlan(null);
-                            alert(msg);
+                            if (msg) alert(msg);
+                          },
+                          onDismiss: () => {
+                            setUpgradingPlan(null);
                           },
                         });
                       }}

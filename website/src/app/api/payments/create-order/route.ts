@@ -1,33 +1,35 @@
 import { NextRequest, NextResponse } from 'next/server';
-import Razorpay from 'razorpay';
+import crypto from 'crypto';
 import { getAdminAuth, getAdminDb, FieldValue } from '@/config/firebaseAdmin';
 
-const PLAN_PRICES: Record<string, { amount: number; name: string; targetType: 'business' | 'professional' }> = {
-  // Primary Business Plans (synced with Mobile & Web UI)
-  biz_standard: { amount: 39900, name: 'Kurnool One Business Listing — 6 months — ₹399', targetType: 'business' },
-  biz_premium: { amount: 99900, name: 'Kurnool One Business Listing — 1 year — ₹999', targetType: 'business' },
+const CASHFREE_API_VERSION = '2023-08-01';
 
-  // Primary Professional Plans (synced with Mobile & Web UI: ₹199 / ₹499)
-  pro_standard: { amount: 19900, name: 'Kurnool One Professional Listing — 6 months — ₹199', targetType: 'professional' },
-  pro_premium: { amount: 49900, name: 'Kurnool One Professional Listing — 1 year — ₹499', targetType: 'professional' },
-  pro_elite: { amount: 49900, name: 'Kurnool One Professional Listing — 1 year — ₹499', targetType: 'professional' },
+// Authoritative INR Rupee amounts (Cashfree PG uses Rupees, NOT paise)
+const PLAN_PRICES: Record<string, { amount: number; name: string; targetType: 'business' | 'professional' }> = {
+  // Primary Business Plans
+  biz_standard: { amount: 399, name: 'Kurnool One Business Listing — 6 months — ₹399', targetType: 'business' },
+  biz_premium: { amount: 999, name: 'Kurnool One Business Listing — 1 year — ₹999', targetType: 'business' },
+
+  // Primary Professional Plans
+  pro_standard: { amount: 199, name: 'Kurnool One Professional Listing — 6 months — ₹199', targetType: 'professional' },
+  pro_premium: { amount: 499, name: 'Kurnool One Professional Listing — 1 year — ₹499', targetType: 'professional' },
+  pro_elite: { amount: 499, name: 'Kurnool One Professional Listing — 1 year — ₹499', targetType: 'professional' },
 
   // Backward compatibility mappings
-  biz_monthly: { amount: 39900, name: 'Kurnool One Business Listing — 6 months — ₹399', targetType: 'business' },
-  biz_half_yearly: { amount: 39900, name: 'Kurnool One Business Listing — 6 months — ₹399', targetType: 'business' },
-  biz_yearly: { amount: 99900, name: 'Kurnool One Business Listing — 1 year — ₹999', targetType: 'business' },
-  pro_monthly: { amount: 19900, name: 'Kurnool One Professional Listing — 6 months — ₹199', targetType: 'professional' },
-  pro_half_yearly: { amount: 19900, name: 'Kurnool One Professional Listing — 6 months — ₹199', targetType: 'professional' },
-  pro_yearly: { amount: 49900, name: 'Kurnool One Professional Listing — 1 year — ₹499', targetType: 'professional' },
-  monthly: { amount: 39900, name: 'Kurnool One Business Listing — 6 months — ₹399', targetType: 'business' },
-  half_yearly: { amount: 39900, name: 'Kurnool One Business Listing — 6 months — ₹399', targetType: 'business' },
-  yearly: { amount: 99900, name: 'Kurnool One Business Listing — 1 year — ₹999', targetType: 'business' },
-  standard: { amount: 39900, name: 'Kurnool One Business Listing — 6 months — ₹399', targetType: 'business' },
-  verified: { amount: 39900, name: 'Kurnool One Business Listing — 6 months — ₹399', targetType: 'business' },
-  premium: { amount: 99900, name: 'Kurnool One Business Listing — 1 year — ₹999', targetType: 'business' },
+  biz_monthly: { amount: 399, name: 'Kurnool One Business Listing — 6 months — ₹399', targetType: 'business' },
+  biz_half_yearly: { amount: 399, name: 'Kurnool One Business Listing — 6 months — ₹399', targetType: 'business' },
+  biz_yearly: { amount: 999, name: 'Kurnool One Business Listing — 1 year — ₹999', targetType: 'business' },
+  pro_monthly: { amount: 199, name: 'Kurnool One Professional Listing — 6 months — ₹199', targetType: 'professional' },
+  pro_half_yearly: { amount: 199, name: 'Kurnool One Professional Listing — 6 months — ₹199', targetType: 'professional' },
+  pro_yearly: { amount: 499, name: 'Kurnool One Professional Listing — 1 year — ₹499', targetType: 'professional' },
+  monthly: { amount: 399, name: 'Kurnool One Business Listing — 6 months — ₹399', targetType: 'business' },
+  half_yearly: { amount: 399, name: 'Kurnool One Business Listing — 6 months — ₹399', targetType: 'business' },
+  yearly: { amount: 999, name: 'Kurnool One Business Listing — 1 year — ₹999', targetType: 'business' },
+  standard: { amount: 399, name: 'Kurnool One Business Listing — 6 months — ₹399', targetType: 'business' },
+  verified: { amount: 399, name: 'Kurnool One Business Listing — 6 months — ₹399', targetType: 'business' },
+  premium: { amount: 999, name: 'Kurnool One Business Listing — 1 year — ₹999', targetType: 'business' },
 };
 
-// Sliding-window rate limiter per authenticated UID (prevents order creation spam)
 const uidOrderHits = new Map<string, { count: number; resetAt: number }>();
 function isOrderRateLimited(uid: string): boolean {
   const now = Date.now();
@@ -42,7 +44,6 @@ function isOrderRateLimited(uid: string): boolean {
 
 export async function POST(req: NextRequest) {
   try {
-    // Verify authenticated Firebase user to prevent anonymous bot order spam
     const authHeader = req.headers.get('authorization') || '';
     const idToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
     if (!idToken) {
@@ -73,9 +74,9 @@ export async function POST(req: NextRequest) {
 
     const body = await req.json();
     const { planId, businessId, professionalId, proId, businessName, fullName, entityName, phone, email } = body;
-    const resolvedEntityName = String(businessName || fullName || entityName || '').trim();
     const targetProId = String(professionalId || proId || '').trim();
     const targetBizId = String(businessId || '').trim();
+    const resolvedEntityName = String(businessName || fullName || entityName || 'Kurnool One Customer').trim();
 
     if (!planId || !PLAN_PRICES[planId]) {
       return NextResponse.json(
@@ -93,120 +94,127 @@ export async function POST(req: NextRequest) {
 
     const plan = PLAN_PRICES[planId];
 
-    // Prevent cross-entity plan price arbitrage (e.g., applying ₹199 Pro plan to a ₹399 Business)
-    if (targetBizId && plan.targetType !== 'business') {
-      return NextResponse.json(
-        { success: false, error: 'Selected plan is only valid for professional profiles.' },
-        { status: 400 }
-      );
-    }
-    if (targetProId && plan.targetType !== 'professional') {
-      return NextResponse.json(
-        { success: false, error: 'Selected plan is only valid for business listings.' },
-        { status: 400 }
-      );
-    }
-
-    // Strict ownership verification (fail closed when listing ID is provided)
+    // Verify ownership of target listing & fetch fallback phone if needed
+    let listingPhone = '';
     if (targetBizId) {
       const bizSnap = await adminDb.collection('businesses').doc(targetBizId).get();
       if (!bizSnap.exists) {
-        return NextResponse.json(
-          { success: false, error: 'Business listing not found.' },
-          { status: 404 }
-        );
+        return NextResponse.json({ success: false, error: 'Business listing not found.' }, { status: 404 });
       }
-      const bizOwner = bizSnap.data()?.ownerUid;
-      if (!bizOwner || bizOwner !== decoded.uid) {
-        return NextResponse.json(
-          { success: false, error: 'You do not have permission to pay for this business.' },
-          { status: 403 }
-        );
+      const bizData = bizSnap.data() || {};
+      const ownerUid = bizData.ownerUid || bizData.userId;
+      if (ownerUid && ownerUid !== decoded.uid) {
+        return NextResponse.json({ success: false, error: 'Forbidden: listing belongs to another account.' }, { status: 403 });
       }
-    }
-    if (targetProId) {
+      listingPhone = String(bizData.phone || bizData.whatsapp || '');
+    } else if (targetProId) {
       const proSnap = await adminDb.collection('professionals').doc(targetProId).get();
       if (!proSnap.exists) {
-        return NextResponse.json(
-          { success: false, error: 'Professional profile not found.' },
-          { status: 404 }
-        );
+        return NextResponse.json({ success: false, error: 'Professional listing not found.' }, { status: 404 });
       }
-      const proData = proSnap.data();
-      const proOwner = proData?.userId || proData?.ownerUid;
-      if (!proOwner || proOwner !== decoded.uid) {
-        return NextResponse.json(
-          { success: false, error: 'You do not have permission to pay for this profile.' },
-          { status: 403 }
-        );
+      const proData = proSnap.data() || {};
+      const ownerUid = proData.userId || proData.ownerUid;
+      if (ownerUid && ownerUid !== decoded.uid) {
+        return NextResponse.json({ success: false, error: 'Forbidden: listing belongs to another account.' }, { status: 403 });
       }
+      listingPhone = String(proData.phone || proData.whatsapp || '');
     }
 
-    const keyId = process.env.RAZORPAY_KEY_ID;
-    const keySecret = process.env.RAZORPAY_KEY_SECRET;
+    const appId = (process.env.CASHFREE_APP_ID || '').trim();
+    const secretKey = (process.env.CASHFREE_SECRET_KEY || '').trim();
+    const cfEnv = (process.env.CASHFREE_ENV || 'sandbox').trim().toLowerCase() === 'production'
+      ? 'production'
+      : 'sandbox';
 
-    if (!keyId || !keySecret) {
-      console.error('Razorpay API keys missing in environment variables');
+    if (!appId || !secretKey) {
+      console.error('CASHFREE_APP_ID or CASHFREE_SECRET_KEY is not configured on server');
       return NextResponse.json(
-        { success: false, error: 'Payment gateway configuration error. Please contact support.' },
+        { success: false, error: 'Payment gateway is not configured yet. Please contact support.' },
         { status: 500 }
       );
     }
 
-    const razorpay = new Razorpay({
-      key_id: keyId,
-      key_secret: keySecret,
-    });
+    const rawPhone = String(phone || listingPhone || decoded.phone_number || '').replace(/\D/g, '').slice(-10);
+    const customerPhone = rawPhone.length === 10 ? rawPhone : '9999999999';
+    const customerEmail = String(email || decoded.email || 'kurnoolone1@gmail.com').trim().slice(0, 120);
+    const safeName = resolvedEntityName.replace(/[^a-zA-Z0-9 ._-]/g, '').trim().slice(0, 80) || 'Kurnool One User';
+    const orderId = `kone_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
+    const baseUrl = cfEnv === 'production' ? 'https://api.cashfree.com/pg' : 'https://sandbox.cashfree.com/pg';
 
-    const entityRef = targetBizId || targetProId || '';
-    const safeName = resolvedEntityName.slice(0, 120);
-    const safePhone = String(phone || '').trim().slice(0, 20);
-    const safeEmail = String(email || decoded.email || '').trim().slice(0, 120);
-
-    const order = await razorpay.orders.create({
-      amount: plan.amount,
-      currency: 'INR',
-      receipt: `rcpt_${entityRef ? entityRef.slice(-8) : Date.now().toString().slice(-8)}`,
-      notes: {
-        businessId: targetBizId,
-        professionalId: targetProId,
-        businessName: safeName,
-        planId: planId,
-        targetType: plan.targetType,
-        userId: decoded.uid,
+    const cfRes = await fetch(`${baseUrl}/orders`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-api-version': CASHFREE_API_VERSION,
+        'x-client-id': appId,
+        'x-client-secret': secretKey,
       },
+      body: JSON.stringify({
+        order_id: orderId,
+        order_amount: plan.amount,
+        order_currency: 'INR',
+        customer_details: {
+          customer_id: decoded.uid.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 45) || `usr_${Date.now()}`,
+          customer_name: safeName,
+          customer_email: customerEmail,
+          customer_phone: customerPhone,
+        },
+        order_meta: {
+          return_url: `https://kurnoolone.com/checkout?order_id=${encodeURIComponent(orderId)}`,
+          notify_url: 'https://kurnoolone.com/api/payments/webhook',
+        },
+        order_note: plan.name,
+        order_tags: {
+          planId: String(planId),
+          targetType: plan.targetType,
+          userId: decoded.uid,
+          ...(targetBizId ? { businessId: targetBizId } : {}),
+          ...(targetProId ? { professionalId: targetProId } : {}),
+        },
+      }),
     });
-    const orderId = order.id;
 
-    // Record order initiation in Firestore via Admin SDK (authoritative server record)
+    const cfData = await cfRes.json().catch(() => ({}));
+    if (!cfRes.ok || !cfData?.payment_session_id) {
+      console.error('Cashfree create-order failed:', cfRes.status, cfData);
+      return NextResponse.json(
+        { success: false, error: cfData?.message || 'Failed to initialize payment order. Please try again.' },
+        { status: 502 }
+      );
+    }
+
+    // Record authoritative order initiation in Firestore
     await adminDb.collection('payments').doc(orderId).set({
       orderId,
+      cfOrderId: String(cfData.cf_order_id || ''),
+      gateway: 'cashfree',
+      environment: cfEnv,
       userId: decoded.uid,
       businessId: targetBizId,
       professionalId: targetProId,
-      businessName: safeName,
+      businessName: resolvedEntityName.slice(0, 120),
       planId,
-      targetType: plan.targetType,
       planName: plan.name,
-      amount: plan.amount / 100,
-      amountPaise: plan.amount,
+      targetType: plan.targetType,
+      amount: plan.amount,
       currency: 'INR',
+      phone: customerPhone,
+      email: customerEmail,
       status: 'created',
-      phone: safePhone,
-      email: safeEmail,
       createdAt: FieldValue.serverTimestamp(),
     });
 
     return NextResponse.json({
       success: true,
       orderId,
+      paymentSessionId: cfData.payment_session_id,
+      mode: cfEnv,
       amount: plan.amount,
       currency: 'INR',
-      keyId,
       planName: plan.name,
     });
   } catch (error: any) {
-    console.error('create-order error:', error);
+    console.error('Cashfree create-order error:', error);
     return NextResponse.json(
       { success: false, error: 'Failed to create payment order. Please try again.' },
       { status: 500 }

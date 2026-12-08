@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import crypto from 'crypto';
 import { getAdminAuth, getAdminDb, FieldValue, calculatePartnerCommission } from '@/config/firebaseAdmin';
+
+const CASHFREE_API_VERSION = '2023-08-01';
 
 const STANDARD_PLAN_IDS = new Set([
   'biz_standard',
@@ -35,7 +36,6 @@ function computeStackedExpiry(durationDays: number, existingExpiry?: string): st
 
 export async function POST(req: NextRequest) {
   try {
-    // Require authenticated user session
     const authHeader = req.headers.get('authorization') || '';
     const idToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
     if (!idToken) {
@@ -58,60 +58,38 @@ export async function POST(req: NextRequest) {
     }
 
     const body = await req.json();
-    const resolvedOrderId = String(body.razorpay_order_id || body.orderId || '').trim();
-    const resolvedPaymentId = String(body.razorpay_payment_id || body.paymentId || '').trim();
-    const resolvedSignature = String(body.razorpay_signature || body.signature || '').trim();
+    const resolvedOrderId = String(body.orderId || body.order_id || '').trim();
     const bodyBizId = String(body.businessId || '').trim();
     const bodyProId = String(body.professionalId || body.proId || '').trim();
 
-    const keySecret = process.env.RAZORPAY_KEY_SECRET;
-    if (!keySecret) {
-      console.error('RAZORPAY_KEY_SECRET is not configured on server');
+    if (!resolvedOrderId) {
+      return NextResponse.json(
+        { success: false, error: 'Missing orderId for payment verification.' },
+        { status: 400 }
+      );
+    }
+
+    const appId = (process.env.CASHFREE_APP_ID || '').trim();
+    const secretKey = (process.env.CASHFREE_SECRET_KEY || '').trim();
+    const cfEnv = (process.env.CASHFREE_ENV || 'sandbox').trim().toLowerCase() === 'production'
+      ? 'production'
+      : 'sandbox';
+
+    if (!appId || !secretKey) {
+      console.error('CASHFREE_APP_ID or CASHFREE_SECRET_KEY is not configured on server');
       return NextResponse.json(
         { success: false, error: 'Payment gateway configuration error. Please contact support.' },
         { status: 500 }
       );
     }
 
-    if (!resolvedOrderId || !resolvedPaymentId || !resolvedSignature) {
-      return NextResponse.json(
-        { success: false, error: 'Missing payment signature verification parameters' },
-        { status: 400 }
-      );
-    }
-
-    // Constant-time HMAC-SHA256 verification
-    const generatedSignature = crypto
-      .createHmac('sha256', keySecret)
-      .update(`${resolvedOrderId}|${resolvedPaymentId}`)
-      .digest('hex');
-
-    const sigBufA = Buffer.from(generatedSignature, 'utf8');
-    const sigBufB = Buffer.from(resolvedSignature, 'utf8');
-    if (sigBufA.length !== sigBufB.length || !crypto.timingSafeEqual(sigBufA, sigBufB)) {
-      return NextResponse.json(
-        { success: false, error: 'Cryptographic signature verification failed' },
-        { status: 400 }
-      );
-    }
-
-    // Locate authoritative payment order doc (new orders keyed by orderId; fallback query for legacy docs)
-    let orderDocRef = adminDb.collection('payments').doc(resolvedOrderId);
-    let initialSnap = await orderDocRef.get();
+    const orderDocRef = adminDb.collection('payments').doc(resolvedOrderId);
+    const initialSnap = await orderDocRef.get();
     if (!initialSnap.exists) {
-      const legacyQuery = await adminDb
-        .collection('payments')
-        .where('orderId', '==', resolvedOrderId)
-        .limit(1)
-        .get();
-      if (legacyQuery.empty) {
-        return NextResponse.json(
-          { success: false, error: 'Authoritative payment order record not found.' },
-          { status: 400 }
-        );
-      }
-      orderDocRef = legacyQuery.docs[0].ref;
-      initialSnap = legacyQuery.docs[0];
+      return NextResponse.json(
+        { success: false, error: 'Authoritative payment order record not found.' },
+        { status: 404 }
+      );
     }
 
     const prePayData = initialSnap.data() || {};
@@ -122,12 +100,87 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    // Fast-path if already activated (e.g., webhook beat client verify)
+    if (prePayData.status === 'paid' || prePayData.status === 'captured') {
+      return NextResponse.json({
+        success: true,
+        alreadyVerified: true,
+        message: 'Payment was already verified.',
+        businessId: prePayData.businessId || '',
+        professionalId: prePayData.professionalId || '',
+        planId: prePayData.planId || '',
+        expiresAt: prePayData.expiresAt || '',
+      });
+    }
+
+    // Authoritative server-to-server verification with Cashfree PG API
+    const baseUrl = (prePayData.environment || cfEnv) === 'production'
+      ? 'https://api.cashfree.com/pg'
+      : 'https://sandbox.cashfree.com/pg';
+
+    const cfHeaders = {
+      'x-api-version': CASHFREE_API_VERSION,
+      'x-client-id': appId,
+      'x-client-secret': secretKey,
+    };
+
+    const cfOrderRes = await fetch(`${baseUrl}/orders/${encodeURIComponent(resolvedOrderId)}`, {
+      method: 'GET',
+      headers: cfHeaders,
+    });
+    const cfOrder = await cfOrderRes.json().catch(() => ({}));
+    if (!cfOrderRes.ok) {
+      console.error('Cashfree order lookup failed:', cfOrderRes.status, cfOrder);
+      return NextResponse.json(
+        { success: false, error: 'Unable to verify order status with payment gateway.' },
+        { status: 502 }
+      );
+    }
+
+    if (String(cfOrder.order_status || '').toUpperCase() !== 'PAID') {
+      return NextResponse.json(
+        {
+          success: false,
+          orderStatus: cfOrder.order_status || 'ACTIVE',
+          error: 'Payment has not been completed yet.',
+        },
+        { status: 400 }
+      );
+    }
+
+    // Verify exact INR amount matches our authoritative order record
+    const expectedAmount = Number(prePayData.amount || 0);
+    const paidAmount = Number(cfOrder.order_amount || 0);
+    if (expectedAmount > 0 && Math.abs(paidAmount - expectedAmount) > 0.01) {
+      return NextResponse.json(
+        { success: false, error: 'Payment amount mismatch detected.' },
+        { status: 400 }
+      );
+    }
+
+    // Fetch Cashfree payment ID (cf_payment_id) for receipt & audit trail
+    let resolvedPaymentId = String(cfOrder.cf_order_id || resolvedOrderId);
+    try {
+      const cfPayRes = await fetch(`${baseUrl}/orders/${encodeURIComponent(resolvedOrderId)}/payments`, {
+        method: 'GET',
+        headers: cfHeaders,
+      });
+      const cfPayments = await cfPayRes.json().catch(() => []);
+      if (Array.isArray(cfPayments)) {
+        const successPayment = cfPayments.find(
+          (p: any) => String(p?.payment_status || '').toUpperCase() === 'SUCCESS'
+        );
+        if (successPayment?.cf_payment_id) {
+          resolvedPaymentId = String(successPayment.cf_payment_id);
+        }
+      }
+    } catch {}
+
     const authoritativePlanId = String(prePayData.planId || '').trim();
     const isProPlan = prePayData.targetType === 'professional' || isProPlanId(authoritativePlanId);
     const resolvedBusinessId = isProPlan ? '' : String(prePayData.businessId || bodyBizId || '').trim();
     const resolvedProId = isProPlan ? String(prePayData.professionalId || bodyProId || '').trim() : '';
 
-    // Lookup partner doc outside transaction if listing has a partnerCode
     let partnerDocId = '';
     let partnerCodeUpper = '';
     const targetRef = resolvedBusinessId
@@ -139,7 +192,6 @@ export async function POST(req: NextRequest) {
     if (targetRef) {
       const preTargetSnap = await targetRef.get();
       const targetData = preTargetSnap.data();
-      // Verify ownership if entity ID came from body fallback
       if (preTargetSnap.exists) {
         const owner = targetData?.ownerUid || targetData?.userId;
         if (owner && owner !== decoded.uid) {
@@ -165,7 +217,6 @@ export async function POST(req: NextRequest) {
     const isStandardDuration = STANDARD_PLAN_IDS.has(authoritativePlanId);
     const durationDays = isStandardDuration ? 180 : 365;
 
-    // Atomic Firestore Transaction prevents concurrent verify + webhook double-activation
     const txResult = await adminDb.runTransaction(async (tx) => {
       const orderSnap = await tx.get(orderDocRef);
       const payData = orderSnap.data() || {};
@@ -186,7 +237,7 @@ export async function POST(req: NextRequest) {
         partnerSnap = await tx.get(partnerRef);
       }
 
-      const orderAmountInr = Number(payData.amount || 0);
+      const orderAmountInr = Number(payData.amount || paidAmount || 0);
       const orderPhone = String(payData.phone || '');
       const orderEntityName = String(payData.businessName || '');
 
@@ -197,7 +248,10 @@ export async function POST(req: NextRequest) {
         const creditedOrders: string[] = Array.isArray(targetData.creditedOrderIds)
           ? targetData.creditedOrderIds
           : [];
+        const isRenewal = creditedOrders.length > 0 || Boolean(targetData.partnerCommissionCredited);
+        // Strictly one-time initial onboarding incentive only (no renewal commissions)
         const shouldCreditPartner =
+          !isRenewal &&
           Boolean(partnerRef && partnerSnap && partnerSnap.exists && partnerCodeUpper) &&
           !creditedOrders.includes(resolvedOrderId);
 
@@ -239,7 +293,6 @@ export async function POST(req: NextRequest) {
           });
         }
 
-        // Deterministic subscription ledger doc keyed by orderId (prevents duplicates)
         tx.set(adminDb.collection('subscriptions').doc(resolvedOrderId), {
           entityId: resolvedBusinessId || resolvedProId,
           entityName:
@@ -253,13 +306,14 @@ export async function POST(req: NextRequest) {
           planId: authoritativePlanId || (resolvedBusinessId ? 'biz_standard' : 'pro_standard'),
           planName: resolvedBusinessId
             ? isStandardDuration
-              ? 'Standard Business (6 Months)'
-              : 'Premium Featured Business (1 Year)'
+              ? 'Kurnool One Business Listing — 6 months'
+              : 'Kurnool One Business Listing — 1 year'
             : isStandardDuration
-            ? 'Standard Professional (6 Months)'
-            : 'Professional Elite (1 Year)',
+            ? 'Kurnool One Professional Listing — 6 months'
+            : 'Kurnool One Professional Listing — 1 year',
           amount: orderAmountInr || (resolvedBusinessId ? (isStandardDuration ? 399 : 999) : isStandardDuration ? 199 : 499),
           currency: 'INR',
+          gateway: 'cashfree',
           startDate: new Date().toISOString().split('T')[0],
           expiresAt: expiryDateStr,
           paymentId: resolvedPaymentId,
@@ -273,42 +327,38 @@ export async function POST(req: NextRequest) {
         });
 
         if (shouldCreditPartner && partnerRef) {
-          const isRenewal = creditedOrders.length > 0 || Boolean(targetData.partnerCommissionCredited);
           const commissionAmt = calculatePartnerCommission(
             resolvedBusinessId ? 'business' : 'professional',
             authoritativePlanId || targetData.planId || '',
-            isRenewal
+            false
           );
-          tx.update(partnerRef, {
-            pendingCommission: FieldValue.increment(commissionAmt),
-            ...(isRenewal ? {} : { onboardedCount: FieldValue.increment(1) }),
-            updatedAt: new Date().toISOString(),
-          });
-          tx.set(adminDb.collection('partner_ledger').doc(resolvedOrderId), {
-            partnerUid: partnerRef.id,
-            partnerCode: partnerCodeUpper,
-            entityType: resolvedBusinessId ? 'business' : 'professional',
-            entityId: resolvedBusinessId || resolvedProId,
-            entityName:
-              targetData.name_en ||
-              targetData.fullName ||
-              orderEntityName ||
-              'Listing',
-            commissionType: isRenewal ? 'renewal' : 'initial',
-            commissionAmount: commissionAmt,
-            orderId: resolvedOrderId,
-            paymentId: resolvedPaymentId,
-            status: 'pending_payout',
-            createdAt: FieldValue.serverTimestamp(),
-          });
+          if (commissionAmt > 0) {
+            tx.update(partnerRef, {
+              pendingCommission: FieldValue.increment(commissionAmt),
+              onboardedCount: FieldValue.increment(1),
+              updatedAt: new Date().toISOString(),
+            });
+            tx.set(adminDb.collection('partner_ledger').doc(resolvedOrderId), {
+              partnerUid: partnerRef.id,
+              partnerCode: partnerCodeUpper,
+              entityType: resolvedBusinessId ? 'business' : 'professional',
+              entityId: resolvedBusinessId || resolvedProId,
+              entityName: targetData.name_en || targetData.fullName || orderEntityName || 'Listing',
+              commissionType: 'initial',
+              commissionAmount: commissionAmt,
+              orderId: resolvedOrderId,
+              paymentId: resolvedPaymentId,
+              status: 'pending_payout',
+              createdAt: FieldValue.serverTimestamp(),
+            });
+          }
         }
       }
 
-      // Mark authoritative payment doc as paid inside the same transaction
       tx.update(orderDocRef, {
         status: 'paid',
         paymentId: resolvedPaymentId,
-        signature: resolvedSignature,
+        gateway: 'cashfree',
         businessId: resolvedBusinessId,
         professionalId: resolvedProId,
         expiresAt: expiryDateStr,
@@ -318,25 +368,19 @@ export async function POST(req: NextRequest) {
       return { alreadyVerified: false, expiresAt: expiryDateStr };
     });
 
-    if (txResult.alreadyVerified) {
-      return NextResponse.json({
-        success: true,
-        alreadyVerified: true,
-        message: 'Payment was already verified.',
-        expiresAt: txResult.expiresAt,
-      });
-    }
-
     return NextResponse.json({
       success: true,
-      message: 'Payment verified successfully and listing activated!',
+      alreadyVerified: txResult.alreadyVerified,
+      message: txResult.alreadyVerified
+        ? 'Payment was already verified.'
+        : 'Payment verified successfully and listing activated!',
       businessId: resolvedBusinessId,
       professionalId: resolvedProId,
       planId: authoritativePlanId,
       expiresAt: txResult.expiresAt,
     });
   } catch (error: any) {
-    console.error('verify payment error:', error);
+    console.error('Cashfree verify payment error:', error);
     return NextResponse.json(
       { success: false, error: 'Payment verification failed. Please contact support.' },
       { status: 500 }
