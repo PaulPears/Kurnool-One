@@ -319,7 +319,7 @@ export default function RegisterProfessionalScreen({ navigation }: any) {
           </View>
           <Text style={styles.gateTitle}>Login Required</Text>
           <Text style={styles.gateSub}>
-            Please sign in to your profile before creating a professional profile. Your profile and client leads will be securely linked to your account.
+            Please sign in to your profile before creating a professional profile. Your profile and inquiries will be securely linked to your account.
           </Text>
 
           <TouchableOpacity

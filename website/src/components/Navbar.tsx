@@ -340,7 +340,7 @@ export default function Navbar() {
             className="flex items-center gap-3 py-2.5 text-slate-800 font-semibold text-sm border-b border-slate-100"
           >
             <Tag className="w-4 h-4 text-amber-600" />
-            <span>{t('Offers & Notices', 'ఆఫర్లు & ప్రకటనలు')}</span>
+            <span>{t('Offers & Classifieds', 'ఆఫర్లు & క్లాసిఫైడ్స్')}</span>
           </Link>
 
           <Link
@@ -350,6 +350,15 @@ export default function Navbar() {
           >
             <Compass className="w-4 h-4 text-slate-600" />
             <span>{t('Explore Kurnool', 'కర్నూలు దర్శనీయ స్థలాలు')}</span>
+          </Link>
+
+          <Link
+            href="/pricing"
+            onClick={() => setMobileMenuOpen(false)}
+            className="flex items-center gap-3 py-2.5 text-amber-800 font-bold text-sm border-b border-slate-100"
+          >
+            <Sparkles className="w-4 h-4 text-amber-600" />
+            <span>{t('Listing Plans & Pricing', 'లిస్టింగ్ ప్లాన్లు & ధరలు')}</span>
           </Link>
 
           <div className="pt-2 grid grid-cols-2 gap-2">

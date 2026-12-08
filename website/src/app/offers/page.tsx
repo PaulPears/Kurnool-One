@@ -311,7 +311,7 @@ export default function OffersPage() {
   };
 
   const handleDeleteItem = async (item: MarketplaceItem) => {
-    if (!confirm('Are you sure you want to delete this listing from Kurnool Bazaar?')) return;
+    if (!confirm('Are you sure you want to delete this listing from Local Classifieds?')) return;
     try {
       await deleteMarketplaceItem(item.id);
       setMarketItems((prev) => prev.filter((m) => m.id !== item.id));
@@ -408,7 +408,7 @@ export default function OffersPage() {
         postedDate: 'Just now',
         imageUrl: uploadedUrls[0] || '',
         images: uploadedUrls,
-        description: postDesc.trim() || 'Item for sale in Kurnool Bazaar.',
+        description: postDesc.trim() || 'Item listed in Local Classifieds.',
         status: 'active',
       });
 
@@ -491,13 +491,13 @@ export default function OffersPage() {
             <div className="max-w-2xl space-y-3">
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/20 backdrop-blur-md text-white text-xs font-bold uppercase tracking-wider">
                 <Sparkles className="w-4 h-4 text-amber-200" />
-                <span>{t('Local Offers & Community Notices', 'స్థానిక ఆఫర్లు & కమ్యూనిటీ ప్రకటనలు')}</span>
+                <span>{t('Local Offers & Classifieds', 'స్థానిక ఆఫర్లు & క్లాసిఫైడ్స్')}</span>
               </div>
 
               <h1 className="text-3xl sm:text-4xl font-black text-white leading-tight">
                 {activeTab === 'deals'
                   ? t('Local Deals & Store Offers', 'స్థానిక డీల్స్ & షాప్ ఆఫర్లు')
-                  : t('Community Notices', 'కమ్యూనిటీ ప్రకటనలు')}
+                  : t('Local Classifieds', 'స్థానిక క్లాసిఫైడ్స్')}
               </h1>
 
               <p className="text-white/90 text-sm sm:text-base leading-relaxed">
@@ -507,7 +507,7 @@ export default function OffersPage() {
                       'కర్నూలు వ్యాపారాలు మరియు నిపుణుల నుండి ప్రత్యేక తగ్గింపులు మరియు ఆఫర్లు.'
                     )
                   : t(
-                      'Free community notice board for Kurnool residents. Meet in person — Kurnool One does not sell these items or hold any item price.',
+                      'Free local classifieds posted by Kurnool residents. Meet in person — Kurnool One does not sell these items or hold any item price.',
                       'కర్నూలు ప్రజలు మరియు స్థానిక దుకాణాలతో నేరుగా వస్తువులను కొనుగోలు & అమ్మకం చేయండి.'
                     )}
               </p>
@@ -563,7 +563,7 @@ export default function OffersPage() {
               }`}
             >
               <ShoppingBag className="w-4 h-4 shrink-0" />
-              <span>{t('Kurnool Bazaar', 'కర్నూలు బజార్')}</span>
+              <span>{t('Local Classifieds', 'స్థానిక క్లాసిఫైడ్స్')}</span>
             </button>
           </div>
         </div>
@@ -806,7 +806,7 @@ export default function OffersPage() {
                 </h3>
                 <p className="text-xs text-slate-500">
                   {t(
-                    'Try another filter or be the first to sell an item in Kurnool Bazaar.',
+                    'Try another filter or be the first to post an item in Local Classifieds.',
                     'మరొక వర్గాన్ని ప్రయత్నించండి లేదా మీ వస్తువును అమ్మండి.'
                   )}
                 </p>
@@ -919,7 +919,7 @@ export default function OffersPage() {
             <div className="bg-white rounded-2xl border border-emerald-200 p-4 flex items-start gap-3">
               <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
               <p className="text-xs text-slate-700 leading-relaxed">
-                <strong>Kurnool Bazaar Safety:</strong> Direct local buy &amp; sell. Inspect items in person before paying. Never send advance UPI payments to unknown parties.
+                <strong>Local Classifieds Safety:</strong> Free local classifieds. Inspect items in person before paying. Kurnool One does not sell items or handle any payments.
               </p>
             </div>
           </div>
@@ -1306,10 +1306,10 @@ export default function OffersPage() {
             <div className="space-y-1">
               <div className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700 uppercase">
                 <ShoppingBag className="w-4 h-4" />
-                <span>{t('Kurnool Bazaar', 'కర్నూలు బజార్')}</span>
+                <span>{t('Local Classifieds', 'స్థానిక క్లాసిఫైడ్స్')}</span>
               </div>
               <h3 className="text-2xl font-black text-slate-900">
-                {t('Sell an Item in Kurnool Bazaar', 'కర్నూలు బజార్‌లో వస్తువును అమ్మండి')}
+                {t('Post an Item in Local Classifieds', 'స్థానిక క్లాసిఫైడ్స్‌లో పోస్ట్ చేయండి')}
               </h3>
               <p className="text-xs text-slate-500">
                 {t(
@@ -1479,7 +1479,7 @@ export default function OffersPage() {
                 >
                   {submitting
                     ? 'Publishing...'
-                    : t('Publish to Kurnool Bazaar', 'కర్నూలు బజార్‌లో పోస్ట్ చేయండి')}
+                    : t('Publish to Local Classifieds', 'స్థానిక క్లాసిఫైడ్స్‌లో పోస్ట్ చేయండి')}
                 </button>
               </form>
             )}

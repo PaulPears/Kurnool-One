@@ -446,7 +446,7 @@ export default function BusinessDetailScreen({ route, navigation }: any) {
                 </View>
                 <View style={{ flex: 1, marginLeft: 10 }}>
                   <Text style={styles.ownerManageTitle}>You own this business</Text>
-                  <Text style={styles.ownerManageSubtitle}>Tap to edit details, photos, timings & view customer leads</Text>
+                  <Text style={styles.ownerManageSubtitle}>Tap to edit details, photos, timings &amp; view inquiries</Text>
                 </View>
               </View>
               <View style={styles.ownerManageBtn}>

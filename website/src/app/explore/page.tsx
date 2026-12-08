@@ -213,6 +213,10 @@ export default async function ExplorePage({ searchParams }: PageProps) {
         ))}
       </div>
       )}
+
+      <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 text-xs text-slate-500 text-center">
+        Timings and entry fees listed above are indicative and provided for general visitor reference only. Kurnool One is an independent city directory and does not sell tickets or represent AP Tourism or temple authorities.
+      </div>
     </div>
   );
 }

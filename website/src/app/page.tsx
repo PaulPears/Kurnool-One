@@ -591,20 +591,20 @@ export default async function HomePage() {
             <div className="flex items-center justify-between mb-8">
               <div>
                 <span className="text-xs font-black uppercase tracking-wider text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200">
-                  Free Community Board
+                  Free Local Classifieds
                 </span>
                 <h2 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight mt-1">
-                  Community Notices
+                  Local Classifieds
                 </h2>
                 <p className="text-slate-500 text-xs sm:text-sm mt-0.5">
-                  Free posts from Kurnool residents. Kurnool One does not sell these items or handle any payments.
+                  Free local classifieds posted by Kurnool residents. Meet in person — Kurnool One does not sell these items or handle any payments.
                 </p>
               </div>
               <Link
                 href="/offers?tab=bazaar"
                 className="hidden sm:flex items-center gap-1.5 text-xs font-bold text-emerald-700 hover:text-emerald-900 transition whitespace-nowrap"
               >
-                <span>View All Notices</span>
+                <span>View All Classifieds</span>
                 <ChevronRight className="w-4 h-4" />
               </Link>
             </div>

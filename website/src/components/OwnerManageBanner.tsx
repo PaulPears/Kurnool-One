@@ -49,7 +49,7 @@ export default function OwnerManageBanner({
           </p>
           <p className="text-xs text-blue-700 truncate">
             {type === 'business'
-              ? 'Edit details, photos, timings & view customer leads'
+              ? 'Edit details, photos, timings & view inquiries'
               : 'Edit details, visiting charges, hours & view leads'}
           </p>
         </div>

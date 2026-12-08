@@ -419,7 +419,7 @@ export default function ManageBusinessScreen({ navigation, route }: any) {
         businessName: business.name_en,
       });
 
-      Alert.alert('Product Published!', 'Your store product is now visible in Kurnool Bazaar.');
+      Alert.alert('Item Published!', 'Your listing is now visible in Local Classifieds.');
       setBazaarTitle('');
       setBazaarPrice('');
       setBazaarDescription('');
@@ -446,7 +446,7 @@ export default function ManageBusinessScreen({ navigation, route }: any) {
   };
 
   const handleDeleteBazaarItem = (id: string) => {
-    Alert.alert('Delete Product', 'Remove this listing from Kurnool Bazaar?', [
+    Alert.alert('Delete Listing', 'Remove this listing from Local Classifieds?', [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Delete',
@@ -1083,7 +1083,7 @@ export default function ManageBusinessScreen({ navigation, route }: any) {
               Alert.alert(
                 language === 'en' ? 'Standard & Featured Account Feature' : 'స్టోర్ ప్రొడక్ట్ ఫీచర్',
                 language === 'en'
-                  ? 'Posting store products in Kurnool Bazaar is included with Standard (up to 15 products) and Featured (up to 50 products) accounts. Listing tiers cannot be purchased inside this app — any active tier on your account syncs here automatically.'
+                  ? 'Posting items in Local Classifieds is included with Standard (up to 15 items) and Featured (up to 50 items) accounts. Listing tiers cannot be purchased inside this app — any active tier on your account syncs here automatically.'
                   : 'కర్నూలు బజార్‌లో స్టోర్ ఉత్పత్తుల పోస్టింగ్ స్టాండర్డ్ మరియు ఫీచర్డ్ ఖాతాలకు అందుబాటులో ఉంటుంది. ఈ యాప్‌లో ప్లాన్‌లు కొనుగోలు చేయలేరు — మీ ఖాతాలోని యాక్టివ్ ప్లాన్ ఆటోమేటిక్‌గా సింక్ అవుతుంది.',
                 [{ text: 'OK', style: 'cancel' }]
               );
@@ -1111,8 +1111,8 @@ export default function ManageBusinessScreen({ navigation, route }: any) {
             </View>
             <Text style={styles.offerCtaSub}>
               {planMeta.isPaidActive
-                ? `List up to ${planMeta.maxProducts} store products in Kurnool Bazaar (${myBazaarItems.length} listed).`
-                : 'List products for sale in Kurnool Bazaar.'}
+                ? `List up to ${planMeta.maxProducts} items in Local Classifieds (${myBazaarItems.length} listed).`
+                : 'Post items in Local Classifieds.'}
             </Text>
           </View>
           <Ionicons name="chevron-forward" size={20} color="#FFFFFF" />
@@ -1744,7 +1744,7 @@ export default function ManageBusinessScreen({ navigation, route }: any) {
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
               <View>
                 <Text style={styles.modalTitle}>📦 List Store Product</Text>
-                <Text style={{ fontSize: 11, color: '#64748B' }}>Showcase in Kurnool Bazaar with verified store badge</Text>
+                <Text style={{ fontSize: 11, color: '#64748B' }}>Showcase in Local Classifieds with verified store badge</Text>
               </View>
               <TouchableOpacity onPress={() => setBazaarModalVisible(false)}>
                 <Ionicons name="close" size={24} color="#64748B" />
@@ -1817,7 +1817,7 @@ export default function ManageBusinessScreen({ navigation, route }: any) {
                 {publishingBazaar ? (
                   <ActivityIndicator color="#FFFFFF" />
                 ) : (
-                  <Text style={styles.saveBtnText}>Publish to Kurnool Bazaar</Text>
+                  <Text style={styles.saveBtnText}>Publish to Local Classifieds</Text>
                 )}
               </TouchableOpacity>
             </ScrollView>

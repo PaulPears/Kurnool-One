@@ -164,7 +164,7 @@ function CheckoutRunner() {
               onClick={launchRazorpay}
               className="w-full py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm transition"
             >
-              {status === 'opened' ? 'Open Razorpay Again' : 'Retry Payment'}
+              {status === 'opened' ? 'Open Payment Window Again' : 'Retry Payment'}
             </button>
             <a
               href={`${redirectUrl}${redirectUrl.includes('?') ? '&' : '?'}status=cancelled`}
@@ -177,7 +177,7 @@ function CheckoutRunner() {
 
         <div className="pt-3 border-t border-slate-100 flex items-center justify-center gap-1.5 text-[11px] font-semibold text-slate-400">
           <ShieldCheck className="w-4 h-4 text-emerald-500" />
-          <span>256-bit SSL Encrypted • Powered by Razorpay</span>
+          <span>256-bit SSL Encrypted • Secure Online Payment</span>
         </div>
       </div>
     </div>

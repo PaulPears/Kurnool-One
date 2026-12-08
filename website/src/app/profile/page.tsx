@@ -239,32 +239,6 @@ export default function CitizenProfilePage() {
             </div>
             <ChevronRight className="w-5 h-5 text-teal-600 group-hover:translate-x-0.5 transition shrink-0" />
           </Link>
-
-          {/* Kurnool One Partner Program Portal (Opens Dedicated /partner Page) */}
-          <Link
-            href="/partner"
-            className="p-5 rounded-2xl bg-amber-50/70 border border-amber-300 hover:border-amber-500 hover:shadow-md transition flex items-center justify-between group"
-          >
-            <div className="flex items-center gap-4">
-              <div className="w-12 h-12 rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
-                <Sparkles className="w-6 h-6" />
-              </div>
-              <div>
-                <div className="flex items-center gap-2 flex-wrap">
-                  <h3 className="font-bold text-sm sm:text-base text-amber-950 group-hover:text-amber-700 transition">
-                    Kurnool One Partner Program
-                  </h3>
-                  <span className="px-2 py-0.5 rounded-full bg-amber-200 text-amber-900 text-[10px] font-black">
-                    {partnerCode ? partnerCode : 'EARN'}
-                  </span>
-                </div>
-                <p className="text-xs text-amber-900/80 mt-0.5">
-                  Onboard local shops &amp; pros. Earn ₹50–₹250 per paid listing + renewal rewards via monthly UPI payout!
-                </p>
-              </div>
-            </div>
-            <ChevronRight className="w-5 h-5 text-amber-700 group-hover:translate-x-0.5 transition shrink-0" />
-          </Link>
         </div>
 
         {/* ─── 3. CONNECT & ACCOUNT SUPPORT ─── */}

@@ -512,7 +512,7 @@ export default function OffersScreen({ route, navigation }: any) {
         imageUrl: uploaded[0] || '',
         status: 'active',
       });
-      Alert.alert('Success! 🛍️', 'Your item is now live on Kurnool Bazaar!');
+      Alert.alert('Success! 🛍️', 'Your item is now live on Local Classifieds!');
       setPostModalVisible(false);
       setPostTitle('');
       setPostPrice('');
@@ -563,10 +563,10 @@ export default function OffersScreen({ route, navigation }: any) {
           </TouchableOpacity>
           <View style={{ flex: 1 }}>
             <Text style={styles.headerTitle}>
-              {language === 'en' ? 'Deals & Kurnool Bazaar' : 'హాట్ ఆఫర్లు & బజార్'}
+              {language === 'en' ? 'Local Offers & Classifieds' : 'స్థానిక ఆఫర్లు & క్లాసిఫైడ్స్'}
             </Text>
             <Text style={styles.headerSub}>
-              {language === 'en' ? 'Merchant discounts and citizen buy & sell second-hand goods' : 'స్థానిక తగ్గింపులు మరియు పౌరుల సెకండ్ హ్యాండ్ అమ్మకాలు'}
+              {language === 'en' ? 'Local business offers and free resident classifieds (Kurnool One does not sell items or handle payments)' : 'స్థానిక వ్యాపార ఆఫర్లు మరియు ఉచిత స్థానిక క్లాసిఫైడ్స్'}
             </Text>
           </View>
         </View>
@@ -590,7 +590,7 @@ export default function OffersScreen({ route, navigation }: any) {
         >
           <Ionicons name="cart" size={16} color={activeTab === 'marketplace' ? '#059669' : '#6B7280'} />
           <Text style={[styles.tabText, activeTab === 'marketplace' && { color: '#059669', fontWeight: '800' }]}>
-            {language === 'en' ? 'Kurnool Bazaar' : 'కర్నూలు బజార్'}
+            {language === 'en' ? 'Local Classifieds' : 'స్థానిక క్లాసిఫైడ్స్'}
           </Text>
         </TouchableOpacity>
       </View>
@@ -1022,8 +1022,8 @@ export default function OffersScreen({ route, navigation }: any) {
                     : 'వ్యాపార ఆఫర్లు · దుకాణ నిబంధనలు వర్తిస్తాయి'))
                 : (language === 'en'
                   ? (disclaimerExpanded
-                    ? 'Kurnool Bazaar Safety: Direct local buy & sell. Inspect items in person before paying. Never send advance UPI payments to unknown parties.'
-                    : 'Kurnool Bazaar · Inspect before payment · No advance UPI')
+                    ? 'Local Classifieds Safety: Free local classifieds. Inspect items in person before paying. Kurnool One does not sell items or handle payments.'
+                    : 'Local Classifieds · Inspect in person · Free board')
                   : (disclaimerExpanded
                     ? 'కర్నూలు బజార్ భద్రత: వస్తువును నేరుగా పరిశీలించిన తర్వాతే చెల్లించండి. తెలియని వ్యక్తులకు ముందస్తు యూపీఐ చెల్లింపులు చేయవద్దు.'
                     : 'కర్నూలు బజార్ · ముందస్తు యూపీఐ వద్దు · పరిశీలించి కొనండి'))
@@ -1524,7 +1524,7 @@ export default function OffersScreen({ route, navigation }: any) {
                 {language === 'en' ? 'Sell an Item' : 'వస్తువును అమ్మండి'}
               </Text>
               <Text style={styles.postModalSub}>
-                {language === 'en' ? 'Post item for sale in Kurnool Bazaar' : 'కర్నూలు బజార్‌లో వస్తువును పోస్ట్ చేయండి'}
+                {language === 'en' ? 'Post item in Local Classifieds' : 'స్థానిక క్లాసిఫైడ్స్‌లో పోస్ట్ చేయండి'}
               </Text>
             </View>
             <TouchableOpacity

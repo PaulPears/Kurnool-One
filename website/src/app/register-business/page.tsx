@@ -1363,7 +1363,7 @@ export default function RegisterBusinessPage() {
             )}
           </div>
           <p className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3.5 py-2.5 leading-relaxed">
-            <strong>Important Notice:</strong> All Kurnool One paid listing plans must be purchased ONLY on the official Kurnool One website (kurnoolone.com) via Razorpay. Kurnool One is NOT responsible if any Partner or individual collects cash or direct UPI transfers in our name.
+            <strong>Important Notice:</strong> All Kurnool One paid listing plans must be purchased ONLY on the official Kurnool One website (kurnoolone.com) via our secure online checkout. Kurnool One is NOT responsible if any individual collects cash or direct UPI transfers in our name.
           </p>
         </div>
 
@@ -1387,7 +1387,7 @@ export default function RegisterBusinessPage() {
             <p className="text-xs text-slate-500 mt-1">
               {selectedPlanId === 'biz_free'
                 ? 'Free listing — instant activation with no payment required.'
-                : 'Secure payments via Razorpay (UPI, Credit/Debit Cards, NetBanking) • Final price, inclusive of taxes.'}
+                : 'Secure online payments (UPI, Credit/Debit Cards, NetBanking) • Final price, inclusive of taxes.'}
             </p>
           </div>
 

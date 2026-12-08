@@ -46,8 +46,8 @@ export default function PrivacyPolicyScreen({ navigation }: any) {
         </Text>
         <Text style={styles.lastUpdated}>
           {language === 'en'
-            ? 'Last Updated: December 2026 • Operated by M PAUL PEARS • Effective for Kurnool One Android App & KurnoolOne.com'
-            : 'చివరిగా నవీకరించబడింది: డిసెంబర్ 2026 • నిర్వాహకులు: M PAUL PEARS'}
+            ? 'Last Updated: December 2026 • Operated by Virtual Net Hub (Proprietor: M Paul Pears) • Udyam Reg: UDYAM-AP-07-0117005'
+            : 'చివరిగా నవీకరించబడింది: డిసెంబర్ 2026 • Virtual Net Hub (M Paul Pears)'}
         </Text>
 
         {/* Government Non-Affiliation Banner */}
@@ -59,8 +59,8 @@ export default function PrivacyPolicyScreen({ navigation }: any) {
             </Text>
             <Text style={styles.disclaimerText}>
               {language === 'en'
-                ? 'Kurnool One is an independent private digital city directory and community discovery platform operated by M PAUL PEARS. It is NOT affiliated with, authorized by, endorsed by, or in any way officially connected with the Government of Andhra Pradesh, Kurnool Municipal Corporation (KMC), or the District Collectorate of Kurnool.'
-                : 'కర్నూలు వన్ అనేది M PAUL PEARS నిర్వహించే స్వతంత్ర ప్రైవేట్ డిజిటల్ సిటీ డైరెక్టరీ. ఇది ఆంధ్రప్రదేశ్ ప్రభుత్వం లేదా కర్నూలు మున్సిపల్ కార్పొరేషన్‌తో ఎటువంటి అధికారిక సంబంధం కలిగి లేదు.'}
+                ? 'Kurnool One is an independent private digital city directory operated by Virtual Net Hub (Proprietor: M Paul Pears). It is NOT affiliated with, authorized by, endorsed by, or in any way officially connected with the Government of Andhra Pradesh, Kurnool Municipal Corporation (KMC), or the District Collectorate of Kurnool.'
+                : 'కర్నూలు వన్ అనేది Virtual Net Hub (M Paul Pears) నిర్వహించే స్వతంత్ర ప్రైవేట్ డిజిటల్ సిటీ డైరెక్టరీ. ఇది ఆంధ్రప్రదేశ్ ప్రభుత్వం లేదా కర్నూలు మున్సిపల్ కార్పొరేషన్‌తో ఎటువంటి అధికారిక సంబంధం కలిగి లేదు.'}
             </Text>
           </View>
         </View>
@@ -96,10 +96,10 @@ export default function PrivacyPolicyScreen({ navigation }: any) {
           <View style={styles.bulletItem}>
             <Text style={styles.bulletDot}>•</Text>
             <Text style={styles.bulletText}>
-              <Text style={{ fontWeight: '700' }}>{language === 'en' ? 'App Permissions, Push & Partner UPI: ' : 'యాప్ అనుమతులు, పుష్ & UPI: '}</Text>
+              <Text style={{ fontWeight: '700' }}>{language === 'en' ? 'App Permissions & Push Notifications: ' : 'యాప్ అనుమతులు & పుష్ నోటిఫికేషన్లు: '}</Text>
               {language === 'en'
-                ? 'Optional Camera/Gallery (uploading listing & bazaar photos), optional Push Notification token (Expo Push & Firebase Cloud Messaging for alerts), and optional Partner Program UPI ID (strictly for referral commission payouts). Kurnool One does NOT collect background GPS location.'
-                : 'ఫోటో అప్‌లోడ్ కోసం కెమెరా/గ్యాలరీ, అలర్ట్‌ల కోసం పుష్ నోటిఫికేషన్ టోకెన్ మరియు పార్ట్‌నర్ కమిషన్ చెల్లింపుల కోసం UPI ID మాత్రమే.'}
+                ? 'Optional Camera/Gallery (uploading listing & classifieds photos) and optional Push Notification token (Expo Push & Firebase Cloud Messaging for alerts). Kurnool One does NOT collect GPS location.'
+                : 'ఫోటో అప్‌లోడ్ కోసం కెమెరా/గ్యాలరీ మరియు అలర్ట్‌ల కోసం పుష్ నోటిఫికేషన్ టోకెన్ మాత్రమే. కర్నూలు వన్ GPS లొకేషన్‌ను సేకరించదు.'}
             </Text>
           </View>
         </View>
@@ -120,12 +120,12 @@ export default function PrivacyPolicyScreen({ navigation }: any) {
         {/* Section 2B: Third-Party Service Providers */}
         <View style={styles.section}>
           <Text style={styles.sectionHeading}>
-            {language === 'en' ? '2B. Third-Party Services (Firebase, Expo Push, AdMob & Razorpay)' : '2B. థర్డ్-పార్టీ సేవలు (Firebase, AdMob & Razorpay)'}
+            {language === 'en' ? '2B. Third-Party Services (Firebase, Expo Push, AdMob & Payment Gateways)' : '2B. థర్డ్-పార్టీ సేవలు (Firebase, AdMob & పేమెంట్ గేట్‌వే)'}
           </Text>
           <Text style={styles.bodyText}>
             {language === 'en'
-              ? '• Google Firebase (Auth, Firestore, Storage): Securely hosts accounts, listings, and uploaded photos over HTTPS.\n• Expo Push Service & Firebase Cloud Messaging: Delivers optional device push alerts using your push token.\n• Google AdMob (Android App): Displays ads using Android Advertising ID to keep the citizen directory free. You can limit ad personalization in Android Settings → Google → Ads.\n• Razorpay Software Pvt. Ltd. (KurnoolOne.com): Processes optional paid visibility plans on our website. Kurnool One never collects or stores card numbers, CVV, or UPI PINs.'
-              : 'కర్నూలు వన్ డేటా నిల్వ కోసం Google Firebase, నోటిఫికేషన్ల కోసం Expo/FCM, ప్రకటనల కోసం Google AdMob మరియు వెబ్‌సైట్ చెల్లింపుల కోసం Razorpay సేవలను ఉపయోగిస్తుంది.'}
+              ? '• Google Firebase (Auth, Firestore, Storage): Securely hosts accounts, listings, and uploaded photos over HTTPS.\n• Expo Push Service & Firebase Cloud Messaging: Delivers optional device push alerts using your push token.\n• Google AdMob (Android App): Displays ads using Android Advertising ID to keep the citizen directory free. You can limit ad personalization in Android Settings → Google → Ads.\n• RBI-Regulated Payment Gateway Partners (KurnoolOne.com): Processes optional paid digital listing plans on our website. Kurnool One never collects or stores card numbers, CVV, or UPI PINs.'
+              : 'కర్నూలు వన్ డేటా నిల్వ కోసం Google Firebase, నోటిఫికేషన్ల కోసం Expo/FCM, ప్రకటనల కోసం Google AdMob మరియు వెబ్‌సైట్ చెల్లింపుల కోసం RBI-నియంత్రిత పేమెంట్ గేట్‌వే సేవలను ఉపయోగిస్తుంది.'}
           </Text>
         </View>
 
@@ -148,7 +148,7 @@ export default function PrivacyPolicyScreen({ navigation }: any) {
           </Text>
           <Text style={styles.bodyText}>
             {language === 'en'
-              ? 'Under India’s DPDP Act 2023 (for users aged 18+), you have the right to access/correct data, withdraw consent, nominate a representative, and permanently erase your account. Statutory payment invoices & partner payout ledgers are retained only as required by Indian tax law:'
+              ? 'Under India’s DPDP Act 2023 (for users aged 18+), you have the right to access/correct data, withdraw consent, nominate a representative, and permanently erase your account. Statutory payment invoices are retained only as required by Indian tax law:'
               : 'భారత DPDP చట్టం 2023 ప్రకారం, మీ వ్యక్తిగత డేటాను సవరించుకునే, సమ్మతిని ఉపసంహరించుకునే మరియు ఎప్పుడైనా పూర్తిగా తొలగించుకునే హక్కు మీకు ఉంది:'}
           </Text>
           <View style={styles.bulletItem}>
@@ -180,10 +180,11 @@ export default function PrivacyPolicyScreen({ navigation }: any) {
               : 'గోప్యతా సమస్యలు లేదా ప్రశ్నల కోసం సంప్రదించండి:'}
           </Text>
           <Text style={[styles.bodyText, { marginTop: 6, fontWeight: '700', color: '#1E293B' }]}>
-            M PAUL PEARS — Resident Grievance Officer, Kurnool One
+            M Paul Pears — Proprietor &amp; Resident Grievance Officer, Virtual Net Hub (Kurnool One)
           </Text>
+          <Text style={styles.bodyText}>Udyam Reg: UDYAM-AP-07-0117005</Text>
           <Text style={styles.bodyText}>Email: kurnoolone1@gmail.com</Text>
-          <Text style={styles.bodyText}>Address: 44-72-A2, Prakash Nagar, Kurnool, Andhra Pradesh – 518004</Text>
+          <Text style={styles.bodyText}>Address: 44-72-A2, Cross Road 3, Prakash Nagar, Kurnool, Andhra Pradesh – 518004</Text>
           <Text style={styles.bodyText}>Response SLA: Acknowledged within 24 hours, resolved within 15 days (IT Rules 2021).</Text>
         </View>
       </ScrollView>

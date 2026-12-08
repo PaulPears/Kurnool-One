@@ -261,7 +261,7 @@ export default function ProfessionalDashboardPage() {
     e.preventDefault();
     if (!profile || !prodTitle.trim() || !prodPrice.trim()) return;
     if (!isProPaidActive) {
-      alert('Upgrade to Standard Pro or Elite Pro to list items on Kurnool Bazaar.');
+      alert('Upgrade to Standard Pro or Elite Pro to list items in Local Classifieds.');
       return;
     }
     if (myProducts.length >= proBazaarLimit) {
@@ -308,7 +308,7 @@ export default function ProfessionalDashboardPage() {
   };
 
   const handleDeleteProProduct = async (itemId: string) => {
-    if (!confirm('Remove this item from Kurnool Bazaar?')) return;
+    if (!confirm('Remove this item from Local Classifieds?')) return;
     try {
       await deleteMarketplaceItem(itemId);
       setMyProducts((prev) => prev.filter((p) => p.id !== itemId));
@@ -1282,12 +1282,12 @@ export default function ProfessionalDashboardPage() {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
             <div className="lg:col-span-5 bg-white rounded-3xl border border-slate-200 p-6 shadow-sm space-y-4">
               <div className="flex items-center justify-between">
-                <h2 className="text-lg font-black text-slate-900">Sell on Kurnool Bazaar</h2>
+                <h2 className="text-lg font-black text-slate-900">Post in Local Classifieds</h2>
                 <span className="text-xs font-bold text-teal-700 bg-teal-50 px-2.5 py-1 rounded-full">{myProducts.length} / {proBazaarLimit}</span>
               </div>
               {!isProPaidActive ? (
                 <div className="p-5 rounded-2xl bg-amber-50 border border-amber-200 space-y-3">
-                  <p className="text-xs font-bold text-amber-900">Upgrade to Standard Pro (15 items) or Elite Pro (50 items) to sell tools/products on Kurnool Bazaar.</p>
+                  <p className="text-xs font-bold text-amber-900">Upgrade to Standard Pro (15 items) or Elite Pro (50 items) to post items in Local Classifieds.</p>
                   <button onClick={() => setActiveTab('plan')} className="px-4 py-2 rounded-xl bg-amber-600 text-white font-bold text-xs cursor-pointer">View Plans →</button>
                 </div>
               ) : (

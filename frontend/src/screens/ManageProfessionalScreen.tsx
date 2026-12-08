@@ -416,7 +416,7 @@ export default function ManageProfessionalScreen({ navigation, route }: any) {
         proName: profile.fullName,
       });
 
-      Alert.alert('Item Published!', 'Your offering is now listed in Kurnool Bazaar.');
+      Alert.alert('Item Published!', 'Your listing is now visible in Local Classifieds.');
       setBazaarTitle('');
       setBazaarPrice('');
       setBazaarDescription('');
@@ -443,7 +443,7 @@ export default function ManageProfessionalScreen({ navigation, route }: any) {
   };
 
   const handleDeleteBazaarItem = (id: string) => {
-    Alert.alert('Delete Listing', 'Remove this listing from Kurnool Bazaar?', [
+    Alert.alert('Delete Listing', 'Remove this listing from Local Classifieds?', [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Delete',
@@ -936,7 +936,7 @@ export default function ManageProfessionalScreen({ navigation, route }: any) {
               Alert.alert(
                 language === 'en' ? 'Standard & Elite Account Feature' : 'ప్రో ప్రొడక్ట్ ఫీచర్',
                 language === 'en'
-                  ? 'Listing products, tools, or equipment in Kurnool Bazaar is included with Standard Pro (up to 15 items) and Elite Pro (up to 50 items) accounts. Listing tiers cannot be purchased inside this app — any active tier on your account syncs here automatically.'
+                  ? 'Listing items in Local Classifieds is included with Standard Pro (up to 15 items) and Elite Pro (up to 50 items) accounts. Listing tiers cannot be purchased inside this app — any active tier on your account syncs here automatically.'
                   : 'కర్నూలు బజార్‌లో ఉత్పత్తుల జాబితా స్టాండర్డ్ ప్రో మరియు ఎలైట్ ప్రో ఖాతాలకు అందుబాటులో ఉంటుంది. ఈ యాప్‌లో ప్లాన్‌లు కొనుగోలు చేయలేరు — మీ ఖాతాలోని యాక్టివ్ ప్లాన్ ఆటోమేటిక్‌గా సింక్ అవుతుంది.',
                 [{ text: 'OK', style: 'cancel' }]
               );
@@ -957,7 +957,7 @@ export default function ManageProfessionalScreen({ navigation, route }: any) {
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
               <Ionicons name="cart" size={18} color="#A7F3D0" />
               <Text style={[styles.offerCtaTitle, { color: '#FFFFFF', flexShrink: 1 }]} numberOfLines={1}>
-                {language === 'en' ? 'Sell on Kurnool Bazaar' : 'కర్నూలు బజార్‌లో అమ్మండి'}
+                {language === 'en' ? 'Post in Local Classifieds' : 'స్థానిక క్లాసిఫైడ్స్‌లో పోస్ట్ చేయండి'}
               </Text>
               {!planMeta.isPaidActive && (
                 <View style={{ backgroundColor: 'rgba(0,0,0,0.28)', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6 }}>
@@ -967,7 +967,7 @@ export default function ManageProfessionalScreen({ navigation, route }: any) {
             </View>
             <Text style={[styles.offerCtaSub, { color: '#D1FAE5' }]}>
               {planMeta.isPaidActive
-                ? `List up to ${planMeta.maxProducts} products/tools in Kurnool Bazaar (${myBazaarItems.length} listed).`
+                ? `List up to ${planMeta.maxProducts} items in Local Classifieds (${myBazaarItems.length} listed).`
                 : 'Sell tools, equipment, spare parts, or products to citizens across Kurnool.'}
             </Text>
           </View>
@@ -1675,7 +1675,7 @@ export default function ManageProfessionalScreen({ navigation, route }: any) {
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
               <View>
                 <Text style={styles.modalTitle}>📦 List Service / Tool Item</Text>
-                <Text style={{ fontSize: 11, color: '#64748B' }}>Showcase products, spares, or packages in Kurnool Bazaar</Text>
+                <Text style={{ fontSize: 11, color: '#64748B' }}>Showcase items or packages in Local Classifieds</Text>
               </View>
               <TouchableOpacity onPress={() => setBazaarModalVisible(false)}>
                 <Ionicons name="close" size={24} color="#64748B" />
@@ -1748,7 +1748,7 @@ export default function ManageProfessionalScreen({ navigation, route }: any) {
                 {publishingBazaar ? (
                   <ActivityIndicator color="#FFFFFF" />
                 ) : (
-                  <Text style={styles.saveBtnText}>Publish to Kurnool Bazaar</Text>
+                  <Text style={styles.saveBtnText}>Publish to Local Classifieds</Text>
                 )}
               </TouchableOpacity>
             </ScrollView>

@@ -1,9 +1,9 @@
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: 'Houses & Rooms for Rent in Kurnool | Kurnool One',
+  title: 'To-Let & Rent Houses in Kurnool | Kurnool One',
   description:
-    'Find 1BHK, 2BHK, 3BHK houses, portions, flats, PGs, and commercial shops for rent in Kurnool directly from owners with zero brokerage.',
+    'Free To-Let board for 1BHK, 2BHK, 3BHK houses, portions, flats, PGs, and commercial shops in Kurnool. Direct owner contact — Kurnool One does not collect rent or deposits.',
   alternates: {
     canonical: 'https://kurnoolone.com/rent',
   },

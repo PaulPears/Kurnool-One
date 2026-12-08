@@ -74,7 +74,7 @@ export default function Footer() {
                 </Link>{' '}
                 •{' '}
                 <Link href="/offers?tab=bazaar" className="text-emerald-700 hover:underline font-semibold">
-                  Community Notices
+                  Local Classifieds
                 </Link>
               </li>
             </ul>

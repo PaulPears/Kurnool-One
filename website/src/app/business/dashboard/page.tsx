@@ -402,7 +402,7 @@ export default function BusinessDashboardPage() {
     e.preventDefault();
     if (!selectedBiz || !prodTitle.trim() || !prodPrice.trim()) return;
     if (!isBizPaidActive) {
-      alert('Upgrade to Standard or Featured plan to list products on Kurnool Bazaar.');
+      alert('Upgrade to Standard or Featured plan to list items in Local Classifieds.');
       return;
     }
     if (myProducts.length >= bazaarProductLimit) {
@@ -449,7 +449,7 @@ export default function BusinessDashboardPage() {
   };
 
   const handleDeleteBazaarProduct = async (itemId: string) => {
-    if (!confirm('Remove this product from Kurnool Bazaar?')) return;
+    if (!confirm('Remove this item from Local Classifieds?')) return;
     try {
       await deleteMarketplaceItem(itemId);
       setMyProducts((prev) => prev.filter((p) => p.id !== itemId));
@@ -1355,7 +1355,7 @@ export default function BusinessDashboardPage() {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
             <div className="lg:col-span-5 bg-white rounded-3xl border border-slate-200 p-6 shadow-sm space-y-4">
               <div className="flex items-center justify-between">
-                <h2 className="text-lg font-black text-slate-900">Sell on Kurnool Bazaar</h2>
+                <h2 className="text-lg font-black text-slate-900">Post in Local Classifieds</h2>
                 <span className="text-xs font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full">
                   {myProducts.length} / {bazaarProductLimit}
                 </span>
@@ -1363,7 +1363,7 @@ export default function BusinessDashboardPage() {
 
               {!isBizPaidActive ? (
                 <div className="p-5 rounded-2xl bg-amber-50 border border-amber-200 space-y-3">
-                  <p className="text-xs font-bold text-amber-900">Upgrade to Standard (15 items) or Featured (50 items) to sell products on Kurnool Bazaar.</p>
+                  <p className="text-xs font-bold text-amber-900">Upgrade to Standard (15 items) or Featured (50 items) to post items in Local Classifieds.</p>
                   <button
                     onClick={() => setActiveTab('plan')}
                     className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs cursor-pointer"

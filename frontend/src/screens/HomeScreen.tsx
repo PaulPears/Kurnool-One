@@ -629,7 +629,7 @@ export default function HomeScreen({ navigation }: any) {
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
               <Ionicons name="cart" size={20} color="#059669" />
               <Text style={{ fontSize: 16, fontWeight: '900', color: '#111827' }}>
-                {language === 'en' ? 'Community Notices' : 'కమ్యూనిటీ ప్రకటనలు'}
+                {language === 'en' ? 'Local Classifieds' : 'స్థానిక క్లాసిఫైడ్స్'}
               </Text>
             </View>
             <TouchableOpacity
@@ -722,7 +722,7 @@ export default function HomeScreen({ navigation }: any) {
               }}
             >
               <Text style={{ color: '#065F46', fontWeight: '800', fontSize: 13 }}>
-                {language === 'en' ? 'Explore Kurnool Bazaar →' : 'కర్నూలు బజార్‌లో మరిన్ని వస్తువులు చూడండి →'}
+                {language === 'en' ? 'Explore Local Classifieds →' : 'స్థానిక క్లాసిఫైడ్స్ చూడండి →'}
               </Text>
             </TouchableOpacity>
             </>
@@ -745,7 +745,7 @@ export default function HomeScreen({ navigation }: any) {
             >
               <View style={{ flex: 1, paddingRight: 10 }}>
                 <Text style={{ fontSize: 13, fontWeight: '800', color: '#065F46' }}>
-                  {language === 'en' ? 'Community Notices' : 'కమ్యూనిటీ ప్రకటనలు'}
+                  {language === 'en' ? 'Local Classifieds' : 'స్థానిక క్లాసిఫైడ్స్'}
                 </Text>
                 <Text style={{ fontSize: 11, color: '#047857', marginTop: 2 }}>
                   {language === 'en'
@@ -891,7 +891,7 @@ export default function HomeScreen({ navigation }: any) {
                 <Image source={require('../../assets/logo.png')} style={{ width: 36, height: 36, borderRadius: 8 }} />
                 <View>
                   <Text style={{ fontSize: 18, fontWeight: '900', color: '#1D4ED8' }}>Kurnool One</Text>
-                  <Text style={{ fontSize: 11, color: '#64748B' }}>Smart City Directory</Text>
+                  <Text style={{ fontSize: 11, color: '#64748B' }}>Local City Directory</Text>
                 </View>
               </View>
               <TouchableOpacity onPress={() => setShowMenuDrawer(false)} style={{ padding: 4 }}>
@@ -906,10 +906,9 @@ export default function HomeScreen({ navigation }: any) {
                 { icon: 'storefront-outline', label: language === 'en' ? 'Business Directory' : 'దుకాణాల డైరెక్టరీ', screen: 'Directory', params: { initialTab: 'businesses' } },
                 { icon: 'construct-outline', label: language === 'en' ? 'Professionals' : 'వృత్తి నిపుణులు', screen: 'Directory', params: { initialTab: 'professionals' } },
                 { icon: 'flame-outline', label: language === 'en' ? 'Hot Deals & Offers' : 'హాట్ డీల్స్ & ఆఫర్లు', screen: 'Offers', params: { initialTab: 'offers' } },
-                { icon: 'cart-outline', label: language === 'en' ? 'Community Notices' : 'కమ్యూనిటీ ప్రకటనలు', screen: 'Offers', params: { initialTab: 'marketplace' } },
-                { icon: 'key-outline', label: language === 'en' ? 'House Rentals (TO-LET)' : 'ఇంటి అద్దెలు (TO-LET)', screen: 'HouseRent' },
+                { icon: 'cart-outline', label: language === 'en' ? 'Local Classifieds' : 'స్థానిక క్లాసిఫైడ్స్', screen: 'Offers', params: { initialTab: 'marketplace' } },
+                { icon: 'key-outline', label: language === 'en' ? 'To-Let / Rent Houses' : 'టూ-లెట్ / అద్దె ఇళ్ళు', screen: 'HouseRent' },
                 { icon: 'compass-outline', label: language === 'en' ? 'Explore & Heritage Spots' : 'దర్శనీయ స్థలాలు', screen: 'Explore' },
-                { icon: 'sparkles-outline', label: language === 'en' ? '🤝 Kurnool One Partner (Earn Money)' : '🤝 కర్నూలు వన్ పార్ట్‌నర్ (ఆదాయం)', screen: 'PartnerProgram' },
                 { icon: 'newspaper-outline', label: language === 'en' ? 'City Updates & Events' : 'నగర విశేషాలు', screen: 'News' },
                 { icon: 'business-outline', label: language === 'en' ? 'Merchant Portal (My Shop)' : 'వ్యాపార పోర్టల్', screen: 'ManageBusiness' },
                 { icon: 'construct-outline', label: language === 'en' ? 'Professional Portal (My Services)' : 'వృత్తి నిపుణుల పోర్టల్', screen: 'ManageProfessional' },

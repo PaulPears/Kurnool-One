@@ -52,10 +52,10 @@ export default function PrivacyPolicyPage() {
             </p>
             <ul className="list-disc pl-5 space-y-2 text-xs text-slate-600 leading-relaxed">
               <li>
-                <strong>Account &amp; Identity Data:</strong> Google Sign-In profile (name, email address, profile photo) or Email/Password credentials, voluntarily entered contact mobile numbers (for listings, inquiries, or partner profiles), and optional <strong>Partner Program UPI ID</strong> (used strictly for verified commission payouts).
+                <strong>Account &amp; Identity Data:</strong> Google Sign-In profile (name, email address, profile photo) or Email/Password credentials, and voluntarily entered contact mobile numbers (for listings and inquiries).
               </li>
               <li>
-                <strong>Public Directory &amp; Community Submissions:</strong> Storefront names, trade categories, operating hours, addresses, photos, service areas, consultation rates, offers, Kurnool Bazaar classifieds, rental listings, and city update submissions you choose to publish.
+                <strong>Public Directory &amp; Community Submissions:</strong> Storefront names, trade categories, operating hours, addresses, photos, service areas, consultation rates, local offers, free Local Classifieds, To-Let posts, and city update submissions you choose to publish.
               </li>
               <li>
                 <strong>Mobile App Device &amp; Permission Data (Android App):</strong> Optional <strong>Camera &amp; Photo Library</strong> access (only when you choose to upload photos), <strong>Push Notification Token</strong> (`expoPushToken` via Firebase Cloud Messaging &amp; Expo Push Service for alerts and announcements), Android Advertising ID (via Google AdMob), and anonymous crash diagnostics. Kurnool One does <strong>not</strong> track background GPS location.
@@ -104,7 +104,7 @@ export default function PrivacyPolicyPage() {
             <ul className="list-disc pl-5 space-y-1.5 text-xs text-slate-600 leading-relaxed">
               <li><strong>In-App Instant Erasure:</strong> <code>Profile &gt; Settings &gt; Delete Account &amp; Erase All Data</code> (permanently deletes your Firebase Auth login, profile, and listings immediately).</li>
               <li><strong>Public Web Portal:</strong> Via <Link href="/delete-account" className="text-blue-600 font-bold hover:underline">kurnoolone.com/delete-account</Link> (signed-in users can erase immediately; unauthenticated requests are verified and permanently purged within 7–30 days).</li>
-              <li><strong>Statutory Exception:</strong> Subscription payment invoices (<code>payments</code>, <code>subscriptions</code>) and Partner payout ledgers (<code>partner_ledger</code>) are retained solely as required by Indian tax, accounting, and audit regulations.</li>
+              <li><strong>Statutory Exception:</strong> Digital listing payment invoices (<code>payments</code>, <code>subscriptions</code>) are retained solely as required by Indian tax, accounting, and audit regulations.</li>
             </ul>
           </section>
 
@@ -122,7 +122,7 @@ export default function PrivacyPolicyPage() {
                 <strong>Google AdMob (Android App Only):</strong> Serves in-app advertisements and may process Android Advertising ID and device diagnostics under Google’s Privacy Policy.
               </li>
               <li>
-                <strong>Razorpay Software Pvt. Ltd. (Website Subscriptions):</strong> Processes paid business and professional listing subscriptions securely on KurnoolOne.com. Kurnool One never collects or stores your card numbers, CVV, or UPI PINs.
+                <strong>RBI-Regulated Payment Gateway Partners (Website Listing Plans):</strong> Processes paid business and professional digital listing plans securely on KurnoolOne.com. Kurnool One never collects or stores your card numbers, CVV, or UPI PINs.
               </li>
             </ul>
           </section>
@@ -131,9 +131,9 @@ export default function PrivacyPolicyPage() {
           <section className="space-y-3 border-t border-slate-100 pt-6">
             <h2 className="text-base font-bold text-slate-900">6. Grievance Officer (IT Rules 2021 &amp; DPDP Act 2023)</h2>
             <div className="text-xs text-slate-600 space-y-1 bg-slate-50 p-4 rounded-xl border border-slate-200">
-              <p><strong>Officer:</strong> M PAUL PEARS (Resident Grievance Officer)</p>
-              <p><strong>Entity:</strong> Kurnool One Platform (Operated by M PAUL PEARS)</p>
-              <p><strong>Address:</strong> 44-72-A2, Prakash Nagar, Kurnool, Andhra Pradesh – 518004, India</p>
+              <p><strong>Officer:</strong> M Paul Pears (Proprietor &amp; Resident Grievance Officer)</p>
+              <p><strong>Entity:</strong> Virtual Net Hub (Kurnool One) • Udyam Reg: UDYAM-AP-07-0117005</p>
+              <p><strong>Address:</strong> 44-72-A2, Cross Road 3, Prakash Nagar, Kurnool, Andhra Pradesh – 518004, India</p>
               <p><strong>Email:</strong> <a href="mailto:kurnoolone1@gmail.com" className="text-blue-600 hover:underline">kurnoolone1@gmail.com</a></p>
               <p><strong>Response SLA:</strong> Acknowledged within 24 hours, resolved within 15 days.</p>
             </div>

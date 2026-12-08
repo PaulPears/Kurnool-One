@@ -97,12 +97,12 @@ export default function DisclaimerScreen({ navigation }: any) {
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 }}>
             <Ionicons name="pricetags" size={18} color="#059669" />
             <Text style={[styles.sectionHeading, { marginBottom: 0 }]}>
-              {language === 'en' ? '4. Free Community Notice Board & To-Let Board' : '4. ఉచిత కమ్యూనిటీ నోటీస్ బోర్డ్ & టూ-లెట్ బోర్డ్'}
+              {language === 'en' ? '4. Free Local Classifieds & To-Let Board' : '4. ఉచిత స్థానిక క్లాసిఫైడ్స్ & టూ-లెట్ బోర్డ్'}
             </Text>
           </View>
           <Text style={styles.bodyText}>
             {language === 'en'
-              ? 'The Kurnool One Community Notice Board and To-Let Board are free boards for Kurnool residents. Kurnool One does not sell listed items, hold item prices or rent deposits, or charge brokerage. Always meet in person and verify directly.'
+              ? 'The Kurnool One Local Classifieds and To-Let Board are free boards for Kurnool residents. Kurnool One does not sell listed items, hold item prices or rent deposits, or charge brokerage. Always meet in person and verify directly.'
               : 'సెకండ్ హ్యాండ్ వస్తువుల కొనుగోలుకు ముందు వస్తువును ప్రత్యక్షంగా పరిశీలించండి. అడ్వాన్స్ ఆన్‌లైన్ పేమెంట్లు చేయవద్దు.'}
           </Text>
         </View>
