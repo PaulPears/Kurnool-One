@@ -1166,17 +1166,27 @@ export const fetchProfessionals = async (category?: string, searchQuery?: string
     if (category && category !== 'all') {
       const catObj = PROFESSIONAL_CATEGORIES.find(c => c.id === category);
       const matchName = catObj ? catObj.name_en.toLowerCase() : category.toLowerCase();
-      list = list.filter(p => p.category.toLowerCase().includes(matchName) || (p.categoryName_te && p.categoryName_te.includes(category)));
+      list = list.filter(p => {
+        const pCat = String(p.category || '').toLowerCase();
+        return p.category === category || pCat.includes(matchName) || Boolean(p.categoryName_te && p.categoryName_te.includes(category));
+      });
     }
 
     if (searchQuery) {
       const qLower = searchQuery.toLowerCase();
-      list = list.filter(p =>
-        p.fullName.toLowerCase().includes(qLower) ||
-        p.category.toLowerCase().includes(qLower) ||
-        (p.categoryName_te && p.categoryName_te.includes(searchQuery)) ||
-        p.serviceAreas.some(a => a.toLowerCase().includes(qLower))
-      );
+      list = list.filter(p => {
+        const areas = Array.isArray(p.serviceAreas)
+          ? p.serviceAreas
+          : typeof p.serviceAreas === 'string'
+            ? [p.serviceAreas]
+            : [];
+        return (
+          String(p.fullName || '').toLowerCase().includes(qLower) ||
+          String(p.category || '').toLowerCase().includes(qLower) ||
+          Boolean(p.categoryName_te && p.categoryName_te.includes(searchQuery)) ||
+          areas.some(a => String(a || '').toLowerCase().includes(qLower))
+        );
+      });
     }
     return sortListingsByTierAndRecency(list);
   } catch {
@@ -2005,7 +2015,7 @@ export const BUSINESS_PRICING_PLANS: PricingPlan[] = [
       '☑️ Blue Tick Badge & Priority Ranking above Free',
       'Direct Call, WhatsApp Chat & Google Maps directions',
       'Post Hot Deals & Offers (up to 3 active)',
-      'List up to 15 Store Products in Kurnool Bazaar',
+      'List up to 15 Store Products in Local Classifieds',
       'Logo, cover photo & Call/WhatsApp inquiry log',
     ],
   },
@@ -2020,7 +2030,7 @@ export const BUSINESS_PRICING_PLANS: PricingPlan[] = [
       '👑 Gold Crown + Homepage "Featured in Kurnool" placement',
       'Top priority category ranking for 1 Full Year',
       'Unlimited Hot Deals & Offers publishing',
-      'List up to 50 Store Products in Kurnool Bazaar',
+      'List up to 50 Store Products in Local Classifieds',
       'Complete 10-photo storefront gallery & full analytics',
     ],
   },
@@ -2053,7 +2063,7 @@ export const PROFESSIONAL_PRICING_PLANS: PricingPlan[] = [
       '☑️ Blue Tick Badge & Priority Ranking above Free',
       'Direct 1-tap Call & WhatsApp inquiry buttons',
       'Post Service Offers & Discounts (up to 3 active)',
-      'List up to 15 Products / Tools in Kurnool Bazaar',
+      'List up to 15 Products / Tools in Local Classifieds',
       'Call/WhatsApp inquiry log & review ratings dashboard',
     ],
   },

@@ -143,7 +143,7 @@ export interface ProfessionalItem {
     saturday?: DayOperatingHours;
     sunday?: DayOperatingHours;
   };
-  status: 'active' | 'pending' | 'suspended';
+  status: 'active' | 'pending' | 'pending_approval' | 'suspended';
 }
 
 export interface ProfessionalCategory {
@@ -1079,6 +1079,8 @@ export const recordCustomerLead = async (lead: CustomerLeadData): Promise<void> 
           body,
           read: false,
           type: 'lead',
+          actorId: lead.citizenUid,
+          actionType: lead.actionType,
           targetId: lead.targetId,
           createdAt: serverTimestamp(),
         });
@@ -1470,8 +1472,8 @@ export const registerProfessional = async (
   const coll = collection(db, 'professionals');
   const payload = sanitizeFirestoreData({
     ...data,
-    ratingAvg: 5.0,
-    ratingCount: 1,
+    ratingAvg: 0,
+    ratingCount: 0,
     verifiedProfessional: data.verifiedProfessional ?? false,
     status: data.status || 'active',
     createdAt: serverTimestamp(),
@@ -1528,7 +1530,7 @@ export const updateProfessionalProfile = async (
 ): Promise<void> => {
   const docRef = doc(db, 'professionals', proId);
   await updateDoc(docRef, {
-    ...updates,
+    ...sanitizeFirestoreData(updates),
     updatedAt: serverTimestamp(),
   });
 };
@@ -1605,7 +1607,7 @@ export const BUSINESS_PRICING_PLANS: PricingPlan[] = [
       'Blue Tick Badge & Priority Ranking above Free',
       'Direct Call, WhatsApp Chat & Google Maps directions',
       'Post Hot Deals & Offers (up to 3 active)',
-      'List up to 15 Store Products in Kurnool Bazaar',
+      'List up to 15 Store Products in Local Classifieds',
       'Logo, cover photo & Call/WhatsApp inquiry log',
     ],
   },
@@ -1620,7 +1622,7 @@ export const BUSINESS_PRICING_PLANS: PricingPlan[] = [
       'Gold Crown + Homepage "Featured in Kurnool" placement',
       'Top priority category ranking for 1 Full Year',
       'Unlimited Hot Deals & Offers publishing',
-      'List up to 50 Store Products in Kurnool Bazaar',
+      'List up to 50 Store Products in Local Classifieds',
       'Complete 10-photo storefront gallery & full analytics',
     ],
   },
@@ -1653,7 +1655,7 @@ export const PROFESSIONAL_PRICING_PLANS: PricingPlan[] = [
       'Blue Tick Badge & Priority Ranking above Free',
       'Direct 1-tap Call & WhatsApp inquiry buttons',
       'Post Service Offers & Discounts (up to 3 active)',
-      'List up to 15 Products / Tools in Kurnool Bazaar',
+      'List up to 15 Products / Tools in Local Classifieds',
       'Call/WhatsApp inquiry log & review ratings dashboard',
     ],
   },

@@ -55,7 +55,6 @@ const linking = {
       ManageProfessional: 'manage-professional',
       News: 'news',
       HouseRent: 'rent',
-      PartnerProgram: 'partner',
       Notifications: 'notifications',
       PrivacyPolicy: 'privacy',
       Terms: 'terms',

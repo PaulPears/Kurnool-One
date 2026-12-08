@@ -176,8 +176,9 @@ export default function BusinessDetailScreen({ route, navigation }: any) {
       Linking.openURL(`tel:${business.phone}`).catch(() => { });
     } else if (action === 'whatsapp' && (business.whatsapp || business.phone)) {
       const clean = (business.whatsapp || business.phone).replace(/[^0-9]/g, '');
-      const waNumber = clean.startsWith('91') ? clean : `91${clean}`;
-      Linking.openURL(`https://wa.me/${waNumber}?text=Hello ${business.name_en}, I found your listing on Kurnool One.`).catch(() => { });
+      const waNumber = clean.length === 12 && clean.startsWith('91') ? clean : `91${clean.slice(-10)}`;
+      const msg = encodeURIComponent(`Hello ${business.name_en || ''}, I found your listing on Kurnool One.`);
+      Linking.openURL(`https://wa.me/${waNumber}?text=${msg}`).catch(() => { });
     }
   };
 
@@ -226,7 +227,7 @@ export default function BusinessDetailScreen({ route, navigation }: any) {
     if (!user) {
       Alert.alert('Sign in required', 'Please sign in to rate and review this business.', [
         { text: 'Cancel', style: 'cancel' },
-        { text: 'Sign In', onPress: () => navigation.navigate('MobileFirebaseLogin') },
+        { text: 'Sign In', onPress: () => { setReviewModalVisible(false); navigation.navigate('MobileFirebaseLogin'); } },
       ]);
       return;
     }

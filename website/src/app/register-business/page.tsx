@@ -400,7 +400,7 @@ export default function RegisterBusinessPage() {
         coverImage: bannerUploadedUrl || thumbUrl,
         amenities: [...selectedAmenities, ...customFeatures],
         customFeatures,
-        planId: selectedPlanId === 'biz_premium' ? 'yearly' : selectedPlanId === 'biz_standard' ? 'half_yearly' : 'free',
+        planId: 'free',
         paymentStatus: selectedPlanId === 'biz_free' ? 'free' : 'unpaid',
         status: selectedPlanId === 'biz_free' ? 'published' : 'pending_approval',
         tier: 'free',

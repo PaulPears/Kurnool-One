@@ -85,9 +85,9 @@ export default function SearchScreen({ navigation }: any) {
         ]);
         const allPlaces = [...places, ...worship];
         const matchedPlaces = allPlaces.filter(pl =>
-          pl.name_en.toLowerCase().includes(qLower) ||
+          (pl.name_en || '').toLowerCase().includes(qLower) ||
           pl.name_te?.includes(text) ||
-          pl.description_en.toLowerCase().includes(qLower)
+          (pl.description_en || '').toLowerCase().includes(qLower)
         );
         matchedPlaces.forEach(pl => {
           combined.push({

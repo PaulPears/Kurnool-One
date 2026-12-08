@@ -1244,7 +1244,7 @@ export default function OffersPage() {
                       href={`https://wa.me/${formatWaNumber(
                         selectedItem.sellerWhatsapp || selectedItem.sellerPhone
                       )}?text=${encodeURIComponent(
-                        `Hi, I saw your "${selectedItem.title_en}" (${selectedItem.price}) on Kurnool One Bazaar. Is it still available?`
+                        `Hi, I saw your "${selectedItem.title_en}" (${selectedItem.price}) on Kurnool One Local Classifieds. Is it still available?`
                       )}`}
                       target="_blank"
                       rel="noopener noreferrer"

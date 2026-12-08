@@ -147,7 +147,7 @@ export default function HouseRentScreen({ navigation }: any) {
     try {
       const appUrl = 'https://play.google.com/store/apps/details?id=com.kurnoolone';
       await Share.share({
-        message: `🏠 *TO-LET in Kurnool: ${item.title_en}*\n💰 Rent: ₹${item.monthlyRent.toLocaleString('en-IN')}/month\n📍 Location: ${item.area}\n🏷️ ${item.bhk} • ${item.tenantPreference}\n📞 Contact Owner: ${item.ownerPhone}\n\nExplore more rental houses on Kurnool One App:\n👉 ${appUrl}`,
+        message: `🏠 *TO-LET in Kurnool: ${item.title_en}*\n💰 Rent: ₹${Number(item.monthlyRent || 0).toLocaleString('en-IN')}/month\n📍 Location: ${item.area}\n🏷️ ${item.bhk} • ${item.tenantPreference}\n📞 Contact Owner: ${item.ownerPhone}\n\nExplore more rental houses on Kurnool One App:\n👉 ${appUrl}`,
       });
     } catch { }
   };
@@ -457,7 +457,7 @@ export default function HouseRentScreen({ navigation }: any) {
                   {/* Rent Badge */}
                   <View style={styles.gridPriceBadge}>
                     <Text style={styles.gridPriceBadgeText}>
-                      ₹{item.monthlyRent.toLocaleString('en-IN')}/mo
+                      ₹{Number(item.monthlyRent || 0).toLocaleString('en-IN')}/mo
                     </Text>
                   </View>
                   {/* BHK Pill */}
@@ -539,7 +539,7 @@ export default function HouseRentScreen({ navigation }: any) {
                       showsHorizontalScrollIndicator={false}
                       onMomentumScrollEnd={(e) => {
                         const width = e.nativeEvent.layoutMeasurement.width;
-                        const idx = Math.round(e.nativeEvent.contentOffset.x / width);
+                        const idx = width > 0 ? Math.round(e.nativeEvent.contentOffset.x / width) : 0;
                         setActiveSwipeIdx(idx);
                       }}
                     >

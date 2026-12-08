@@ -857,7 +857,7 @@ export default function OffersScreen({ route, navigation }: any) {
           columnWrapperStyle={{ justifyContent: 'space-between', marginBottom: 12 }}
           contentContainerStyle={{ padding: 12, paddingBottom: 40 }}
           showsVerticalScrollIndicator={false}
-          refreshControl={<RefreshControl refreshing={loading} onRefresh={loadData} colors={['#059669']} />}
+          refreshControl={<RefreshControl refreshing={loading} onRefresh={() => loadData(true)} colors={['#059669']} />}
           ListHeaderComponent={null}
           ListEmptyComponent={
             <View style={styles.emptyContainer}>
@@ -1038,62 +1038,6 @@ export default function OffersScreen({ route, navigation }: any) {
       <View style={{ alignItems: 'center', backgroundColor: '#FFFFFF', borderTopWidth: 1, borderTopColor: '#F3F4F6', paddingVertical: 4 }}>
         <SafeBannerAd unitId={BANNER_AD_UNIT} />
       </View>
-      {/* Full-Screen Image Viewer Modal */}
-      <Modal
-        visible={viewerVisible}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setViewerVisible(false)}
-      >
-        <SafeAreaView style={styles.viewerOverlay}>
-          <StatusBar barStyle="light-content" backgroundColor="#000000" />
-          <View style={styles.viewerHeader}>
-            <View style={styles.viewerCounterBadge}>
-              <Text style={styles.viewerCounterText}>
-                {viewerImages.length > 1
-                  ? `${viewerIndex + 1} / ${viewerImages.length}`
-                  : '1 Photo'}
-              </Text>
-            </View>
-            <TouchableOpacity
-              onPress={() => setViewerVisible(false)}
-              style={styles.viewerCloseBtn}
-            >
-              <Ionicons name="close" size={26} color="#FFFFFF" />
-            </TouchableOpacity>
-          </View>
-
-          <View style={styles.viewerImageContainer}>
-            {viewerImages[viewerIndex] ? (
-              <Image
-                source={{ uri: viewerImages[viewerIndex] }}
-                style={styles.viewerImage}
-                resizeMode="contain"
-              />
-            ) : null}
-
-            {viewerImages.length > 1 && (
-              <View style={styles.viewerNavRow}>
-                <TouchableOpacity
-                  disabled={viewerIndex === 0}
-                  onPress={() => setViewerIndex(prev => Math.max(0, prev - 1))}
-                  style={[styles.viewerNavBtn, viewerIndex === 0 && { opacity: 0.3 }]}
-                >
-                  <Ionicons name="chevron-back" size={28} color="#FFFFFF" />
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  disabled={viewerIndex === viewerImages.length - 1}
-                  onPress={() => setViewerIndex(prev => Math.min(viewerImages.length - 1, prev + 1))}
-                  style={[styles.viewerNavBtn, viewerIndex === viewerImages.length - 1 && { opacity: 0.3 }]}
-                >
-                  <Ionicons name="chevron-forward" size={28} color="#FFFFFF" />
-                </TouchableOpacity>
-              </View>
-            )}
-          </View>
-        </SafeAreaView>
-      </Modal>
 
       {/* Deal Details Modal */}
       <Modal

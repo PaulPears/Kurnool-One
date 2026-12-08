@@ -99,12 +99,22 @@ export function getWeeklyScheduleRows(operatingHours?: OperatingHoursMap | null)
 }
 
 export function isListingActivePaid(item: {
-  planExpiresAt?: string;
+  planExpiresAt?: any;
   paymentStatus?: string;
   tier?: string;
   planId?: string;
 }): boolean {
-  const isExp = item.planExpiresAt ? new Date(item.planExpiresAt).getTime() < Date.now() : false;
+  if (item.paymentStatus === 'unpaid' || item.paymentStatus === 'refunded' || item.paymentStatus === 'free') {
+    return false;
+  }
+  const expMs = item.planExpiresAt
+    ? typeof item.planExpiresAt?.toMillis === 'function'
+      ? item.planExpiresAt.toMillis()
+      : typeof item.planExpiresAt?.seconds === 'number'
+        ? item.planExpiresAt.seconds * 1000
+        : new Date(item.planExpiresAt).getTime()
+    : NaN;
+  const isExp = Number.isFinite(expMs) ? expMs < Date.now() : false;
   if (isExp) return false;
   return Boolean(
     item.paymentStatus === 'paid' ||

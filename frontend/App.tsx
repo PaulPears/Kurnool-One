@@ -34,10 +34,6 @@ function routeFromNotificationData(data: Record<string, any> | undefined) {
     navigationRef.navigate('Main', { screen: 'Directory' });
     return;
   }
-  if (actionUrl.includes('/partner')) {
-    navigationRef.navigate('PartnerProgram');
-    return;
-  }
   navigationRef.navigate('Notifications');
 }
 

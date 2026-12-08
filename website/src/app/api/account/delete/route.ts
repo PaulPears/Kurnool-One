@@ -125,6 +125,7 @@ export async function POST(req: NextRequest) {
         ['posts', 'userId'],
         ['registered_phones', 'uid'],
         ['leads', 'targetOwnerUid'],
+        ['leads', 'citizenUid'],
       ];
 
       const seenPaths = new Set<string>(refsToDelete.map((r) => r.path));

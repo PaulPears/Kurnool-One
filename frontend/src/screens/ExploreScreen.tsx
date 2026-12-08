@@ -118,7 +118,7 @@ export default function ExploreScreen({ navigation }: any) {
       <View style={styles.header}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
           <TouchableOpacity
-            onPress={() => navigation.canGoBack() ? navigation.goBack() : navigation.navigate('Main')}
+            onPress={() => navigation.canGoBack() ? navigation.goBack() : navigation.navigate('Home')}
             style={styles.backBtn}
           >
             <Ionicons name="arrow-back" size={20} color="#1E293B" />
@@ -244,7 +244,7 @@ export default function ExploreScreen({ navigation }: any) {
                       ) : null}
                     </View>
                     <View style={styles.compactTypePill}>
-                      <Text style={styles.compactTypePillText}>{item.type.toUpperCase()}</Text>
+                      <Text style={styles.compactTypePillText}>{(item.type || 'place').toUpperCase()}</Text>
                     </View>
                   </View>
 
@@ -347,7 +347,7 @@ export default function ExploreScreen({ navigation }: any) {
                   ) : null}
                 </View>
                 <View style={styles.typeBadgeLarge}>
-                  <Text style={styles.typeBadgeLargeText}>{selectedPlace.type.toUpperCase()}</Text>
+                  <Text style={styles.typeBadgeLargeText}>{(selectedPlace.type || 'place').toUpperCase()}</Text>
                 </View>
               </View>
 

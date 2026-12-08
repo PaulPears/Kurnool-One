@@ -61,13 +61,14 @@ export default function ProfileScreen({ route, navigation }: any) {
       setCurrentUser(cUser);
 
       const targetUid = paramUserId || cUser?.uid || auth.currentUser?.uid;
-      setIsSelf(!paramUserId || paramUserId === cUser?.uid || paramUserId === auth.currentUser?.uid);
+      const viewingSelf = !paramUserId || paramUserId === cUser?.uid || paramUserId === auth.currentUser?.uid;
+      setIsSelf(viewingSelf);
 
       if (targetUid) {
         const userInfo = await getUser(targetUid);
         setUser(userInfo);
 
-        if (isSelf && userInfo && cUser) {
+        if (viewingSelf && userInfo && cUser) {
           const updatedLocalUser = { ...cUser, ...userInfo };
           await AsyncStorage.setItem('user', JSON.stringify(updatedLocalUser));
           setCurrentUser(updatedLocalUser);
@@ -83,7 +84,7 @@ export default function ProfileScreen({ route, navigation }: any) {
           setMyProfessional(proProf);
 
           // If user owns 0 businesses, sanitize any stale local business role
-          if (isSelf && cUser && cUser.role === 'business' && (!bizList || bizList.length === 0)) {
+          if (viewingSelf && cUser && cUser.role === 'business' && (!bizList || bizList.length === 0)) {
             const cleanUser = { ...cUser, role: 'user' };
             await AsyncStorage.setItem('user', JSON.stringify(cleanUser));
             setCurrentUser(cleanUser);

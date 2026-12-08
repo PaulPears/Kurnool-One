@@ -39,36 +39,38 @@ export default function SplashScreen({ navigation }: any) {
       }),
     ]).start();
 
-    // 2. Check session and navigate smoothly after 1.3 seconds
-    const timer = setTimeout(async () => {
+    // 2. Wait briefly for Firebase Auth to restore session so deleted/revoked accounts cannot enter as ghost sessions
+    let settled = false;
+    const finishRouting = async (firebaseUser: any) => {
+      if (settled) return;
+      settled = true;
       try {
-        const storedUser = await AsyncStorage.getItem('user');
-        const currentUser = auth.currentUser;
-
-        if (storedUser) {
-          try {
-            const user = JSON.parse(storedUser);
-            const role = user?.role || 'user';
-
-            // All authenticated users land directly on the Home Screen ('Main')
-            navigation.replace('Main');
-            return;
-          } catch {}
-        }
-        
-        if (currentUser && !currentUser.isAnonymous) {
+        if (firebaseUser && !firebaseUser.isAnonymous) {
           navigation.replace('Main');
           return;
         }
-
-        // Default: If no session, show Login Portal
+        // Clear any stale local user cache if Firebase Auth has no active session
+        await AsyncStorage.multiRemove(['user', 'token', 'auth_role']).catch(() => {});
         navigation.replace('MobileFirebaseLogin');
-      } catch (err) {
+      } catch {
         navigation.replace('MobileFirebaseLogin');
       }
-    }, 1300);
+    };
 
-    return () => clearTimeout(timer);
+    const unsubAuth = auth.onAuthStateChanged((fbUser) => {
+      if (fbUser && !fbUser.isAnonymous) {
+        setTimeout(() => finishRouting(fbUser), 900);
+      }
+    });
+
+    const timer = setTimeout(() => {
+      finishRouting(auth.currentUser);
+    }, 1500);
+
+    return () => {
+      unsubAuth();
+      clearTimeout(timer);
+    };
   }, []);
 
   const progressWidth = progressAnim.interpolate({

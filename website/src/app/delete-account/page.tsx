@@ -114,7 +114,7 @@ export default function DeleteAccountPage() {
                 Delete Account &amp; Associated Data
               </h1>
               <p className="text-xs text-slate-500 mt-0.5">
-                Google Play Console &amp; DPDP Act 2023 Compliant Data Erasure Portal
+                Kurnool One (Operated by <strong className="text-slate-700">Virtual Net Hub • Proprietor: M Paul Pears</strong> • Udyam Reg: UDYAM-AP-07-0117005)
               </p>
             </div>
           </div>
@@ -125,10 +125,10 @@ export default function DeleteAccountPage() {
               <span>What happens when your account is deleted?</span>
             </p>
             <ul className="list-disc pl-5 space-y-1 text-amber-800">
-              <li>Your profile name, registered phone number, push notification tokens, and uploaded listings (businesses, professional profiles, offers, Bazaar items, rentals) are permanently erased.</li>
+              <li>Your profile name, registered phone number, email, push notification tokens, citizen inquiry history, and uploaded listings (businesses, professional profiles, offers, Local Classifieds, To-Let posts) are permanently erased.</li>
               <li><strong>Immediate erasure:</strong> Signed-in users using the in-app option or the signed-in button below have their Firebase Auth credentials and personal data purged immediately.</li>
               <li><strong>Unauthenticated web requests:</strong> Requests submitted via the form below undergo ownership verification and are permanently purged within <strong>7–30 days</strong> under the DPDP Act 2023.</li>
-              <li><strong>Statutory retention exception:</strong> Payment invoices and Partner commission ledgers (if applicable) are retained as required by Indian tax and accounting laws.</li>
+              <li><strong>Statutory retention exception:</strong> Digital listing payment invoices (if applicable) are retained solely as required by Indian tax and accounting laws.</li>
             </ul>
           </div>
 
@@ -161,14 +161,20 @@ export default function DeleteAccountPage() {
             </div>
           ) : (
             <div className="space-y-6">
-              {user && (
+              {user ? (
                 <div className="p-5 rounded-2xl bg-rose-50 border border-rose-200 space-y-3">
                   <div className="text-xs text-rose-900">
                     <p className="font-black text-sm">Signed in as {user.email || user.displayName}</p>
                     <p className="mt-1 text-rose-800">
-                      Since your identity is verified, you can permanently erase your entire Kurnool One account right now without waiting.
+                      Since your identity is verified, you can permanently erase your entire Kurnool One account and all associated data right now without waiting.
                     </p>
                   </div>
+                  {errorMsg && (
+                    <div className="p-3 rounded-xl bg-white border border-rose-200 text-xs text-rose-700 font-semibold flex items-center gap-2">
+                      <AlertCircle className="w-4 h-4 shrink-0" />
+                      <span>{errorMsg}</span>
+                    </div>
+                  )}
                   <button
                     type="button"
                     onClick={handleInstantDelete}
@@ -178,15 +184,28 @@ export default function DeleteAccountPage() {
                     {loading ? 'Erasing Account...' : 'Permanently Delete My Signed-In Account Now'}
                   </button>
                 </div>
-              )}
-
-              <form onSubmit={handleSubmit} className="space-y-4">
-                {errorMsg && (
-                  <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 font-semibold flex items-center gap-2">
-                    <AlertCircle className="w-4 h-4 shrink-0" />
-                    <span>{errorMsg}</span>
+              ) : (
+                <>
+                  <div className="p-4 rounded-2xl bg-blue-50 border border-blue-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="text-xs text-blue-900">
+                      <p className="font-bold">Want instant deletion right now?</p>
+                      <p className="text-blue-800 mt-0.5">Sign in to verify ownership and erase your account immediately.</p>
+                    </div>
+                    <Link
+                      href="/login?returnUrl=/delete-account"
+                      className="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs text-center transition whitespace-nowrap shrink-0"
+                    >
+                      Sign In for Instant Deletion
+                    </Link>
                   </div>
-                )}
+
+                  <form onSubmit={handleSubmit} className="space-y-4">
+                    {errorMsg && (
+                      <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 font-semibold flex items-center gap-2">
+                        <AlertCircle className="w-4 h-4 shrink-0" />
+                        <span>{errorMsg}</span>
+                      </div>
+                    )}
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1.5 uppercase tracking-wide">
                     Account Type
@@ -248,7 +267,9 @@ export default function DeleteAccountPage() {
                 >
                   {loading ? 'Submitting Deletion Request...' : 'Submit Verification & Erasure Request'}
                 </button>
-              </form>
+                  </form>
+                </>
+              )}
             </div>
           )}
 

@@ -31,15 +31,16 @@ export interface UpgradeCheckoutParams {
   email?: string;
   onSuccess: () => void;
   onError: (message: string) => void;
+  onDismiss?: () => void;
 }
 
 export async function launchWebRazorpayUpgrade(params: UpgradeCheckoutParams): Promise<void> {
-  const { user, planId, entityType, entityId, entityName, phone, email, onSuccess, onError } = params;
+  const { user, planId, entityType, entityId, entityName, phone, email, onSuccess, onError, onDismiss } = params;
 
   try {
     const loaded = await loadRazorpayCheckoutScript();
     if (!loaded) {
-      onError('Could not load Razorpay gateway. Please check your internet connection.');
+      onError('Could not load payment gateway. Please check your internet connection.');
       return;
     }
 
@@ -80,6 +81,12 @@ export async function launchWebRazorpayUpgrade(params: UpgradeCheckoutParams): P
         contact: phone || '',
       },
       theme: { color: entityType === 'business' ? '#2563EB' : '#0D9488' },
+      modal: {
+        ondismiss: () => {
+          if (onDismiss) onDismiss();
+          else onError('');
+        },
+      },
       handler: async (response: {
         razorpay_payment_id: string;
         razorpay_order_id: string;
@@ -120,6 +127,6 @@ export async function launchWebRazorpayUpgrade(params: UpgradeCheckoutParams): P
 
     rzp.open();
   } catch (err: any) {
-    onError(err?.message || 'Unable to launch Razorpay checkout.');
+    onError(err?.message || 'Unable to launch secure checkout.');
   }
 }

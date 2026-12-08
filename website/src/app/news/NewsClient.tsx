@@ -58,8 +58,10 @@ export default function NewsClient({ initialNews = [] }: { initialNews?: NewsIte
   const [submitSuccess, setSubmitSuccess] = useState(false);
 
   useEffect(() => {
-    loadNews();
-  }, []);
+    if (initialNews.length === 0) {
+      loadNews();
+    }
+  }, [initialNews.length]);
 
   const loadNews = async () => {
     setLoading(true);
@@ -247,7 +249,13 @@ export default function NewsClient({ initialNews = [] }: { initialNews?: NewsIte
             )}
           </p>
           <button
-            onClick={() => setSubmitModalOpen(true)}
+            onClick={() => {
+              if (!user) {
+                window.location.href = '/login?returnUrl=/news';
+                return;
+              }
+              setSubmitModalOpen(true);
+            }}
             className="px-6 py-2.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-bold text-xs transition cursor-pointer shadow-md shadow-blue-100"
           >
             {t('Submit News Story', 'వార్తను సమర్పించండి')}

@@ -93,7 +93,7 @@ export default function ContactPage() {
                 Appointed pursuant to Rule 3(2) of the Information Technology (Intermediary Guidelines and Digital Media Ethics Code) Rules, 2021:
               </p>
               <div className="space-y-2 text-xs text-slate-700 bg-white p-3.5 rounded-xl border border-slate-200">
-                <p><strong>Officer:</strong> M PAUL PEARS (Resident Grievance Officer)</p>
+                <p><strong>Officer:</strong> M Paul Pears (Proprietor &amp; Resident Grievance Officer, Virtual Net Hub)</p>
                 <p><strong>Designation:</strong> Proprietor &amp; Compliance Lead</p>
                 <p><strong>Address:</strong> 44-72-A2, Cross Road 3, Prakash Nagar, Kurnool, Andhra Pradesh – 518004, India</p>
                 <p><strong>Email:</strong> <a href="mailto:kurnoolone1@gmail.com" className="text-blue-600 font-bold hover:underline">kurnoolone1@gmail.com</a></p>

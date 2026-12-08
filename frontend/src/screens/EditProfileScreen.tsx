@@ -53,11 +53,11 @@ export default function EditProfileScreen({ navigation }: any) {
     }
     setLoading(true);
     try {
-      let url = user.photoURL;
+      let url = user.photoURL || '';
       if (photoUri && photoUri !== user.photoURL) {
         url = await uploadProfilePhoto(uid, photoUri);
       }
-      const updates = { name: trimmedName.slice(0, 60), bio: bio.trim().slice(0, 250), photoURL: url };
+      const updates = { name: trimmedName.slice(0, 60), bio: bio.trim().slice(0, 250), photoURL: url || '' };
       await updateUserProfile(uid, updates);
       
       const updatedUser = { ...user, ...updates };
@@ -73,7 +73,19 @@ export default function EditProfileScreen({ navigation }: any) {
     }
   };
 
-  if (!user) return <SafeAreaView className="flex-1 bg-white" />;
+  if (!user) {
+    return (
+      <SafeAreaView className="flex-1 bg-white items-center justify-center px-6">
+        <Text className="text-base font-bold text-gray-800 mb-3">Please sign in to edit your profile.</Text>
+        <TouchableOpacity
+          onPress={() => navigation.canGoBack() ? navigation.goBack() : navigation.navigate('Main', { screen: 'Home' })}
+          className="px-5 py-2.5 rounded-xl bg-blue-600"
+        >
+          <Text className="text-white font-bold text-xs">Go Back</Text>
+        </TouchableOpacity>
+      </SafeAreaView>
+    );
+  }
 
   return (
     <SafeAreaView className="flex-1 bg-white">

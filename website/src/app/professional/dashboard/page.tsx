@@ -419,14 +419,14 @@ export default function ProfessionalDashboardPage() {
         experienceYears: Math.max(0, Math.min(70, Number(experienceYears) || 1)),
         serviceAreas: areas.length > 0 ? areas : ['All Kurnool'],
         visitingCharges: visitingCharges.trim().slice(0, 50),
-        hourlyRate: hourlyRate.trim().slice(0, 50) || undefined,
-        avatarUrl: avatarUrl.trim() || undefined,
-        instagramUrl: instagramUrl.trim() || undefined,
-        youtubeUrl: youtubeUrl.trim() || undefined,
-        linkedinUrl: linkedinUrl.trim() || undefined,
-        twitterUrl: twitterUrl.trim() || undefined,
-        facebookUrl: facebookUrl.trim() || undefined,
-        websiteUrl: websiteUrl.trim() || undefined,
+        hourlyRate: hourlyRate.trim().slice(0, 50),
+        avatarUrl: avatarUrl.trim(),
+        instagramUrl: instagramUrl.trim(),
+        youtubeUrl: youtubeUrl.trim(),
+        linkedinUrl: linkedinUrl.trim(),
+        twitterUrl: twitterUrl.trim(),
+        facebookUrl: facebookUrl.trim(),
+        websiteUrl: websiteUrl.trim(),
         description: description.trim().slice(0, 1500),
         operatingHours,
       } as any);
@@ -1408,7 +1408,7 @@ export default function ProfessionalDashboardPage() {
                       className="w-full py-2.5 px-4 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs transition cursor-pointer disabled:opacity-50"
                     >
                       {upgradingPlan === tier.id
-                        ? 'Opening Razorpay...'
+                        ? 'Opening secure checkout...'
                         : tier.active
                         ? `Renew ${tier.name} (${tier.price})`
                         : `Upgrade to ${tier.name}`}

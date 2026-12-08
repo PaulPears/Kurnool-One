@@ -1520,7 +1520,7 @@ export default function BusinessDashboardPage() {
                       className="w-full py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs transition cursor-pointer disabled:opacity-50"
                     >
                       {upgradingPlan === tier.id
-                        ? 'Opening Razorpay...'
+                        ? 'Opening secure checkout...'
                         : tier.active
                         ? `Renew ${tier.name} (${tier.price})`
                         : `Upgrade to ${tier.name}`}

@@ -69,7 +69,11 @@ export const getUser = async (uid: string) => {
 };
 
 export const updateUserProfile = async (uid: string, data: any) => {
-  await updateDoc(doc(db, 'users', uid), data);
+  const clean: Record<string, any> = {};
+  Object.entries(data || {}).forEach(([k, v]) => {
+    if (v !== undefined) clean[k] = v;
+  });
+  await updateDoc(doc(db, 'users', uid), clean);
 };
 
 export const deleteUserAccount = async (uid: string, _userPhone?: string) => {

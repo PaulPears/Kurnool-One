@@ -30,13 +30,13 @@ function CheckoutRunner() {
   const launchRazorpay = () => {
     if (!orderId || !keyId || !amount) {
       setStatus('error');
-      setErrorMsg('Missing required Razorpay checkout parameters.');
+      setErrorMsg('Missing required checkout parameters.');
       return;
     }
 
     if (typeof window === 'undefined' || !window.Razorpay) {
       setStatus('error');
-      setErrorMsg('Razorpay SDK failed to load. Please check your internet connection.');
+      setErrorMsg('Payment SDK failed to load. Please check your internet connection.');
       return;
     }
 
@@ -89,7 +89,7 @@ function CheckoutRunner() {
       rzp.open();
     } catch (err: any) {
       setStatus('error');
-      setErrorMsg(err?.message || 'Unable to open Razorpay checkout.');
+      setErrorMsg(err?.message || 'Unable to open secure checkout.');
     }
   };
 
@@ -111,7 +111,7 @@ function CheckoutRunner() {
     script.onload = () => launchRazorpay();
     script.onerror = () => {
       setStatus('error');
-      setErrorMsg('Could not load Razorpay gateway. Check your internet connection.');
+      setErrorMsg('Could not load payment gateway. Check your internet connection.');
     };
     document.body.appendChild(script);
     return () => {

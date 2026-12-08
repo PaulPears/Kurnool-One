@@ -25,11 +25,12 @@ import CustomerLeadModal, { LEAD_USER_KEY } from '../components/CustomerLeadModa
 import SwipeableImageGallery from '../components/SwipeableImageGallery';
 
 export default function ProfessionalDetailScreen({ route, navigation }: any) {
-  const { pro: initialPro, proId } = (route.params || {}) as { pro?: ProfessionalItem; proId?: string };
+  const { pro: initialPro, proId, professionalId } = (route.params || {}) as { pro?: ProfessionalItem; proId?: string; professionalId?: string };
+  const resolvedProId = proId || professionalId;
   const { language } = useLanguage();
 
   const [pro, setPro] = useState<ProfessionalItem | null>(initialPro || null);
-  const [loading, setLoading] = useState<boolean>(!initialPro && !!proId);
+  const [loading, setLoading] = useState<boolean>(!initialPro && !!resolvedProId);
   const [reportModalVisible, setReportModalVisible] = useState<boolean>(false);
   const [currentUserUid, setCurrentUserUid] = useState<string | null>(auth.currentUser?.uid || null);
   const [currentUserPhone, setCurrentUserPhone] = useState<string>('');
@@ -59,7 +60,7 @@ export default function ProfessionalDetailScreen({ route, navigation }: any) {
   }, []);
 
   useEffect(() => {
-    const targetId = proId || initialPro?.id;
+    const targetId = resolvedProId || initialPro?.id;
     if (targetId && (!pro || !pro.description || !pro.serviceAreas)) {
       fetchProfessionalById(targetId).then(data => {
         if (data) setPro(prev => ({ ...(prev || {}), ...data }));
@@ -68,14 +69,14 @@ export default function ProfessionalDetailScreen({ route, navigation }: any) {
         setLoading(false);
       });
     }
-  }, [proId, initialPro?.id]);
+  }, [resolvedProId, initialPro?.id]);
 
   useEffect(() => {
-    const targetId = proId || initialPro?.id;
+    const targetId = resolvedProId || initialPro?.id;
     if (targetId) {
       fetchProfessionalReviews(targetId).then(setReviews).catch(() => { });
     }
-  }, [proId, initialPro?.id]);
+  }, [resolvedProId, initialPro?.id]);
 
   const handleSubmitReview = async () => {
     const user = await getAppUser();
@@ -85,7 +86,7 @@ export default function ProfessionalDetailScreen({ route, navigation }: any) {
         language === 'en' ? 'Please sign in to rate and review this professional.' : 'ఈ నిపుణుడిని రేట్ చేయడానికి దయచేసి లాగిన్ అవ్వండి.',
         [
           { text: language === 'en' ? 'Cancel' : 'రద్దు', style: 'cancel' },
-          { text: language === 'en' ? 'Sign In' : 'లాగిన్', onPress: () => navigation.navigate('MobileFirebaseLogin') },
+          { text: language === 'en' ? 'Sign In' : 'లాగిన్', onPress: () => { setReviewModalVisible(false); navigation.navigate('MobileFirebaseLogin'); } },
         ]
       );
       return;
@@ -310,7 +311,7 @@ export default function ProfessionalDetailScreen({ route, navigation }: any) {
             {pro.avatarUrl ? (
               <Image source={{ uri: pro.avatarUrl }} style={{ width: 72, height: 72, borderRadius: 36 }} />
             ) : (
-              <Text style={styles.avatarText}>{pro.fullName.charAt(0)}</Text>
+              <Text style={styles.avatarText}>{(pro.fullName || 'P').charAt(0)}</Text>
             )}
           </View>
 

@@ -237,9 +237,9 @@ export default function RegisterProfessionalPage() {
         avatarUrl: uploadedAvatarUrl || avatarUrlInput.trim() || undefined,
         portfolioPhotos: [],
         verifiedProfessional: false,
-        status: selectedPlanId === 'pro_free' ? 'active' : 'pending',
+        status: selectedPlanId === 'pro_free' ? 'active' : 'pending_approval',
         paymentStatus: selectedPlanId === 'pro_free' ? 'free' : 'unpaid',
-        planId: selectedPlanId === 'pro_premium' ? 'yearly' : selectedPlanId === 'pro_standard' ? 'half_yearly' : 'free',
+        planId: 'free',
         tier: 'free',
         userId: user?.uid,
         email: user?.email || undefined,
@@ -282,7 +282,8 @@ export default function RegisterProfessionalPage() {
         body: JSON.stringify({
           planId: selectedPlanId,
           professionalId: docId,
-          fullName,
+          businessName: fullName.trim(),
+          fullName: fullName.trim(),
           phone,
         }),
       });

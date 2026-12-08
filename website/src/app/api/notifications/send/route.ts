@@ -65,7 +65,7 @@ export async function POST(req: NextRequest) {
       } else if (targetAudience === 'professionals' || targetAudience === 'professional') {
         if (!data?.hasProfessional && data?.role !== 'professional') return;
       } else if (targetAudience === 'citizens' || targetAudience === 'citizen') {
-        if (data?.hasBusiness || data?.hasProfessional || data?.role === 'business' || data?.role === 'professional') {
+        if (data?.hasBusiness || data?.hasProfessional || data?.role === 'business' || data?.role === 'merchant' || data?.role === 'professional') {
           return;
         }
       }

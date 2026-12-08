@@ -72,7 +72,8 @@ export async function POST(req: NextRequest) {
     }
 
     const body = await req.json();
-    const { planId, businessId, professionalId, proId, businessName, phone, email } = body;
+    const { planId, businessId, professionalId, proId, businessName, fullName, entityName, phone, email } = body;
+    const resolvedEntityName = String(businessName || fullName || entityName || '').trim();
     const targetProId = String(professionalId || proId || '').trim();
     const targetBizId = String(businessId || '').trim();
 
@@ -158,7 +159,7 @@ export async function POST(req: NextRequest) {
     });
 
     const entityRef = targetBizId || targetProId || '';
-    const safeName = String(businessName || '').trim().slice(0, 120);
+    const safeName = resolvedEntityName.slice(0, 120);
     const safePhone = String(phone || '').trim().slice(0, 20);
     const safeEmail = String(email || decoded.email || '').trim().slice(0, 120);
 

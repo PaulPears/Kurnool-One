@@ -101,7 +101,7 @@ export default function DirectoryScreen({ route, navigation }: any) {
           return true;
         }
         if (searchQueryRef.current.trim().length > 0) {
-          setSearchQuery('');
+          handleSearch('');
           return true;
         }
         navigation.navigate('Home');
@@ -442,7 +442,7 @@ export default function DirectoryScreen({ route, navigation }: any) {
                     <Image source={{ uri: item.avatarUrl }} style={styles.compactBizImg} resizeMode="cover" />
                   ) : (
                     <View style={[styles.compactBizFallback, { backgroundColor: catBg }]}>
-                      <Text style={[styles.proInitialText, { color: catColor }]}>{item.fullName.charAt(0)}</Text>
+                      <Text style={[styles.proInitialText, { color: catColor }]}>{(item.fullName || 'P').charAt(0)}</Text>
                     </View>
                   )}
                   {isFeatured ? (

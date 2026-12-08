@@ -61,7 +61,7 @@ export default function CitizenProfilePage() {
           </h2>
           <p className="text-xs text-slate-500 leading-relaxed">
             {t(
-              'Sign in to manage your registered business, skilled professional profile, Partner Program code, and community listings.',
+              'Sign in to manage your registered business, skilled professional profile, and local listings.',
               'మీ వ్యాపారాలు, ప్రొఫెషనల్ వివరాలు మరియు పార్ట్‌నర్ కోడ్ చూడటానికి లాగిన్ అవ్వండి.'
             )}
           </p>
@@ -196,7 +196,7 @@ export default function CitizenProfilePage() {
               <div>
                 <div className="flex items-center gap-2">
                   <h3 className="font-bold text-sm sm:text-base text-slate-900 group-hover:text-blue-600 transition">
-                    {hasBusiness ? 'My Business Listings & Leads' : 'Register Your Shop / Business'}
+                    {hasBusiness ? 'My Business Listings & Inquiries' : 'Register Your Shop / Business'}
                   </h3>
                   {hasBusiness && (
                     <span className="px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 text-[10px] font-black">ACTIVE</span>

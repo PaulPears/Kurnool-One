@@ -107,6 +107,8 @@ export async function POST(req: NextRequest) {
               await bizRef.update({
                 paymentStatus: 'refunded',
                 tier: 'free',
+                planId: 'free',
+                planExpiresAt: '',
                 verificationBadge: 'none',
                 updatedAt: FieldValue.serverTimestamp(),
               });
@@ -118,6 +120,8 @@ export async function POST(req: NextRequest) {
               await proRef.update({
                 paymentStatus: 'refunded',
                 tier: 'free',
+                planId: 'free',
+                planExpiresAt: '',
                 verifiedProfessional: false,
                 updatedAt: FieldValue.serverTimestamp(),
               });

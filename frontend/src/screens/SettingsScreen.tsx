@@ -16,6 +16,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as Application from 'expo-application';
 import { auth } from '../config/firebase';
 import { useLanguage } from '../context/LanguageContext';
 import { deleteUserAccount } from '../services/firestoreService';
@@ -136,8 +137,8 @@ export default function SettingsScreen({ navigation }: any) {
     Alert.alert(
       language === 'en' ? '⚠️ Delete Account & Erase Data' : '⚠️ ఖాతా మరియు డేటా తొలగింపు',
       language === 'en'
-        ? 'This will permanently erase your profile, business/professional listings, Partner Account (including any unpaid pending commission), and all personal data in compliance with the DPDP Act 2023 and Google Play Store policies. This action CANNOT be undone. Are you sure?'
-        : 'ఇది మీ ప్రొఫైల్, వ్యాపార/వృత్తి లిస్టింగులు, పార్ట్‌నర్ ఖాతా (పెండింగ్ కమీషన్‌తో సహా) మరియు మొత్తం డేటాను శాశ్వతంగా తొలగిస్తుంది. ఈ చర్యను రద్దు చేయలేము. మీరు ఖచ్చితంగా కొనసాగించాలనుకుంటున్నారా?',
+        ? 'This will permanently erase your profile, business/professional listings, Local Classifieds, To-Let posts, and all personal data in compliance with the DPDP Act 2023 and Google Play Store policies. This action CANNOT be undone. Are you sure?'
+        : 'ఇది మీ ప్రొఫైల్, వ్యాపార/వృత్తి లిస్టింగులు, స్థానిక క్లాసిఫైడ్స్, టూ-లెట్ పోస్ట్‌లు మరియు మొత్తం డేటాను శాశ్వతంగా తొలగిస్తుంది. ఈ చర్యను రద్దు చేయలేము. మీరు ఖచ్చితంగా కొనసాగించాలనుకుంటున్నారా?',
       [
         { text: language === 'en' ? 'Cancel' : 'రద్దు', style: 'cancel' },
         {
@@ -146,9 +147,16 @@ export default function SettingsScreen({ navigation }: any) {
           onPress: async () => {
             try {
               const currentUid = auth.currentUser?.uid;
-              if (currentUid) {
-                await deleteUserAccount(currentUid);
+              if (!currentUid) {
+                Alert.alert(
+                  language === 'en' ? 'Sign In Required' : 'లాగిన్ అవసరం',
+                  language === 'en'
+                    ? 'Your session has expired. Please sign in again to delete your account immediately, or submit a request at kurnoolone.com/delete-account.'
+                    : 'మీ సెషన్ గడువు ముగిసింది. దయచేసి మళ్ళీ లాగిన్ అయి ఖాతాను తొలగించండి లేదా kurnoolone.com/delete-account లో అభ్యర్థించండి.'
+                );
+                return;
               }
+              await deleteUserAccount(currentUid);
               await auth.signOut();
               await AsyncStorage.clear();
               Alert.alert(
@@ -276,7 +284,7 @@ export default function SettingsScreen({ navigation }: any) {
             </View>
             <View style={styles.cardContent}>
               <Text style={styles.cardTitle}>{language === 'en' ? 'Legal Disclaimers' : 'చట్టపరమైన నిరాకరణలు'}</Text>
-              <Text style={styles.cardSubtitle}>{language === 'en' ? 'Non-Affiliation, Directory & Marketplace Disclaimers' : 'ప్రభుత్వేతర, డైరెక్టరీ & మార్కెట్‌ప్లేస్ నిరాకరణలు'}</Text>
+              <Text style={styles.cardSubtitle}>{language === 'en' ? 'Non-Affiliation, Directory & Local Classifieds Disclaimers' : 'ప్రభుత్వేతర, డైరెక్టరీ & స్థానిక క్లాసిఫైడ్స్ నిరాకరణలు'}</Text>
             </View>
             <Ionicons name="chevron-forward" size={18} color="#94A3B8" />
           </TouchableOpacity>
@@ -310,7 +318,9 @@ export default function SettingsScreen({ navigation }: any) {
             resizeMode="contain"
           />
           <Text style={styles.footerAppName}>KURNOOL ONE • కర్నూలు వన్</Text>
-          <Text style={styles.footerVersion}>Version 1.0.2 (Build 3)</Text>
+          <Text style={styles.footerVersion}>
+            Version {Application.nativeApplicationVersion || '1.0.6'} (Build {Application.nativeBuildVersion || '7'})
+          </Text>
           <Text style={styles.footerSub}>Proudly Made for the Citizens of Historic Kurnool</Text>
         </View>
       </ScrollView>
