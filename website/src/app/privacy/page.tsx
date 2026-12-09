@@ -135,6 +135,7 @@ export default function PrivacyPolicyPage() {
               <p><strong>Entity:</strong> Virtual Net Hub (Kurnool One) • Udyam Reg: UDYAM-AP-07-0117005</p>
               <p><strong>Address:</strong> 44-72-A2, Cross Road 3, Prakash Nagar, Kurnool, Andhra Pradesh – 518004, India</p>
               <p><strong>Email:</strong> <a href="mailto:kurnoolone1@gmail.com" className="text-blue-600 hover:underline">kurnoolone1@gmail.com</a></p>
+              <p><strong>Support Phone / WhatsApp:</strong> +91 77805 33086 / +91 90633 67768</p>
               <p><strong>Response SLA:</strong> Acknowledged within 24 hours, resolved within 15 days.</p>
             </div>
           </section>

@@ -190,7 +190,7 @@ export default function ProfileScreen({ route, navigation }: any) {
 
             {contactText ? (
               <View style={styles.phoneContainer}>
-                <Ionicons name="call-outline" size={13} color="#64748B" />
+                <Ionicons name={contactText.includes('@') ? 'mail-outline' : 'call-outline'} size={13} color="#64748B" />
                 <Text style={styles.phoneNumber}>{contactText}</Text>
               </View>
             ) : null}

@@ -470,7 +470,7 @@ export default function HouseRentPage() {
                 <span>{t('Landlord Portal', 'ఇంటి యజమానుల పోర్టల్')}</span>
               </div>
               <h3 className="text-2xl font-black text-slate-900">
-                {t('Post To-Let Rental Property', 'అద్దె ఇంటిని టు-లెట్ పోస్ట్ చేయండి')}
+                {t('Post To-Let / Rent Property', 'టూ-లెట్ / అద్దె ఇంటిని పోస్ట్ చేయండి')}
               </h3>
               <p className="text-xs text-slate-500">
                 {t(

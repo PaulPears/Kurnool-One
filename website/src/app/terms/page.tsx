@@ -106,7 +106,7 @@ export default function TermsPage() {
           <section className="space-y-2">
             <h2 className="text-base font-bold text-slate-900">9. Modifications, Termination &amp; Grievance Redressal</h2>
             <p className="text-xs text-slate-600 leading-relaxed">
-              We may update these Terms periodically by revising the &ldquo;Last Updated&rdquo; date above; continued use constitutes acceptance. You may terminate your account at any time via <Link href="/delete-account" className="text-blue-600 font-semibold hover:underline">kurnoolone.com/delete-account</Link>. For complaints under IT Rules 2021, contact our Resident Grievance Officer (<strong>M PAUL PEARS</strong>) at <a href="mailto:kurnoolone1@gmail.com" className="text-blue-600 font-semibold hover:underline">kurnoolone1@gmail.com</a> (acknowledged within 24 hours, resolved within 15 days).
+              We may update these Terms periodically by revising the &ldquo;Last Updated&rdquo; date above; continued use constitutes acceptance. You may terminate your account at any time via <Link href="/delete-account" className="text-blue-600 font-semibold hover:underline">kurnoolone.com/delete-account</Link>. For complaints under IT Rules 2021, contact our Resident Grievance Officer (<strong>M Paul Pears</strong>) at <a href="mailto:kurnoolone1@gmail.com" className="text-blue-600 font-semibold hover:underline">kurnoolone1@gmail.com</a> (acknowledged within 24 hours, resolved within 15 days).
             </p>
           </section>
 
@@ -116,7 +116,7 @@ export default function TermsPage() {
               These Terms are governed by the laws of India. Any dispute arising out of or relating to Kurnool One (Android App or Website) shall be subject to the exclusive jurisdiction of the competent courts in <strong>Kurnool, Andhra Pradesh, India</strong>.
             </p>
             <p className="text-xs text-slate-500">
-              <strong>Operated by:</strong> M PAUL PEARS (Kurnool One), 44-72-A2, Prakash Nagar, Kurnool, Andhra Pradesh – 518004, India • Email: <a href="mailto:kurnoolone1@gmail.com" className="text-blue-600 font-semibold hover:underline">kurnoolone1@gmail.com</a>
+              <strong>Operated by:</strong> Virtual Net Hub (Proprietor: M Paul Pears) • Udyam Reg: UDYAM-AP-07-0117005 • 44-72-A2, Cross Road 3, Prakash Nagar, Kurnool, Andhra Pradesh – 518004, India • Email: <a href="mailto:kurnoolone1@gmail.com" className="text-blue-600 font-semibold hover:underline">kurnoolone1@gmail.com</a> • Support: +91 77805 33086 / +91 90633 67768
             </p>
           </section>
         </div>

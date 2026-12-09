@@ -141,18 +141,26 @@ export default function Navbar() {
 
           <Link
             href="/directory"
-            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-bold text-slate-700 hover:text-blue-700 hover:bg-white transition shadow-none hover:shadow-sm whitespace-nowrap shrink-0"
+            className="flex items-center gap-1 px-2.5 py-1.5 rounded-full text-xs font-bold text-slate-700 hover:text-blue-700 hover:bg-white transition shadow-none hover:shadow-sm whitespace-nowrap shrink-0"
           >
             <Building2 className="w-3.5 h-3.5 text-blue-600 shrink-0" />
             <span>{t('Businesses', 'వ్యాపారాలు')}</span>
           </Link>
 
           <Link
+            href="/directory?tab=professionals"
+            className="flex items-center gap-1 px-2.5 py-1.5 rounded-full text-xs font-bold text-slate-700 hover:text-teal-700 hover:bg-white transition shadow-none hover:shadow-sm whitespace-nowrap shrink-0"
+          >
+            <UserCheck className="w-3.5 h-3.5 text-teal-600 shrink-0" />
+            <span>{t('Professionals', 'నిపుణులు')}</span>
+          </Link>
+
+          <Link
             href="/rent"
-            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-bold text-slate-700 hover:text-teal-700 hover:bg-white transition shadow-none hover:shadow-sm whitespace-nowrap shrink-0"
+            className="flex items-center gap-1 px-2.5 py-1.5 rounded-full text-xs font-bold text-slate-700 hover:text-teal-700 hover:bg-white transition shadow-none hover:shadow-sm whitespace-nowrap shrink-0"
           >
             <Home className="w-3.5 h-3.5 text-teal-600 shrink-0" />
-            <span>{t('To-Let Board', 'టూ-లెట్ బోర్డ్')}</span>
+            <span>{t('To-Let', 'టూ-లెట్')}</span>
           </Link>
 
           <Link

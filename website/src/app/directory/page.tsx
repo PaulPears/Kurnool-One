@@ -122,13 +122,10 @@ export default async function DirectoryPage({
               : 'Local shops, showrooms, hospitals, hotels, and companies across Kurnool with working hours, direct phone, and Google Maps location.'}
           </p>
 
-          {/* Search Box */}
-          <form method="GET" action="/directory" className="pt-2 flex gap-2 max-w-xl">
+          {/* Search & Category Filter Box */}
+          <form method="GET" action="/directory" className="pt-2 flex flex-col sm:flex-row gap-2 max-w-3xl">
             <input type="hidden" name="tab" value={tab} />
-            {category && category !== 'all' && (
-              <input type="hidden" name="category" value={category} />
-            )}
-            <div className="relative flex-1">
+            <div className="relative flex-1 min-w-0">
               <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
@@ -136,17 +133,32 @@ export default async function DirectoryPage({
                 defaultValue={q}
                 placeholder={
                   tab === 'professionals'
-                    ? 'Search by name, skill (e.g. Influencer, Painter, Doctor)...'
+                    ? 'Search by name, skill (e.g. Doctor, Electrician, Painter)...'
                     : 'Search by business name, keyword, or area...'
                 }
                 className="w-full pl-10 pr-4 py-3 rounded-xl text-slate-900 bg-slate-50 border border-slate-200 text-sm font-medium outline-none focus:border-blue-600 focus:bg-white transition placeholder-slate-400"
               />
             </div>
+            <select
+              name="category"
+              defaultValue={category}
+              aria-label="Filter by category"
+              className="sm:w-64 px-3.5 py-3 rounded-xl text-slate-800 bg-slate-50 border border-slate-200 text-xs sm:text-sm font-bold outline-none focus:border-blue-600 focus:bg-white transition cursor-pointer"
+            >
+              <option value="all">
+                {tab === 'professionals' ? 'All Pro Categories (29)' : `All Business Categories (${MASTER_CATEGORIES.length})`}
+              </option>
+              {(tab === 'professionals' ? PROFESSIONAL_CATEGORIES : MASTER_CATEGORIES).map((cat) => (
+                <option key={cat.id} value={cat.id}>
+                  {cat.name_en}
+                </option>
+              ))}
+            </select>
             <button
               type="submit"
               className="bg-blue-600 hover:bg-blue-700 text-white font-bold px-6 py-3 rounded-xl transition text-xs sm:text-sm shadow-sm cursor-pointer whitespace-nowrap shrink-0"
             >
-              Search
+              Filter
             </button>
           </form>
         </div>

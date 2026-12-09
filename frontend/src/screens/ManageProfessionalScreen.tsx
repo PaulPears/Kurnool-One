@@ -125,6 +125,7 @@ import { auth, db } from '../config/firebase';
 import { doc, getDoc } from 'firebase/firestore';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import BusinessHoursSelector from '../components/BusinessHoursSelector';
+import TierFeaturesAccordion from '../components/TierFeaturesAccordion';
 import { CalendarDatePickerModal } from '../components/CalendarDatePickerModal';
 import { pickImageWithFreeStyleCrop } from '../utils/imageUploadHelper';
 
@@ -836,6 +837,12 @@ export default function ManageProfessionalScreen({ navigation, route }: any) {
             ) : null}
           </View>
         </View>
+
+        <TierFeaturesAccordion
+          mode="professional"
+          activeTier={planMeta.isElite ? 'featured' : planMeta.isPaidActive ? 'standard' : 'free'}
+          language={language}
+        />
 
         {/* Analytics Card */}
         <View style={styles.analyticsCard}>

@@ -1955,15 +1955,29 @@ export interface NewsItem {
 export const SEED_NEWS: NewsItem[] = [];
 
 export async function fetchNews(): Promise<NewsItem[]> {
+  const getMillis = (n: any): number => {
+    if (!n) return 0;
+    const c = n.createdAt;
+    if (c && typeof c.toMillis === 'function') return c.toMillis();
+    if (c && typeof c.seconds === 'number') return c.seconds * 1000;
+    if (typeof c === 'string' && !Number.isNaN(Date.parse(c))) return Date.parse(c);
+    if (n.publishedAt && !Number.isNaN(Date.parse(n.publishedAt))) return Date.parse(n.publishedAt);
+    return 0;
+  };
   try {
-    const q = query(
-      collection(db, 'news'),
-      where('status', '==', 'published'),
-      limit(50)
-    );
-    const snap = await getDocs(q);
+    let snap;
+    try {
+      snap = await getDocs(
+        query(collection(db, 'news'), where('status', '==', 'published'), orderBy('createdAt', 'desc'), limit(50))
+      );
+    } catch {
+      snap = await getDocs(
+        query(collection(db, 'news'), where('status', '==', 'published'), limit(50))
+      );
+    }
     if (!snap.empty) {
-      return snap.docs.map(d => ({ id: d.id, ...d.data() } as NewsItem));
+      const items = snap.docs.map(d => ({ id: d.id, ...d.data() } as NewsItem));
+      return items.sort((a, b) => getMillis(b) - getMillis(a));
     }
   } catch (err) {
     console.warn('fetchNews error:', err);

@@ -27,6 +27,7 @@ import {
   LeadItem,
   MarketplaceItem,
 } from '../services/directoryService';
+import TierFeaturesAccordion from '../components/TierFeaturesAccordion';
 
 const getBusinessPlanMeta = (b: BusinessItem | null) => {
   if (!b) {
@@ -867,6 +868,12 @@ export default function ManageBusinessScreen({ navigation, route }: any) {
             </Text>
           </View>
         </View>
+
+        <TierFeaturesAccordion
+          mode="business"
+          activeTier={planMeta.isFeatured ? 'featured' : planMeta.isPaidActive ? 'standard' : 'free'}
+          language={language}
+        />
 
         {/* Pending Activation Info Notice (Read-Only) */}
         {business.paymentStatus === 'unpaid' && (

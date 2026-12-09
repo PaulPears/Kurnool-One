@@ -296,7 +296,7 @@ export default function HomeScreen({ navigation }: any) {
           >
             <Ionicons name="home" size={15} color="#2563EB" />
             <Text style={[styles.highlightPillText, { color: '#1D4ED8' }]}>
-              {language === 'en' ? 'Rent Houses' : 'ఇళ్లు అద్దెకు'}
+              {language === 'en' ? 'To-Let' : 'టూ-లెట్'}
             </Text>
           </TouchableOpacity>
 

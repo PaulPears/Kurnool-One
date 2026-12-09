@@ -253,9 +253,11 @@ export default function ExploreScreen({ navigation }: any) {
                   </Text>
 
                   <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 8 }}>
-                    <Text style={styles.compactTimingText} numberOfLines={1}>
-                      ⏱️ {item.timings || 'Daily Open'}
-                    </Text>
+                    {item.timings?.trim() ? (
+                      <Text style={styles.compactTimingText} numberOfLines={1}>
+                        ⏱️ {item.timings}
+                      </Text>
+                    ) : <View />}
                     <View style={styles.compactViewBadge}>
                       <Text style={styles.compactViewBadgeText}>{language === 'en' ? 'View Details' : 'వివరాలు'}</Text>
                       <Ionicons name="chevron-forward" size={12} color="#2563EB" />

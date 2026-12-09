@@ -54,7 +54,7 @@ export default async function ExplorePage({ searchParams }: PageProps) {
           </div>
 
           <h1 className="text-3xl sm:text-5xl font-black tracking-tight text-white">
-            {isWorship ? 'Sacred Temples & Places of Worship' : 'Explore Historic Kurnool'}
+            {isWorship ? 'Places of Worship in Kurnool' : 'Heritage & Tourism in Kurnool'}
           </h1>
 
           <p className="text-emerald-100 text-sm sm:text-base leading-relaxed">
@@ -76,7 +76,7 @@ export default async function ExplorePage({ searchParams }: PageProps) {
           }`}
         >
           <Landmark className={`w-4 h-4 ${!isWorship ? 'text-emerald-600' : 'text-slate-400'}`} />
-          <span>Historic & Tourist Landmarks ({touristPlaces.length})</span>
+          <span>Heritage &amp; Tourism ({touristPlaces.length})</span>
         </Link>
 
         <Link
@@ -88,7 +88,7 @@ export default async function ExplorePage({ searchParams }: PageProps) {
           }`}
         >
           <Sparkles className={`w-4 h-4 ${isWorship ? 'text-amber-500' : 'text-slate-400'}`} />
-          <span>Temples & Sacred Shrines ({worshipPlaces.length})</span>
+          <span>Places of Worship ({worshipPlaces.length})</span>
         </Link>
       </div>
 
@@ -163,10 +163,12 @@ export default async function ExplorePage({ searchParams }: PageProps) {
                     <span>{place.address}</span>
                   </div>
 
-                  <div className="flex items-center gap-2">
-                    <Clock className="w-3.5 h-3.5 text-amber-500 shrink-0" />
-                    <span className="font-semibold text-slate-700">{place.timings}</span>
-                  </div>
+                  {place.timings?.trim() ? (
+                    <div className="flex items-center gap-2">
+                      <Clock className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                      <span className="font-semibold text-slate-700">{place.timings}</span>
+                    </div>
+                  ) : null}
 
                   {place.entryFee && (
                     <div className="flex items-center gap-2">

@@ -78,10 +78,10 @@ export default function PrivacyPolicyScreen({ navigation }: any) {
           <View style={styles.bulletItem}>
             <Text style={styles.bulletDot}>•</Text>
             <Text style={styles.bulletText}>
-              <Text style={{ fontWeight: '700' }}>{language === 'en' ? 'Mobile Phone & Identity: ' : 'మొబైల్ నంబర్: '}</Text>
+              <Text style={{ fontWeight: '700' }}>{language === 'en' ? 'Account & Contact Identity: ' : 'ఖాతా & సంప్రదింపు వివరాలు: '}</Text>
               {language === 'en'
-                ? 'Used as the primary identity credential for business and professional accounts to prevent spam and impersonation.'
-                : 'నకిలీ లిస్టింగ్‌లను నిరోధించడానికి మొబైల్ నంబర్ ప్రాథమిక గుర్తింపుగా ఉపయోగించబడుతుంది.'}
+                ? 'Google Sign-In profile (name, email, avatar) or Email/Password credentials, plus voluntarily entered contact phone numbers for business or professional listings.'
+                : 'గూగుల్ సైన్-ఇన్ లేదా ఇమెయిల్ ఖాతా వివరాలు మరియు వ్యాపార/వృత్తి లిస్టింగ్‌ల కోసం స్వచ్ఛందంగా అందించిన ఫోన్ నంబర్లు.'}
             </Text>
           </View>
           <View style={styles.bulletItem}>
@@ -98,8 +98,8 @@ export default function PrivacyPolicyScreen({ navigation }: any) {
             <Text style={styles.bulletText}>
               <Text style={{ fontWeight: '700' }}>{language === 'en' ? 'App Permissions & Push Notifications: ' : 'యాప్ అనుమతులు & పుష్ నోటిఫికేషన్లు: '}</Text>
               {language === 'en'
-                ? 'Optional Camera/Gallery (uploading listing & classifieds photos) and optional Push Notification token (Expo Push & Firebase Cloud Messaging for alerts). Kurnool One does NOT collect GPS location.'
-                : 'ఫోటో అప్‌లోడ్ కోసం కెమెరా/గ్యాలరీ మరియు అలర్ట్‌ల కోసం పుష్ నోటిఫికేషన్ టోకెన్ మాత్రమే. కర్నూలు వన్ GPS లొకేషన్‌ను సేకరించదు.'}
+                ? 'Optional Camera/Gallery (uploading listing & classifieds photos) and optional Push Notification token (Expo Push & Firebase Cloud Messaging for alerts). Kurnool One does NOT track background GPS location.'
+                : 'ఫోటో అప్‌లోడ్ కోసం కెమెరా/గ్యాలరీ మరియు అలర్ట్‌ల కోసం పుష్ నోటిఫికేషన్ టోకెన్ మాత్రమే. కర్నూలు వన్ బ్యాక్‌గ్రౌండ్ GPS లొకేషన్‌ను ట్రాక్ చేయదు.'}
             </Text>
           </View>
         </View>
@@ -155,8 +155,8 @@ export default function PrivacyPolicyScreen({ navigation }: any) {
             <Text style={styles.bulletDot}>•</Text>
             <Text style={styles.bulletText}>
               {language === 'en'
-                ? 'Inside App: Go to Profile → Settings → "Delete Account & Data" to immediately delete your account and all associated records.'
-                : 'యాప్ లోపల: ప్రొఫైల్ → సెట్టింగ్స్ → "Delete Account" ద్వారా మీ ఖాతాను తొలగించవచ్చు.'}
+                ? 'Inside App: Go to Profile → Settings → "Delete Account & Erase All Data" to immediately delete your account and all associated records.'
+                : 'యాప్ లోపల: ప్రొఫైల్ → సెట్టింగ్స్ → "ఖాతా & డేటా తొలగించండి" ద్వారా మీ ఖాతాను తొలగించవచ్చు.'}
             </Text>
           </View>
           <View style={styles.bulletItem}>
@@ -184,7 +184,8 @@ export default function PrivacyPolicyScreen({ navigation }: any) {
           </Text>
           <Text style={styles.bodyText}>Udyam Reg: UDYAM-AP-07-0117005</Text>
           <Text style={styles.bodyText}>Email: kurnoolone1@gmail.com</Text>
-          <Text style={styles.bodyText}>Address: 44-72-A2, Cross Road 3, Prakash Nagar, Kurnool, Andhra Pradesh – 518004</Text>
+          <Text style={styles.bodyText}>Phone / WhatsApp: +91 77805 33086 / +91 90633 67768</Text>
+          <Text style={styles.bodyText}>Address: 44-72-A2, Cross Road 3, Prakash Nagar, Kurnool, Andhra Pradesh – 518004, India</Text>
           <Text style={styles.bodyText}>Response SLA: Acknowledged within 24 hours, resolved within 15 days (IT Rules 2021).</Text>
         </View>
       </ScrollView>

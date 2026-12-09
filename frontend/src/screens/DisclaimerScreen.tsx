@@ -57,8 +57,8 @@ export default function DisclaimerScreen({ navigation }: any) {
           </View>
           <Text style={[styles.bodyText, { color: '#92400E' }]}>
             {language === 'en'
-              ? 'Kurnool One is an independent civic utility and business discovery platform created by local technology entrepreneurs. Kurnool One is NOT affiliated with, sponsored by, endorsed by, or representing any government authority, including the Government of Andhra Pradesh, Kurnool District Administration, Kurnool Municipal Corporation (KMC), or any statutory police or judicial body.'
-              : 'కర్నూలు వన్ అనేది ఒక స్వతంత్ర ప్రైవేట్ డిజిటల్ సిటీ డైరెక్టరీ. ఇది ఆంధ్రప్రదేశ్ ప్రభుత్వం లేదా కర్నూలు మున్సిపల్ కార్పొరేషన్‌తో ఎటువంటి అధికారిక సంబంధం కలిగి లేదు.'}
+              ? 'Kurnool One is an independent digital city directory operated by Virtual Net Hub (Proprietor: M Paul Pears). Kurnool One is NOT affiliated with, sponsored by, endorsed by, or representing any government authority, including the Government of Andhra Pradesh, Kurnool District Administration, Kurnool Municipal Corporation (KMC), or any statutory police or judicial body.'
+              : 'కర్నూలు వన్ అనేది Virtual Net Hub (ప్రొప్రైటర్: M Paul Pears) ద్వారా నిర్వహించబడే ఒక స్వతంత్ర ప్రైవేట్ డిజిటల్ సిటీ డైరెక్టరీ. ఇది ఆంధ్రప్రదేశ్ ప్రభుత్వం లేదా కర్నూలు మున్సిపల్ కార్పొరేషన్‌తో ఎటువంటి అధికారిక సంబంధం కలిగి లేదు.'}
           </Text>
         </View>
 
@@ -103,7 +103,7 @@ export default function DisclaimerScreen({ navigation }: any) {
           <Text style={styles.bodyText}>
             {language === 'en'
               ? 'The Kurnool One Local Classifieds and To-Let Board are free boards for Kurnool residents. Kurnool One does not sell listed items, hold item prices or rent deposits, or charge brokerage. Always meet in person and verify directly.'
-              : 'సెకండ్ హ్యాండ్ వస్తువుల కొనుగోలుకు ముందు వస్తువును ప్రత్యక్షంగా పరిశీలించండి. అడ్వాన్స్ ఆన్‌లైన్ పేమెంట్లు చేయవద్దు.'}
+              : 'స్థానిక క్లాసిఫైడ్స్ మరియు టూ-లెట్ బోర్డ్ ఉచిత కమ్యూనిటీ వేదికలు. కర్నూలు వన్ వస్తువులను విక్రయించదు, అద్దె/డిపాజిట్లు లేదా బ్రోకరేజ్ వసూలు చేయదు. కొనుగోలు లేదా అద్దెకు ముందు ప్రత్యక్షంగా పరిశీలించండి.'}
           </Text>
         </View>
 
@@ -137,7 +137,8 @@ export default function DisclaimerScreen({ navigation }: any) {
           </Text>
           <Text style={styles.bodyText}>Udyam Reg: UDYAM-AP-07-0117005</Text>
           <Text style={styles.bodyText}>Email: kurnoolone1@gmail.com</Text>
-          <Text style={styles.bodyText}>Address: 44-72-A2, Cross Road 3, Prakash Nagar, Kurnool, Andhra Pradesh – 518004</Text>
+          <Text style={styles.bodyText}>Phone / WhatsApp: +91 77805 33086 / +91 90633 67768</Text>
+          <Text style={styles.bodyText}>Address: 44-72-A2, Cross Road 3, Prakash Nagar, Kurnool, Andhra Pradesh – 518004, India</Text>
           <Text style={styles.bodyText}>Response SLA: Acknowledged within 24 hours, resolved within 15 days.</Text>
         </View>
       </ScrollView>

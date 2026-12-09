@@ -2149,19 +2149,17 @@ export async function fetchNews(): Promise<NewsItem[]> {
     const coll = collection(db, 'news');
     let items: NewsItem[] = [];
     try {
-      const q = query(coll, where('status', '==', 'published'), limit(50));
+      const q = query(coll, where('status', '==', 'published'), orderBy('createdAt', 'desc'), limit(50));
       const snap = await getDocs(q);
       if (!snap.empty) {
         items = snap.docs.map(d => ({ id: d.id, ...d.data() } as NewsItem));
       }
     } catch {
-      // Fallback filtering if composite index is pending
-      const fallbackQ = query(coll, limit(50));
+      // Fallback if composite index is pending
+      const fallbackQ = query(coll, where('status', '==', 'published'), limit(50));
       const snap = await getDocs(fallbackQ);
       if (!snap.empty) {
-        items = snap.docs
-          .map(d => ({ id: d.id, ...d.data() } as NewsItem))
-          .filter(n => n.status === 'published' || !n.status);
+        items = snap.docs.map(d => ({ id: d.id, ...d.data() } as NewsItem));
       }
     }
     return items.sort((a, b) => getMillis(b) - getMillis(a));

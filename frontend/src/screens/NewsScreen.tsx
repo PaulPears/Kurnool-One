@@ -230,7 +230,7 @@ export default function NewsScreen({ navigation }: any) {
             <View style={styles.categoryBadge}>
               <Text style={styles.categoryBadgeText}>{item.category || 'Local'}</Text>
             </View>
-            <Text style={styles.dateText}>{item.dateStr || 'Recent'}</Text>
+            <Text style={styles.dateText}>{item.publishedAt || item.dateStr || 'Recent'}</Text>
           </View>
 
           <Text style={styles.title} numberOfLines={1}>{title}</Text>
@@ -385,7 +385,7 @@ export default function NewsScreen({ navigation }: any) {
                 <View style={styles.categoryBadge}>
                   <Text style={styles.categoryBadgeText}>{selectedArticle.category}</Text>
                 </View>
-                <Text style={styles.dateText}>{selectedArticle.dateStr || 'Recent'}</Text>
+                <Text style={styles.dateText}>{selectedArticle.publishedAt || selectedArticle.dateStr || 'Recent'}</Text>
               </View>
 
               <Text style={styles.modalArticleTitle}>
@@ -447,6 +447,33 @@ export default function NewsScreen({ navigation }: any) {
               onChangeText={setHeadline}
               maxLength={140}
             />
+
+            <Text style={{ fontSize: 12, fontWeight: '700', color: '#374151', marginBottom: 6 }}>
+              {language === 'en' ? 'Category' : 'విభాగం'}
+            </Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 12 }}>
+              {['Civic', 'Development', 'Traffic', 'Culture & Tourism', 'Energy', 'General'].map((catOpt) => {
+                const active = category === catOpt;
+                return (
+                  <TouchableOpacity
+                    key={catOpt}
+                    onPress={() => setCategory(catOpt)}
+                    style={{
+                      paddingHorizontal: 10,
+                      paddingVertical: 6,
+                      borderRadius: 16,
+                      backgroundColor: active ? '#2563EB' : '#F1F5F9',
+                      borderWidth: 1,
+                      borderColor: active ? '#2563EB' : '#CBD5E1',
+                    }}
+                  >
+                    <Text style={{ fontSize: 11, fontWeight: '700', color: active ? '#FFFFFF' : '#475569' }}>
+                      {catOpt}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
 
             <Text style={{ fontSize: 12, fontWeight: '700', color: '#374151', marginBottom: 4 }}>
               {language === 'en' ? 'Area in Kurnool *' : 'ప్రాంతం *'}

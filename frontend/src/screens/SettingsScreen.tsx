@@ -295,8 +295,12 @@ export default function SettingsScreen({ navigation }: any) {
               <Ionicons name="trash-outline" size={22} color="#DC2626" />
             </View>
             <View style={styles.cardContent}>
-              <Text style={[styles.cardTitle, { color: '#DC2626' }]}>Delete Account & Erase All Data</Text>
-              <Text style={styles.cardSubtitle}>Permanent one-click data deletion</Text>
+              <Text style={[styles.cardTitle, { color: '#DC2626' }]}>
+                {language === 'en' ? 'Delete Account & Erase All Data' : 'ఖాతా & డేటా తొలగించండి'}
+              </Text>
+              <Text style={styles.cardSubtitle}>
+                {language === 'en' ? 'Permanent one-click data deletion' : 'శాశ్వతంగా ఖాతా మరియు డేటాను తొలగించండి'}
+              </Text>
             </View>
             <Ionicons name="chevron-forward" size={18} color="#DC2626" />
           </TouchableOpacity>

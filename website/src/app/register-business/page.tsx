@@ -64,6 +64,14 @@ export default function RegisterBusinessPage() {
   // ─── PLAN SELECTION ────────────────────────────────────────────────────────
   const [selectedPlanId, setSelectedPlanId] = useState<string>('biz_standard');
 
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const planParam = new URLSearchParams(window.location.search).get('plan');
+    if (planParam && BUSINESS_PRICING_PLANS.some((p) => p.id === planParam)) {
+      setSelectedPlanId(planParam);
+    }
+  }, []);
+
   // ─── BASIC INFO ────────────────────────────────────────────────────────────
   const [nameEn, setNameEn] = useState('');
   const [nameTe, setNameTe] = useState('');

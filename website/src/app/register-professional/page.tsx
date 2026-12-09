@@ -57,6 +57,14 @@ export default function RegisterProfessionalPage() {
   // Plan Selection
   const [selectedPlanId, setSelectedPlanId] = useState<string>('pro_standard');
 
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const planParam = new URLSearchParams(window.location.search).get('plan');
+    if (planParam && PROFESSIONAL_PRICING_PLANS.some((p) => p.id === planParam)) {
+      setSelectedPlanId(planParam);
+    }
+  }, []);
+
   // Basic Info
   const [fullName, setFullName] = useState('');
 

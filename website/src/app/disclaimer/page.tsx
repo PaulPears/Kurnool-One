@@ -69,6 +69,7 @@ export default function DisclaimerPage() {
               <p className="font-bold text-slate-900">M Paul Pears — Proprietor &amp; Resident Grievance Officer, Virtual Net Hub (Kurnool One)</p>
               <p>Udyam Registration: UDYAM-AP-07-0117005</p>
               <p>Email: <a href="mailto:kurnoolone1@gmail.com" className="text-blue-600 font-bold hover:underline">kurnoolone1@gmail.com</a></p>
+              <p>Support Phone / WhatsApp: +91 77805 33086 / +91 90633 67768</p>
               <p>Physical Address: 44-72-A2, Cross Road 3, Prakash Nagar, Kurnool, Andhra Pradesh – 518004, India</p>
               <p>Response SLA: Acknowledged within 24 hours, resolved within 15 days.</p>
             </div>

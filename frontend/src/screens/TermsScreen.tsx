@@ -129,8 +129,8 @@ export default function TermsScreen({ navigation }: any) {
           </Text>
           <Text style={styles.bodyText}>
             {language === 'en'
-              ? 'Kurnool One is provided "as-is" as an online directory. Virtual Net Hub (Proprietor: M Paul Pears) is not liable for indirect/consequential damages or disputes between citizens and merchants; aggregate liability for any paid plan claim is capped at fees paid in the preceding 6 months. You agree to indemnify Virtual Net Hub against third-party claims arising from your listings or breach of these Terms.'
-              : 'కర్నూలు వన్ ఒక స్వతంత్ర మధ్యవర్తి వేదిక. వినియోగదారులు మరియు వ్యాపారుల మధ్య జరిగే వివాదాలకు M PAUL PEARS బాధ్యత వహించరు.'}
+              ? 'Kurnool One is provided "as-is" as an online directory. Virtual Net Hub (Proprietor: M Paul Pears) is not liable for indirect/consequential damages, force majeure events, or disputes between citizens and merchants; aggregate liability for any paid plan claim is capped at fees paid in the preceding 6 months. You agree to indemnify Virtual Net Hub against third-party claims arising from your listings or breach of these Terms.'
+              : 'కర్నూలు వన్ ఒక స్వతంత్ర మధ్యవర్తి వేదిక. వినియోగదారులు మరియు వ్యాపారుల మధ్య జరిగే వివాదాలకు Virtual Net Hub (ప్రొప్రైటర్: M Paul Pears) బాధ్యత వహించదు.'}
           </Text>
         </View>
 
@@ -141,8 +141,8 @@ export default function TermsScreen({ navigation }: any) {
           </Text>
           <Text style={styles.bodyText}>
             {language === 'en'
-              ? 'These terms are governed by the laws of India, with exclusive jurisdiction of competent courts in Kurnool, Andhra Pradesh.\n\nOperator: Virtual Net Hub (Proprietor: M Paul Pears) • Udyam Reg: UDYAM-AP-07-0117005\nResident Grievance Officer (IT Rules 2021): M Paul Pears • Email: kurnoolone1@gmail.com (Acknowledged in 24h, resolved in 15 days)\nAddress: 44-72-A2, Cross Road 3, Prakash Nagar, Kurnool, Andhra Pradesh – 518004, India.'
-              : 'ఈ నిబంధనలు భారతదేశ చట్టాలకు మరియు కర్నూలు, ఆంధ్రప్రదేశ్ కోర్టుల పరిధికి లోబడి ఉంటాయి.\n\nఫిర్యాదుల అధికారి: M PAUL PEARS • kurnoolone1@gmail.com (24 గంటల్లో స్పందన, 15 రోజుల్లో పరిష్కారం).'}
+              ? 'These terms are governed by the laws of India, with exclusive jurisdiction of competent courts in Kurnool, Andhra Pradesh. You may delete your account anytime in Settings or at kurnoolone.com/delete-account.\n\nOperator: Virtual Net Hub (Proprietor: M Paul Pears) • Udyam Reg: UDYAM-AP-07-0117005\nResident Grievance Officer (IT Rules 2021): M Paul Pears • Email: kurnoolone1@gmail.com • Support: +91 77805 33086 / +91 90633 67768 (Acknowledged in 24h, resolved in 15 days)\nAddress: 44-72-A2, Cross Road 3, Prakash Nagar, Kurnool, Andhra Pradesh – 518004, India.'
+              : 'ఈ నిబంధనలు భారతదేశ చట్టాలకు మరియు కర్నూలు, ఆంధ్రప్రదేశ్ కోర్టుల పరిధికి లోబడి ఉంటాయి.\n\nనిర్వాహకులు: Virtual Net Hub (ప్రొప్రైటర్: M Paul Pears) • Udyam Reg: UDYAM-AP-07-0117005\nఫిర్యాదుల అధికారి: M Paul Pears • kurnoolone1@gmail.com • +91 77805 33086 / +91 90633 67768 (24 గంటల్లో స్పందన, 15 రోజుల్లో పరిష్కారం).'}
           </Text>
         </View>
       </ScrollView>
