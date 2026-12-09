@@ -204,8 +204,9 @@ export default function ProfessionalDetailScreen({ route, navigation }: any) {
       }
     } catch { }
 
-    if (customerPhone && customerPhone.length === 10) {
-      executeLeadAction(action, customerName, customerPhone);
+    const normalizedCustPhone = String(customerPhone || '').replace(/\D/g, '').slice(-10);
+    if (normalizedCustPhone.length === 10) {
+      executeLeadAction(action, customerName, normalizedCustPhone);
     } else {
       setLeadActionType(action);
       setLeadModalVisible(true);
@@ -219,9 +220,11 @@ export default function ProfessionalDetailScreen({ route, navigation }: any) {
     if (action === 'call' && pro.phone) {
       Linking.openURL(`tel:${pro.phone}`).catch(() => { });
     } else if (action === 'whatsapp' && (pro.whatsapp || pro.phone)) {
-      const num = (pro.whatsapp || pro.phone).replace(/[^0-9]/g, '');
-      const waNumber = num.startsWith('91') ? num : `91${num}`;
-      Linking.openURL(`https://wa.me/${waNumber}?text=Hello ${pro.fullName}, I found your profile on Kurnool One and need your service.`).catch(() => { });
+      const clean = String(pro.whatsapp || pro.phone).replace(/\D/g, '').slice(-10);
+      if (clean.length === 10) {
+        const msg = encodeURIComponent(`Hello ${pro.fullName}, I found your profile on Kurnool One and need your service.`);
+        Linking.openURL(`https://wa.me/91${clean}?text=${msg}`).catch(() => { });
+      }
     }
   };
 
@@ -326,10 +329,14 @@ export default function ProfessionalDetailScreen({ route, navigation }: any) {
 
           <View style={styles.ratingRow}>
             <Ionicons name="star" size={16} color="#F59E0B" />
-            <Text style={styles.ratingScore}>{Number(pro.ratingAvg || 5.0).toFixed(1)}</Text>
-            <Text style={styles.ratingCount}>({pro.ratingCount || 1} ratings)</Text>
+            <Text style={styles.ratingScore}>
+              {pro.ratingCount && pro.ratingCount > 0 ? Number(pro.ratingAvg || 0).toFixed(1) : 'New'}
+            </Text>
+            <Text style={styles.ratingCount}>
+              ({pro.ratingCount || 0} {(pro.ratingCount || 0) === 1 ? 'rating' : 'ratings'})
+            </Text>
             <Text style={{ color: '#D1D5DB' }}>•</Text>
-            <Text style={styles.expText}>{pro.experienceYears != null ? pro.experienceYears : 2}+ Years Experience</Text>
+            <Text style={styles.expText}>{pro.experienceYears != null ? pro.experienceYears : 0}+ Years Experience</Text>
           </View>
 
           {/* Owner Manage Banner */}
@@ -560,7 +567,7 @@ export default function ProfessionalDetailScreen({ route, navigation }: any) {
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 }}>
                 <Ionicons name="star" size={14} color="#F59E0B" />
                 <Text style={{ fontSize: 13, fontWeight: '800', color: '#111827' }}>
-                  {Number(pro.ratingAvg || 5.0).toFixed(1)} / 5.0
+                  {pro.ratingCount && pro.ratingCount > 0 ? `${Number(pro.ratingAvg || 0).toFixed(1)} / 5.0` : 'New'}
                 </Text>
                 <Text style={{ fontSize: 11, color: '#6B7280' }}>({pro.ratingCount || reviews.length} ratings)</Text>
               </View>

@@ -64,17 +64,24 @@ export default function RegisterBusinessScreen({ navigation }: any) {
     if (isFocused) {
       if (auth.currentUser) {
         setCurrentUser(auth.currentUser);
+      } else {
+        setCurrentUser(null);
       }
       AsyncStorage.getItem('user').then(async (val) => {
         if (val) {
           try {
             const parsed = JSON.parse(val);
             setLocalUser(parsed);
-          } catch { }
+          } catch {
+            setLocalUser(null);
+          }
+        } else {
+          setLocalUser(null);
         }
 
         const uid = auth.currentUser?.uid;
-        if (uid) {
+        if (uid && !hasCheckedExistingRef.current) {
+          hasCheckedExistingRef.current = true;
           try {
             const list = await fetchMyBusinesses(uid, '');
             if (list && list.length > 0) {
@@ -89,6 +96,7 @@ export default function RegisterBusinessScreen({ navigation }: any) {
     }
   }, [isFocused]);
 
+  const hasCheckedExistingRef = React.useRef(false);
   const isUserAuthenticated = !!(currentUser || localUser);
   const [nameEn, setNameEn] = useState('');
   const [formErrors, setFormErrors] = useState<{ [key: string]: string }>({});
@@ -102,49 +110,14 @@ export default function RegisterBusinessScreen({ navigation }: any) {
   const [landmark, setLandmark] = useState('');
   const [website, setWebsite] = useState('');
   const [googleMapsUrl, setGoogleMapsUrl] = useState('');
-  const [timing, setTiming] = useState('');
+  const [timing, setTiming] = useState('Mon-Sat: 09:00 AM - 09:00 PM, Sun: 10:00 AM - 08:00 PM');
   const [facebook, setFacebook] = useState('');
   const [instagram, setInstagram] = useState('');
-  const [twitter, setTwitter] = useState('');
   const [youtube, setYoutube] = useState('');
-  const [linkedin, setLinkedin] = useState('');
   const [description, setDescription] = useState('');
   const [storefrontPhotoUri, setStorefrontPhotoUri] = useState<string | null>(null);
-  const [logoUri, setLogoUri] = useState<string | null>(null);
-  const [coverUri, setCoverUri] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  const [partnerCode, setPartnerCode] = useState('');
-  const [partnerVerifiedName, setPartnerVerifiedName] = useState<string | null>(null);
-  const [checkingPartner, setCheckingPartner] = useState(false);
   const [selectedAmenities, setSelectedAmenities] = useState<string[]>(['UPI']);
-
-  useEffect(() => {
-    const code = partnerCode.trim().toUpperCase();
-    if (code.length < 4) {
-      setPartnerVerifiedName(null);
-      setCheckingPartner(false);
-      return;
-    }
-    let cancelled = false;
-    const timer = setTimeout(async () => {
-      setCheckingPartner(true);
-      try {
-        const res = await fetch(`https://kurnoolone.com/api/partners/validate-code?code=${encodeURIComponent(code)}`);
-        const data = await res.json();
-        if (!cancelled) {
-          setPartnerVerifiedName(data?.valid ? `${data.partnerName || 'Verified Partner'}` : null);
-        }
-      } catch {
-        if (!cancelled) setPartnerVerifiedName(null);
-      } finally {
-        if (!cancelled) setCheckingPartner(false);
-      }
-    }, 400);
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
-  }, [partnerCode]);
 
   const toggleAmenity = (id: string) => {
     setSelectedAmenities(prev =>
@@ -180,22 +153,6 @@ export default function RegisterBusinessScreen({ navigation }: any) {
     const res = await pickImageWithFreeStyleCrop();
     if (res?.uri) {
       setStorefrontPhotoUri(res.uri);
-      setLogoUri(res.uri);
-      setCoverUri(res.uri);
-    }
-  };
-
-  const pickLogo = async () => {
-    const res = await pickImageWithFreeStyleCrop();
-    if (res?.uri) {
-      setLogoUri(res.uri);
-    }
-  };
-
-  const pickCover = async () => {
-    const res = await pickImageWithFreeStyleCrop();
-    if (res?.uri) {
-      setCoverUri(res.uri);
     }
   };
 
@@ -208,6 +165,9 @@ export default function RegisterBusinessScreen({ navigation }: any) {
 
     const errors: { [key: string]: string } = {};
     if (!nameEn.trim()) errors.nameEn = 'Business name is required';
+    if (categoryId === 'other_businesses' && !customCategory.trim()) {
+      errors.customCategory = 'Please enter your custom business category';
+    }
     if (!phone.trim()) {
       errors.phone = 'Mobile phone number is required';
     } else {
@@ -242,21 +202,13 @@ export default function RegisterBusinessScreen({ navigation }: any) {
         return;
       }
 
-      let uploadedLogoUrl = '';
-      if (logoUri) {
-        if (logoUri.startsWith('file://') || logoUri.startsWith('content://')) {
-          uploadedLogoUrl = await uploadBusinessLogo(logoUri);
+      // Upload storefront photo ONCE and reuse URL cleanly
+      let uploadedPhotoUrl = '';
+      if (storefrontPhotoUri) {
+        if (storefrontPhotoUri.startsWith('file://') || storefrontPhotoUri.startsWith('content://')) {
+          uploadedPhotoUrl = await uploadBusinessCover(storefrontPhotoUri);
         } else {
-          uploadedLogoUrl = logoUri;
-        }
-      }
-
-      let uploadedCoverUrl = '';
-      if (coverUri) {
-        if (coverUri.startsWith('file://') || coverUri.startsWith('content://')) {
-          uploadedCoverUrl = await uploadBusinessCover(coverUri);
-        } else {
-          uploadedCoverUrl = coverUri;
+          uploadedPhotoUrl = storefrontPhotoUri;
         }
       }
 
@@ -277,23 +229,21 @@ export default function RegisterBusinessScreen({ navigation }: any) {
         whatsapp: whatsapp.trim() || phone.trim(),
         address: address.trim(),
         landmark: landmark.trim(),
-        timing: timing.trim(),
+        timing: timing.trim() || 'Mon-Sat: 09:00 AM - 09:00 PM, Sun: 10:00 AM - 08:00 PM',
         website: cleanWebsite,
         googleMapsUrl: googleMapsUrl.trim(),
         description_en: description.trim() || 'Local business in Kurnool',
-        description_te: description.trim() || 'కర్నూలులోని స్థానిక వ్యాపారం',
-        logoUrl: uploadedLogoUrl || undefined,
-        coverImage: uploadedCoverUrl || undefined,
-        bannerUrl: uploadedCoverUrl || undefined,
-        images: uploadedCoverUrl ? [uploadedCoverUrl] : uploadedLogoUrl ? [uploadedLogoUrl] : [],
-        thumbnailUrl: uploadedCoverUrl || uploadedLogoUrl || undefined,
+        description_te: '',
+        logoUrl: uploadedPhotoUrl || undefined,
+        coverImage: uploadedPhotoUrl || undefined,
+        bannerUrl: uploadedPhotoUrl || undefined,
+        images: uploadedPhotoUrl ? [uploadedPhotoUrl] : [],
+        thumbnailUrl: uploadedPhotoUrl || undefined,
         amenities: selectedAmenities.length > 0 ? selectedAmenities : ['UPI'],
         socialLinks: {
           facebook: facebook.trim() || undefined,
           instagram: instagram.trim() || undefined,
-          twitter: twitter.trim() || undefined,
           youtube: youtube.trim() || undefined,
-          linkedin: linkedin.trim() || undefined,
         },
         planId: 'free',
         paymentStatus: 'free',
@@ -303,7 +253,6 @@ export default function RegisterBusinessScreen({ navigation }: any) {
         claimStatus: 'claimed',
         ownerUid: effectiveUid,
         operatingHours,
-        partnerCode: partnerCode.trim().toUpperCase() || undefined,
       });
 
       if (effectiveUid) {
@@ -397,7 +346,7 @@ export default function RegisterBusinessScreen({ navigation }: any) {
         style={{ flex: 1 }}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 16, paddingBottom: 130 }} showsVerticalScrollIndicator={false}>
+        <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 16, paddingBottom: 130 }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
           {/* User Badge */}
           <View style={styles.userBadge}>
             <Ionicons name="person-circle" size={20} color="#2563EB" />
@@ -415,15 +364,11 @@ export default function RegisterBusinessScreen({ navigation }: any) {
             </View>
             <View style={styles.benefitRow}>
               <Ionicons name="checkmark-circle" size={15} color="#16A34A" />
-              <Text style={styles.benefitText}>Direct Customer Phone Calls & WhatsApp leads (0% Commission)</Text>
+              <Text style={styles.benefitText}>Direct Customer Phone Calls (0% Commission)</Text>
             </View>
             <View style={styles.benefitRow}>
               <Ionicons name="checkmark-circle" size={15} color="#16A34A" />
-              <Text style={styles.benefitText}>Publish Hot Deals & Offers on Kurnool One with Instant Discovery</Text>
-            </View>
-            <View style={styles.benefitRow}>
-              <Ionicons name="checkmark-circle" size={15} color="#16A34A" />
-              <Text style={styles.benefitText}>Store Timings, Google Maps Directions & Photo Showcase</Text>
+              <Text style={styles.benefitText}>Store Timings, Address &amp; Photo Showcase</Text>
             </View>
             <View style={styles.benefitRow}>
               <Ionicons name="checkmark-circle" size={15} color="#16A34A" />
@@ -558,20 +503,10 @@ export default function RegisterBusinessScreen({ navigation }: any) {
           />
           {formErrors.address ? <Text style={{ color: '#EF4444', fontSize: 11, marginTop: -8, marginBottom: 8, fontWeight: '700' }}>⚠️ {formErrors.address}</Text> : null}
 
-          <Text style={styles.label}>Landmark</Text>
+          <Text style={styles.label}>Website URL (Optional)</Text>
           <TextInput
             style={styles.input}
-            placeholder="e.g. Opposite State Bank"
-            placeholderTextColor="#9CA3AF"
-            maxLength={80}
-            value={landmark}
-            onChangeText={setLandmark}
-          />
-
-          <Text style={styles.label}>Business Website (Optional)</Text>
-          <TextInput
-            style={styles.input}
-            placeholder="e.g. https://mybusiness.com or mybusiness.in"
+            placeholder="https://yourbusiness.com"
             placeholderTextColor="#9CA3AF"
             autoCapitalize="none"
             keyboardType="url"
@@ -580,10 +515,10 @@ export default function RegisterBusinessScreen({ navigation }: any) {
             onChangeText={setWebsite}
           />
 
-          <Text style={styles.label}>Google Map Location Link (Optional)</Text>
+          <Text style={styles.label}>Google Maps Location Link (Optional)</Text>
           <TextInput
             style={styles.input}
-            placeholder="e.g. https://maps.app.goo.gl/..."
+            placeholder="https://maps.app.goo.gl/..."
             placeholderTextColor="#9CA3AF"
             autoCapitalize="none"
             keyboardType="url"
@@ -599,7 +534,7 @@ export default function RegisterBusinessScreen({ navigation }: any) {
               setOperatingHours(newSched);
               setTiming(summary);
             }}
-            title="Store / Business Hours"
+            title="Operating Hours (Monday to Sunday)"
           />
 
           {/* Amenities & Features Selector */}
@@ -609,12 +544,12 @@ export default function RegisterBusinessScreen({ navigation }: any) {
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 14 }}>
             {[
               { id: 'AC', label: '❄️ AC' },
-              { id: 'Wi-Fi', label: '📶 Free Wi-Fi' },
-              { id: 'UPI', label: '📱 UPI / QR Accepted' },
-              { id: 'Cards', label: '💳 Cards Accepted' },
-              { id: 'Parking', label: '🚗 Parking' },
-              { id: 'Delivery', label: '🛵 Home Delivery' },
-              { id: 'Wheelchair', label: '♿ Wheelchair Access' },
+              { id: 'Wi-Fi', label: '📶 Wi-Fi' },
+              { id: 'UPI', label: '📱 UPI' },
+              { id: 'Cards', label: '💳 Cards' },
+              { id: 'Parking', label: '🅿️ Parking' },
+              { id: 'Home Delivery', label: '🛵 Home Delivery' },
+              { id: 'Wheelchair Accessible', label: '♿ Wheelchair Accessible' },
             ].map(amenity => {
               const isSelected = selectedAmenities.includes(amenity.id);
               return (
@@ -678,7 +613,7 @@ export default function RegisterBusinessScreen({ navigation }: any) {
 
           {/* Visual Branding Section: Single Primary Storefront / Shop Board Photo */}
           <Text style={[styles.label, { marginTop: 16, fontWeight: '800', color: '#0F172A' }]}>
-            Storefront / Shop Board Photo *
+            Storefront / Shop Board Photo (Optional)
           </Text>
           <Text style={{ fontSize: 12, color: '#64748B', marginBottom: 8, marginTop: -4 }}>
             Upload 1 clear photo of your shop board, counter, or storefront. It will be showcased on your directory card.
@@ -688,10 +623,10 @@ export default function RegisterBusinessScreen({ navigation }: any) {
             style={styles.storefrontPickerBox}
             activeOpacity={0.85}
           >
-            {storefrontPhotoUri || coverUri || logoUri ? (
+            {storefrontPhotoUri ? (
               <View style={{ width: '100%', height: '100%', position: 'relative' }}>
                 <Image
-                  source={{ uri: storefrontPhotoUri || coverUri || logoUri! }}
+                  source={{ uri: storefrontPhotoUri }}
                   style={styles.storefrontPickedImg}
                 />
                 <View style={styles.changePhotoBadge}>
@@ -709,6 +644,14 @@ export default function RegisterBusinessScreen({ navigation }: any) {
               </View>
             )}
           </TouchableOpacity>
+          {storefrontPhotoUri ? (
+            <TouchableOpacity
+              onPress={() => setStorefrontPhotoUri(null)}
+              style={{ alignSelf: 'flex-end', marginTop: 6 }}
+            >
+              <Text style={{ fontSize: 12, fontWeight: '700', color: '#DC2626' }}>Remove Photo</Text>
+            </TouchableOpacity>
+          ) : null}
 
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 14 }}>
             <Text style={[styles.label, { marginBottom: 0 }]}>Services / Business Description</Text>
@@ -725,28 +668,6 @@ export default function RegisterBusinessScreen({ navigation }: any) {
             value={description}
             onChangeText={setDescription}
           />
-
-          {/* Partner Referral Code */}
-          <Text style={[styles.label, { marginTop: 14 }]}>Partner Referral Code (Optional)</Text>
-          <TextInput
-            style={[styles.input, { textTransform: 'uppercase' }]}
-            placeholder="e.g. KNL-7842 (if introduced by a partner)"
-            placeholderTextColor="#9CA3AF"
-            value={partnerCode}
-            onChangeText={(txt) => setPartnerCode(txt.toUpperCase())}
-            autoCapitalize="characters"
-          />
-          {checkingPartner && (
-            <Text style={{ fontSize: 11, color: '#64748B', marginTop: 4, marginLeft: 4 }}>Verifying partner code...</Text>
-          )}
-          {partnerVerifiedName && (
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 6, backgroundColor: '#F0FDF4', padding: 8, borderRadius: 8, borderWidth: 1, borderColor: '#BBF7D0' }}>
-              <Ionicons name="checkmark-circle" size={16} color="#16A34A" />
-              <Text style={{ fontSize: 12, fontWeight: '700', color: '#15803D' }}>
-                Referred by: {partnerVerifiedName}
-              </Text>
-            </View>
-          )}
 
           {/* Free Business Listing Summary (Consumption-Only Play Compliant) */}
           <View style={[styles.planOptionCard, styles.planOptionCardActive, { marginTop: 20, marginBottom: 16 }]}>

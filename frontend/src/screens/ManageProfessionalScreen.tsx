@@ -668,7 +668,8 @@ export default function ManageProfessionalScreen({ navigation, route }: any) {
         images: uploadedUrls,
         phone: profile.phone,
         category: profile.category,
-      });
+        ownerUid: profile.userId || auth.currentUser?.uid || '',
+      } as any);
 
       Alert.alert('Offer Published!', 'Your service offer is now live on the Offers tab for all citizens in Kurnool.');
       setOfferTitle('');
@@ -1158,7 +1159,12 @@ export default function ManageProfessionalScreen({ navigation, route }: any) {
                         <Ionicons name="call" size={13} color="#FFFFFF" />
                       </TouchableOpacity>
                       <TouchableOpacity
-                        onPress={() => Linking.openURL(`https://wa.me/91${item.citizenPhone?.replace(/\D/g, '')}?text=Hello, thank you for checking out my services on Kurnool One! How can I assist you?`).catch(() => {})}
+                        onPress={() => {
+                          const cleanLead = String(item.citizenPhone || '').replace(/\D/g, '').slice(-10);
+                          if (!cleanLead) return;
+                          const msg = encodeURIComponent('Hello, thank you for checking out my services on Kurnool One! How can I assist you?');
+                          Linking.openURL(`https://wa.me/91${cleanLead}?text=${msg}`).catch(() => {});
+                        }}
                         style={styles.leadWaBtn}
                       >
                         <Ionicons name="logo-whatsapp" size={13} color="#FFFFFF" />
@@ -1883,7 +1889,12 @@ export default function ManageProfessionalScreen({ navigation, route }: any) {
                             <Ionicons name="call" size={13} color="#FFFFFF" />
                           </TouchableOpacity>
                           <TouchableOpacity
-                            onPress={() => Linking.openURL(`https://wa.me/91${item.citizenPhone?.replace(/\D/g, '')}?text=Hello, thank you for checking out my services on Kurnool One! How can I assist you?`).catch(() => {})}
+                            onPress={() => {
+                              const cleanLead = String(item.citizenPhone || '').replace(/\D/g, '').slice(-10);
+                              if (!cleanLead) return;
+                              const msg = encodeURIComponent('Hello, thank you for checking out my services on Kurnool One! How can I assist you?');
+                              Linking.openURL(`https://wa.me/91${cleanLead}?text=${msg}`).catch(() => {});
+                            }}
                             style={styles.leadWaBtn}
                           >
                             <Ionicons name="logo-whatsapp" size={13} color="#FFFFFF" />

@@ -64,17 +64,24 @@ export default function RegisterProfessionalScreen({ navigation }: any) {
     if (isFocused) {
       if (auth.currentUser) {
         setCurrentUser(auth.currentUser);
+      } else {
+        setCurrentUser(null);
       }
       AsyncStorage.getItem('user').then(async (val) => {
         if (val) {
           try {
             const parsed = JSON.parse(val);
             setLocalUser(parsed);
-          } catch {}
+          } catch {
+            setLocalUser(null);
+          }
+        } else {
+          setLocalUser(null);
         }
 
         const uid = auth.currentUser?.uid;
-        if (uid) {
+        if (uid && !hasCheckedExistingRef.current) {
+          hasCheckedExistingRef.current = true;
           try {
             const prof = await fetchMyProfessionalProfile(uid, '');
             if (prof) {
@@ -89,10 +96,11 @@ export default function RegisterProfessionalScreen({ navigation }: any) {
     }
   }, [isFocused]);
 
+  const hasCheckedExistingRef = React.useRef(false);
   const isUserAuthenticated = !!(currentUser || localUser);
   const [fullName, setFullName] = useState('');
   const [formErrors, setFormErrors] = useState<{ [key: string]: string }>({});
-  const [selectedCatId, setSelectedCatId] = useState(PROFESSIONAL_CATEGORIES[0]?.id || 'influencers_creators');
+  const [selectedCatId, setSelectedCatId] = useState(PROFESSIONAL_CATEGORIES[0]?.id || 'influencer');
   const [customCategory, setCustomCategory] = useState('');
   const [showCategoryDropdown, setShowCategoryDropdown] = useState(false);
   const [catSearch, setCatSearch] = useState('');
@@ -104,44 +112,12 @@ export default function RegisterProfessionalScreen({ navigation }: any) {
   const [hourlyRate, setHourlyRate] = useState('');
   const [instagramUrl, setInstagramUrl] = useState('');
   const [youtubeUrl, setYoutubeUrl] = useState('');
-  const [linkedinUrl, setLinkedinUrl] = useState('');
-  const [twitterUrl, setTwitterUrl] = useState('');
   const [facebookUrl, setFacebookUrl] = useState('');
   const [websiteUrl, setWebsiteUrl] = useState('');
   const [description, setDescription] = useState('');
   const [imageUri, setImageUri] = useState<string | null>(null);
-  const [partnerCode, setPartnerCode] = useState('');
-  const [partnerVerifiedName, setPartnerVerifiedName] = useState<string | null>(null);
-  const [checkingPartner, setCheckingPartner] = useState(false);
+  const [timing, setTiming] = useState('Mon-Sat: 09:00 AM - 08:00 PM, Sun: 10:00 AM - 05:00 PM');
   const [loading, setLoading] = useState(false);
-
-  useEffect(() => {
-    const code = partnerCode.trim().toUpperCase();
-    if (code.length < 4) {
-      setPartnerVerifiedName(null);
-      setCheckingPartner(false);
-      return;
-    }
-    let cancelled = false;
-    const timer = setTimeout(async () => {
-      setCheckingPartner(true);
-      try {
-        const res = await fetch(`https://kurnoolone.com/api/partners/validate-code?code=${encodeURIComponent(code)}`);
-        const data = await res.json();
-        if (!cancelled) {
-          setPartnerVerifiedName(data?.valid ? `${data.partnerName || 'Verified Partner'}` : null);
-        }
-      } catch {
-        if (!cancelled) setPartnerVerifiedName(null);
-      } finally {
-        if (!cancelled) setCheckingPartner(false);
-      }
-    }, 400);
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
-  }, [partnerCode]);
 
   // Daily Operating / Working Hours
   const [operatingHours, setOperatingHours] = useState<any>({
@@ -190,6 +166,9 @@ export default function RegisterProfessionalScreen({ navigation }: any) {
 
     const errors: { [key: string]: string } = {};
     if (!fullName.trim()) errors.fullName = 'Full name is required';
+    if (selectedCatId === 'other_professionals' && !customCategory.trim()) {
+      errors.customCategory = 'Please enter your specific profession or skill';
+    }
     const cleanPhone = phone.replace(/[^0-9]/g, '');
     if (!cleanPhone || !/^[6-9]\d{9}$/.test(cleanPhone)) {
       errors.phone = 'Valid 10-digit Indian mobile number (6-9) is required';
@@ -206,6 +185,14 @@ export default function RegisterProfessionalScreen({ navigation }: any) {
       return;
     }
     setFormErrors({});
+
+    if (whatsapp.trim()) {
+      const cleanWa = whatsapp.replace(/\D/g, '');
+      if (cleanWa.length !== 10 || !/^[6-9]\d{9}$/.test(cleanWa)) {
+        Alert.alert('Invalid WhatsApp Number', 'Please enter a valid 10-digit WhatsApp number.');
+        return;
+      }
+    }
 
     setLoading(true);
     try {
@@ -233,33 +220,33 @@ export default function RegisterProfessionalScreen({ navigation }: any) {
 
       const effectiveUid = currentUser?.uid || localUser?.uid || localUser?.id || '';
 
+      const parsedExp = experienceYears.trim() === '' ? 0 : Math.max(0, parseInt(experienceYears, 10) || 0);
+
       const createdProId = await registerProfessional({
         fullName: fullName.trim().slice(0, 100),
         category: selectedCatId === 'other_professionals' && customCategory.trim() ? customCategory.trim() : selectedCat.name_en,
         categoryName_te: selectedCatId === 'other_professionals' && customCategory.trim() ? customCategory.trim() : selectedCat.name_te,
         customCategory: selectedCatId === 'other_professionals' ? customCategory.trim() : undefined,
-        experienceYears: parseInt(experienceYears, 10) || 1,
+        experienceYears: parsedExp,
         serviceAreas: areasArray.length > 0 ? areasArray : ['All Kurnool'],
         phone: phone.trim(),
         whatsapp: whatsapp.trim() || phone.trim(),
         visitingCharges: visitingCharges.trim(),
         hourlyRate: hourlyRate.trim() || undefined,
         operatingHours: operatingHours,
+        timing: timing.trim() || 'Mon-Sat: 09:00 AM - 08:00 PM, Sun: 10:00 AM - 05:00 PM',
         avatarUrl: finalAvatar,
         instagramUrl: instagramUrl.trim() || undefined,
         youtubeUrl: youtubeUrl.trim() || undefined,
-        linkedinUrl: linkedinUrl.trim() || undefined,
-        twitterUrl: twitterUrl.trim() || undefined,
         facebookUrl: facebookUrl.trim() || undefined,
         websiteUrl: websiteUrl.trim() || undefined,
-        description: description.trim() || `Professional ${selectedCat.name_en} serving Kurnool.`,
+        description: description.trim() || `${selectedCat.name_en} serving Kurnool.`,
         portfolioPhotos: [],
         verifiedProfessional: false,
         tier: 'free',
         status: 'active',
         userId: effectiveUid,
         planId: 'pro_free',
-        partnerCode: partnerCode.trim().toUpperCase() || undefined,
         paymentStatus: 'free',
         paymentId: '',
       });
@@ -359,7 +346,7 @@ export default function RegisterProfessionalScreen({ navigation }: any) {
         style={{ flex: 1 }}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        <ScrollView contentContainerStyle={[styles.scrollContent, { paddingBottom: 130 }]} showsVerticalScrollIndicator={false}>
+        <ScrollView contentContainerStyle={[styles.scrollContent, { paddingBottom: 130 }]} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
           {/* User Identity Banner */}
           <View style={styles.userBadge}>
             <Ionicons name="person-circle" size={20} color="#0D9488" />
@@ -377,11 +364,7 @@ export default function RegisterProfessionalScreen({ navigation }: any) {
           </View>
           <View style={styles.benefitRow}>
             <Ionicons name="checkmark-circle" size={15} color="#0D9488" />
-            <Text style={styles.benefitText}>Direct Customer Phone Calls & WhatsApp leads (0% Commission)</Text>
-          </View>
-          <View style={styles.benefitRow}>
-            <Ionicons name="checkmark-circle" size={15} color="#0D9488" />
-            <Text style={styles.benefitText}>Direct Customer Inquiries with 0% Commission</Text>
+            <Text style={styles.benefitText}>Direct Customer Phone Calls (0% Commission)</Text>
           </View>
           <View style={styles.benefitRow}>
             <Ionicons name="checkmark-circle" size={15} color="#0D9488" />
@@ -411,6 +394,13 @@ export default function RegisterProfessionalScreen({ navigation }: any) {
           <Text style={styles.avatarHint}>
             {language === 'en' ? 'Tap circle above to select your profile photo' : 'మీ ప్రొఫైల్ ఫోటోను ఎంచుకోవడానికి పైన నొక్కండి'}
           </Text>
+          {imageUri ? (
+            <TouchableOpacity onPress={() => setImageUri(null)} style={{ marginTop: 6 }}>
+              <Text style={{ fontSize: 12, fontWeight: '700', color: '#DC2626' }}>
+                {language === 'en' ? 'Remove Photo' : 'ఫోటోను తొలగించండి'}
+              </Text>
+            </TouchableOpacity>
+          ) : null}
         </View>
 
         {/* Category Dropdown Menu */}
@@ -485,7 +475,7 @@ export default function RegisterProfessionalScreen({ navigation }: any) {
               maxLength={2}
               value={experienceYears}
               onChangeText={(txt) => {
-                setExperienceYears(txt);
+                setExperienceYears(txt.replace(/[^0-9]/g, ''));
                 if (formErrors.experienceYears) setFormErrors(prev => ({ ...prev, experienceYears: '' }));
               }}
             />
@@ -677,37 +667,16 @@ export default function RegisterProfessionalScreen({ navigation }: any) {
         />
 
         {/* Working Hours & Availability */}
-        <Text style={[styles.label, { marginTop: 16, fontWeight: '800', color: '#0F172A' }]}>
-          {language === 'en' ? 'Working Hours & Daily Availability' : 'పని వేళలు & లభ్యత'}
-        </Text>
-        <BusinessHoursSelector
-          value={operatingHours}
-          onChange={setOperatingHours}
-        />
-
-        {/* Partner Referral Code */}
-        <Text style={[styles.label, { marginTop: 14 }]}>
-          {language === 'en' ? 'Partner Referral Code (Optional)' : 'పార్ట్‌నర్ రెఫరల్ కోడ్ (ఐచ్ఛికం)'}
-        </Text>
-        <TextInput
-          style={[styles.input, { textTransform: 'uppercase' }]}
-          placeholder="e.g. KNL-7842 (if introduced by a partner)"
-          placeholderTextColor="#9CA3AF"
-          value={partnerCode}
-          onChangeText={(txt) => setPartnerCode(txt.toUpperCase())}
-          autoCapitalize="characters"
-        />
-        {checkingPartner && (
-          <Text style={{ fontSize: 11, color: '#64748B', marginTop: 4, marginLeft: 4 }}>Verifying partner code...</Text>
-        )}
-        {partnerVerifiedName && (
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 6, backgroundColor: '#F0FDF4', padding: 8, borderRadius: 8, borderWidth: 1, borderColor: '#BBF7D0' }}>
-            <Ionicons name="checkmark-circle" size={16} color="#16A34A" />
-            <Text style={{ fontSize: 12, fontWeight: '700', color: '#15803D' }}>
-              Referred by: {partnerVerifiedName}
-            </Text>
-          </View>
-        )}
+        <View style={{ marginTop: 14 }}>
+          <BusinessHoursSelector
+            value={operatingHours}
+            onChange={(sched, summary) => {
+              setOperatingHours(sched);
+              setTiming(summary);
+            }}
+            title={language === 'en' ? 'Working Hours & Daily Availability' : 'పని వేళలు & లభ్యత'}
+          />
+        </View>
 
         {/* Free Professional Profile Summary (Consumption-Only Play Compliant) */}
         <View style={[styles.planItemCard, styles.planItemCardActive, { marginTop: 20, marginBottom: 16 }]}>

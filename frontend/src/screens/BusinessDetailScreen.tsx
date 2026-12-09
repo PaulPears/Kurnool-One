@@ -159,8 +159,9 @@ export default function BusinessDetailScreen({ route, navigation }: any) {
       }
     } catch { }
 
-    if (customerPhone && customerPhone.length === 10) {
-      executeLeadAction(action, customerName, customerPhone);
+    const normalizedCustPhone = String(customerPhone || '').replace(/\D/g, '').slice(-10);
+    if (normalizedCustPhone.length === 10) {
+      executeLeadAction(action, customerName, normalizedCustPhone);
     } else {
       setLeadActionType(action);
       setLeadModalVisible(true);
@@ -191,8 +192,9 @@ export default function BusinessDetailScreen({ route, navigation }: any) {
   };
 
   const handleDirections = () => {
-    if (business?.googleMapsUrl) {
-      Linking.openURL(business.googleMapsUrl).catch(() => { });
+    const rawMap = (business?.googleMapsUrl || (business as any)?.googleMapsLocation || '').trim();
+    if (rawMap && /^https?:\/\//i.test(rawMap)) {
+      Linking.openURL(rawMap).catch(() => { });
     } else if (business?.latitude && business?.longitude) {
       Linking.openURL(`https://www.google.com/maps/dir/?api=1&destination=${business.latitude},${business.longitude}`).catch(() => { });
     } else if (business?.address) {
@@ -295,6 +297,7 @@ export default function BusinessDetailScreen({ route, navigation }: any) {
                 business.bannerUrl,
                 ...(business.images || []),
                 ...((business as any).gallery || []),
+                ...((business as any).galleryUrls || []),
               ].filter((u): u is string => typeof u === 'string' && u.trim().length > 0)
             )
           );
@@ -424,14 +427,18 @@ export default function BusinessDetailScreen({ route, navigation }: any) {
               {[1, 2, 3, 4, 5].map(star => (
                 <Ionicons
                   key={star}
-                  name={star <= Math.round(business.ratingAvg || 5) ? 'star' : 'star-outline'}
+                  name={business.ratingCount && business.ratingCount > 0 && star <= Math.round(business.ratingAvg || 0) ? 'star' : 'star-outline'}
                   size={16}
                   color="#F59E0B"
                 />
               ))}
             </View>
-            <Text style={styles.ratingScore}>{Number(business.ratingAvg || 5.0).toFixed(1)}</Text>
-            <Text style={styles.ratingCount}>({business.ratingCount || 1} reviews)</Text>
+            <Text style={styles.ratingScore}>
+              {business.ratingCount && business.ratingCount > 0 ? Number(business.ratingAvg || 0).toFixed(1) : 'New'}
+            </Text>
+            <Text style={styles.ratingCount}>
+              ({business.ratingCount || 0} {(business.ratingCount || 0) === 1 ? 'review' : 'reviews'})
+            </Text>
           </View>
 
           {/* Owner Manage Banner */}

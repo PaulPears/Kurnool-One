@@ -306,7 +306,7 @@ export default function HomeScreen({ navigation }: any) {
           >
             <Ionicons name="cart" size={15} color="#D97706" />
             <Text style={[styles.highlightPillText, { color: '#B45309' }]}>
-              {language === 'en' ? 'Bazaar' : 'బజార్'}
+              {language === 'en' ? 'Classifieds' : 'క్లాసిఫైడ్స్'}
             </Text>
           </TouchableOpacity>
         </View>
@@ -400,8 +400,12 @@ export default function HomeScreen({ navigation }: any) {
               <Text style={styles.proCategory} numberOfLines={1}>{pro.category || 'Expert'}</Text>
               <View style={styles.proRatingRow}>
                 <Ionicons name="star" size={12} color="#F59E0B" />
-                <Text style={styles.proRatingText}>{Number(pro.ratingAvg || 5.0).toFixed(1)}</Text>
-                <Text style={{ fontSize: 10, color: '#9CA3AF' }}>({pro.ratingCount || 1})</Text>
+                <Text style={styles.proRatingText}>
+                  {pro.ratingCount && pro.ratingCount > 0 ? Number(pro.ratingAvg || 0).toFixed(1) : 'New'}
+                </Text>
+                {pro.ratingCount && pro.ratingCount > 0 ? (
+                  <Text style={{ fontSize: 10, color: '#9CA3AF' }}>({pro.ratingCount})</Text>
+                ) : null}
               </View>
 
               <View style={styles.proCallBtn}>
@@ -480,7 +484,9 @@ export default function HomeScreen({ navigation }: any) {
                 <View style={styles.featuredBtm}>
                   <View style={styles.featuredRating}>
                     <Ionicons name="star" size={12} color="#F59E0B" />
-                    <Text style={styles.featuredRatingScore}>{Number(biz.ratingAvg || 5.0).toFixed(1)}</Text>
+                    <Text style={styles.featuredRatingScore}>
+                      {biz.ratingCount && biz.ratingCount > 0 ? Number(biz.ratingAvg || 0).toFixed(1) : 'New'}
+                    </Text>
                   </View>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3, backgroundColor: '#2563EB', paddingHorizontal: 8, paddingVertical: 5, borderRadius: 8 }}>

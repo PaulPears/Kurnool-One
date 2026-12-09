@@ -50,6 +50,22 @@ import {
 } from '@/services/directoryService';
 import { useAuth } from '@/context/AuthContext';
 import { launchCashfreeCheckout } from '@/utils/webCashfree';
+import WorkingHoursSelector, {
+  DEFAULT_OPERATING_HOURS,
+  OperatingHoursSchedule,
+  normalizeSchedule,
+  generateWorkingHoursSummary,
+} from '@/components/WorkingHoursSelector';
+
+const CANONICAL_AMENITIES = [
+  'AC',
+  'Wi-Fi',
+  'UPI',
+  'Cards',
+  'Parking',
+  'Home Delivery',
+  'Wheelchair Accessible',
+];
 
 type PortalTab = 'analytics' | 'edit' | 'offers' | 'products' | 'plan';
 
@@ -115,15 +131,8 @@ export default function BusinessDashboardPage() {
   const [linkedin, setLinkedin] = useState('');
 
   // Operating hours Monday to Sunday
-  const [operatingHours, setOperatingHours] = useState({
-    monday: { closed: false, open: '09:00 AM', close: '09:00 PM' },
-    tuesday: { closed: false, open: '09:00 AM', close: '09:00 PM' },
-    wednesday: { closed: false, open: '09:00 AM', close: '09:00 PM' },
-    thursday: { closed: false, open: '09:00 AM', close: '09:00 PM' },
-    friday: { closed: false, open: '09:00 AM', close: '09:00 PM' },
-    saturday: { closed: false, open: '09:00 AM', close: '09:00 PM' },
-    sunday: { closed: false, open: '10:00 AM', close: '02:00 PM' },
-  });
+  const [operatingHours, setOperatingHours] = useState<OperatingHoursSchedule>(DEFAULT_OPERATING_HOURS);
+  const [amenities, setAmenities] = useState<string[]>([]);
 
   const [savingProfile, setSavingProfile] = useState(false);
   const [profileSuccess, setProfileSuccess] = useState(false);
@@ -280,12 +289,8 @@ export default function BusinessDashboardPage() {
     setTwitter(biz.socialLinks?.twitter || '');
     setYoutube(biz.socialLinks?.youtube || '');
     setLinkedin(biz.socialLinks?.linkedin || '');
-    if (biz.operatingHours) {
-      setOperatingHours({
-        ...operatingHours,
-        ...biz.operatingHours,
-      });
-    }
+    setAmenities(Array.isArray(biz.amenities) ? biz.amenities : []);
+    setOperatingHours(normalizeSchedule(biz.operatingHours as any));
     setProfileSuccess(false);
   };
 
@@ -310,16 +315,18 @@ export default function BusinessDashboardPage() {
       }
       const cleanWa = whatsapp.trim() ? whatsapp.replace(/\D/g, '').slice(-10) : cleanPhone;
 
+      const computedTiming = generateWorkingHoursSummary(operatingHours);
       await updateBusinessProfile(selectedBiz.id, {
         phone: cleanPhone,
         whatsapp: cleanWa,
-        timing: timing.trim().slice(0, 100),
+        timing: computedTiming,
         address: address.trim().slice(0, 300),
         landmark: landmark.trim().slice(0, 150),
         website: cleanWebsite,
         googleMapsUrl: googleMapsUrl.trim(),
         description_en: description.trim().slice(0, 2000),
-        operatingHours,
+        operatingHours: operatingHours as any,
+        amenities,
         socialLinks: {
           facebook: facebook.trim(),
           instagram: instagram.trim(),
@@ -328,6 +335,7 @@ export default function BusinessDashboardPage() {
           linkedin: linkedin.trim(),
         },
       });
+      setTiming(computedTiming);
       setProfileSuccess(true);
       setTimeout(() => setProfileSuccess(false), 4000);
     } catch (err) {
@@ -637,7 +645,7 @@ export default function BusinessDashboardPage() {
             { id: 'analytics', label: 'Overview & Leads', icon: Eye },
             { id: 'edit', label: 'Storefront & Hours', icon: Edit3 },
             { id: 'offers', label: 'Offers & Deals', icon: Tag },
-            { id: 'products', label: `Bazaar Products (${myProducts.length})`, icon: ShoppingBag },
+            { id: 'products', label: `Local Classifieds (${myProducts.length})`, icon: ShoppingBag },
             { id: 'plan', label: 'Plan & Verification', icon: Crown },
           ].map((tab) => (
             <button
@@ -908,8 +916,8 @@ export default function BusinessDashboardPage() {
                           try {
                             const url = await uploadBusinessCover(file);
                             const nextImages = Array.from(new Set([...(selectedBiz.images || []), url]));
-                            await updateBusinessProfile(selectedBiz.id, { images: nextImages });
-                            setSelectedBiz({ ...selectedBiz, images: nextImages });
+                            await updateBusinessProfile(selectedBiz.id, { images: nextImages, galleryUrls: nextImages });
+                            setSelectedBiz({ ...selectedBiz, images: nextImages, galleryUrls: nextImages });
                           } catch (err: any) {
                             alert(err?.message || 'Failed to upload gallery photo');
                           } finally {
@@ -941,8 +949,8 @@ export default function BusinessDashboardPage() {
                           onClick={async () => {
                             if (!selectedBiz) return;
                             const nextImages = (selectedBiz.images || []).filter((_, i) => i !== idx);
-                            await updateBusinessProfile(selectedBiz.id, { images: nextImages });
-                            setSelectedBiz({ ...selectedBiz, images: nextImages });
+                            await updateBusinessProfile(selectedBiz.id, { images: nextImages, galleryUrls: nextImages });
+                            setSelectedBiz({ ...selectedBiz, images: nextImages, galleryUrls: nextImages });
                           }}
                           className="absolute top-1.5 right-1.5 p-1 rounded-lg bg-rose-600 text-white opacity-90 hover:opacity-100 cursor-pointer"
                           title="Remove photo"
@@ -1043,47 +1051,48 @@ export default function BusinessDashboardPage() {
                 </div>
               </div>
 
-              {/* Operating Hours Monday to Sunday */}
-              <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
-                <h3 className="text-xs font-black uppercase tracking-wider text-slate-900 flex items-center gap-2">
-                  <Clock className="w-4 h-4 text-blue-600" />
-                  Operating Hours (Monday – Sunday)
-                </h3>
-                <p className="text-xs text-slate-500">
-                  Specify opening and closing timings for each day of the week so visitors know when your shop is open.
-                </p>
+              {/* Operating Hours Monday to Sunday (Unified 12-Hour Dropdown + 24/7) */}
+              <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200">
+                <WorkingHoursSelector
+                  value={operatingHours}
+                  onChange={(sched, sum) => {
+                    setOperatingHours(sched);
+                    setTiming(sum);
+                  }}
+                  title="Operating Hours (Monday – Sunday)"
+                  subtitle="Specify opening and closing timings or enable Open 24/7 so visitors know when your shop is open."
+                  accent="blue"
+                />
+              </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2">
-                  {(['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'] as const).map((day) => (
-                    <div key={day} className="flex items-center justify-between p-2.5 bg-white rounded-xl border border-slate-200 text-xs">
-                      <span className="font-bold capitalize text-slate-800 w-24">{day}</span>
-                      <div className="flex items-center gap-2">
-                        <input
-                          type="text"
-                          value={(operatingHours as any)[day]?.open || '09:00 AM'}
-                          onChange={(e) => {
-                            setOperatingHours({
-                              ...operatingHours,
-                              [day]: { ...(operatingHours as any)[day], open: e.target.value }
-                            });
-                          }}
-                          className="w-20 px-2 py-1 border border-slate-200 rounded text-center font-medium"
-                        />
-                        <span className="text-slate-400">to</span>
-                        <input
-                          type="text"
-                          value={(operatingHours as any)[day]?.close || '09:00 PM'}
-                          onChange={(e) => {
-                            setOperatingHours({
-                              ...operatingHours,
-                              [day]: { ...(operatingHours as any)[day], close: e.target.value }
-                            });
-                          }}
-                          className="w-20 px-2 py-1 border border-slate-200 rounded text-center font-medium"
-                        />
-                      </div>
-                    </div>
-                  ))}
+              {/* Canonical Amenities Checkboxes */}
+              <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+                <h3 className="text-xs font-black uppercase tracking-wider text-slate-900">
+                  Store Amenities &amp; Features
+                </h3>
+                <div className="flex flex-wrap gap-2">
+                  {CANONICAL_AMENITIES.map((item) => {
+                    const checked = amenities.includes(item);
+                    return (
+                      <button
+                        key={item}
+                        type="button"
+                        onClick={() =>
+                          setAmenities((prev) =>
+                            prev.includes(item) ? prev.filter((a) => a !== item) : [...prev, item]
+                          )
+                        }
+                        className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${
+                          checked
+                            ? 'bg-blue-50 border-blue-600 text-blue-800'
+                            : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-100'
+                        }`}
+                      >
+                        {checked ? '✓ ' : '+ '}
+                        {item}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
@@ -1412,14 +1421,14 @@ export default function BusinessDashboardPage() {
                     disabled={savingProd}
                     className="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm cursor-pointer disabled:opacity-50"
                   >
-                    {savingProd ? 'Posting...' : '+ Post Product to Bazaar'}
+                    {savingProd ? 'Posting...' : '+ Post to Local Classifieds'}
                   </button>
                 </form>
               )}
             </div>
 
             <div className="lg:col-span-7 bg-white rounded-3xl border border-slate-200 p-6 shadow-sm space-y-4">
-              <h3 className="text-base font-black text-slate-900">Your Bazaar Products ({myProducts.length})</h3>
+              <h3 className="text-base font-black text-slate-900">Your Local Classifieds ({myProducts.length})</h3>
               {myProducts.length === 0 ? (
                 <p className="text-xs text-slate-500 py-8 text-center">No products posted yet.</p>
               ) : (
@@ -1463,14 +1472,14 @@ export default function BusinessDashboardPage() {
                   id: 'biz_standard' as const,
                   name: 'Standard',
                   price: '₹399 / 6mo',
-                  desc: 'Blue Tick badge, WhatsApp, Live Leads, Offers & 15 Bazaar items',
+                  desc: 'Blue Tick badge, WhatsApp, Live Leads, Offers & 15 Local Classifieds',
                   active: isBizPaidActive && !isBizFeatured,
                 },
                 {
                   id: 'biz_premium' as const,
                   name: 'Featured',
                   price: '₹999 / yr',
-                  desc: 'Top #1 Homepage spotlight, Unlimited Offers & 50 Bazaar items',
+                  desc: 'Top #1 Homepage spotlight, Unlimited Offers & 50 Local Classifieds',
                   active: isBizFeatured,
                 },
               ].map((tier) => (

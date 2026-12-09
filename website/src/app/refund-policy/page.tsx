@@ -111,7 +111,7 @@ export default function RefundPolicyPage() {
           <section className="space-y-2 border-t border-slate-100 pt-5 text-xs text-slate-600">
             <p><strong>Merchant / Operator:</strong> Virtual Net Hub (Proprietor: M Paul Pears) • Udyam Reg: UDYAM-AP-07-0117005</p>
             <p><strong>Operating Address:</strong> 44-72-A2, Cross Road 3, Prakash Nagar, Kurnool, Andhra Pradesh – 518004, India</p>
-            <p><strong>Support Email:</strong> <a href="mailto:kurnoolone1@gmail.com" className="text-blue-600 font-bold hover:underline">kurnoolone1@gmail.com</a> • <strong>Phone / WhatsApp:</strong> +91 77805 33086</p>
+            <p><strong>Support Email:</strong> <a href="mailto:kurnoolone1@gmail.com" className="text-blue-600 font-bold hover:underline">kurnoolone1@gmail.com</a> • <strong>Phone / WhatsApp:</strong> +91 77805 33086 / +91 90633 67768</p>
           </section>
         </div>
       </div>

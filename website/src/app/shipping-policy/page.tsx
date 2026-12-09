@@ -87,7 +87,7 @@ export default function ShippingPolicyPage() {
             </p>
             <p className="flex items-center gap-2">
               <Phone className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-              <span>+91 77805 33086 (9:00 AM – 9:00 PM IST)</span>
+              <span>+91 77805 33086 / +91 90633 67768 (9:00 AM – 9:00 PM IST)</span>
             </p>
           </section>
         </div>

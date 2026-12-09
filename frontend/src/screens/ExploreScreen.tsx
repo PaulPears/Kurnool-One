@@ -82,7 +82,7 @@ export default function ExploreScreen({ navigation }: any) {
   };
 
   const handleDirections = (place: PlaceItem) => {
-    const customMapUrl = (place as any).mapUrl;
+    const customMapUrl = (place as any).googleMapsUrl || (place as any).mapUrl;
     if (customMapUrl && typeof customMapUrl === 'string' && customMapUrl.trim().startsWith('http')) {
       Linking.openURL(customMapUrl.trim()).catch(() => {});
       return;
@@ -106,7 +106,7 @@ export default function ExploreScreen({ navigation }: any) {
   const displayedPlaces = activeTab === 'worship'
     ? places.filter(p => {
         if (worshipFilter === 'all') return true;
-        return p.type === worshipFilter;
+        return (p.type || '').toLowerCase() === worshipFilter.toLowerCase();
       })
     : places;
 

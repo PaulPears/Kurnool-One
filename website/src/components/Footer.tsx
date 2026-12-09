@@ -120,9 +120,12 @@ export default function Footer() {
                 <MapPin className="w-4 h-4 text-blue-600 shrink-0 mt-1" />
                 <span>Virtual Net Hub • 44-72-A2, Cross Road 3, Prakash Nagar, Kurnool, Andhra Pradesh – 518004, India</span>
               </div>
-              <div className="flex items-center gap-2.5">
-                <Phone className="w-4 h-4 text-emerald-600 shrink-0" />
-                <a href="tel:+917780533086" className="hover:text-blue-600 transition whitespace-nowrap">+91 77805 33086</a>
+              <div className="flex items-start gap-2.5">
+                <Phone className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                <div className="flex flex-col gap-1">
+                  <a href="tel:+917780533086" className="hover:text-blue-600 transition whitespace-nowrap">+91 77805 33086</a>
+                  <a href="tel:+919063367768" className="hover:text-blue-600 transition whitespace-nowrap">+91 90633 67768</a>
+                </div>
               </div>
               <div className="flex items-center gap-2.5">
                 <Mail className="w-4 h-4 text-blue-600 shrink-0" />

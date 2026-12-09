@@ -4,7 +4,26 @@ export interface DaySchedule {
   close?: string;
 }
 
-export type OperatingHoursMap = Record<string, DaySchedule | undefined>;
+export type OperatingHoursMap = Record<string, DaySchedule | boolean | undefined>;
+
+export function formatTimeTo12h(raw?: string): string {
+  const s = (raw || '').trim();
+  if (!s) return '';
+  if (/^\d{1,2}:\d{2}\s*(AM|PM)$/i.test(s)) {
+    const m = s.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i)!;
+    return `${String(parseInt(m[1], 10)).padStart(2, '0')}:${m[2]} ${m[3].toUpperCase()}`;
+  }
+  const m24 = s.match(/^(\d{1,2}):(\d{2})$/);
+  if (m24) {
+    const h24 = parseInt(m24[1], 10);
+    if (h24 >= 0 && h24 <= 23) {
+      const period = h24 >= 12 ? 'PM' : 'AM';
+      const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+      return `${String(h12).padStart(2, '0')}:${m24[2]} ${period}`;
+    }
+  }
+  return s;
+}
 
 export const ORDERED_DAYS: { key: string; short: string; label: string }[] = [
   { key: 'monday', short: 'Mon', label: 'Monday' },
@@ -55,16 +74,21 @@ export function getISTDateString(): string {
 
 export function getTodayWorkingHours(operatingHours?: OperatingHoursMap | null, fallbackTiming?: string): string {
   if (operatingHours && typeof operatingHours === 'object') {
+    if (operatingHours.isOpen24x7 === true) {
+      return 'Open 24/7 (Always Open)';
+    }
     const todayKey = getISTTodayKey();
-    const today = operatingHours[todayKey];
-    if (today) {
+    const today = operatingHours[todayKey] as DaySchedule | undefined;
+    if (today && typeof today === 'object') {
       if (today.closed) return 'Closed Today';
-      if (today.open && today.close) return `Today: ${today.open} – ${today.close}`;
+      if (today.open && today.close) {
+        return `Today: ${formatTimeTo12h(today.open)} – ${formatTimeTo12h(today.close)}`;
+      }
     }
     for (const d of ORDERED_DAYS) {
-      const slot = operatingHours[d.key];
-      if (slot && !slot.closed && slot.open && slot.close) {
-        return `${slot.open} – ${slot.close}`;
+      const slot = operatingHours[d.key] as DaySchedule | undefined;
+      if (slot && typeof slot === 'object' && !slot.closed && slot.open && slot.close) {
+        return `${formatTimeTo12h(slot.open)} – ${formatTimeTo12h(slot.close)}`;
       }
     }
   }
@@ -81,17 +105,32 @@ export function getWeeklyScheduleRows(operatingHours?: OperatingHoursMap | null)
 }[] {
   if (!operatingHours || typeof operatingHours !== 'object') return [];
   const todayKey = getISTTodayKey();
-  const hasAnyValidDay = ORDERED_DAYS.some((d) => !!operatingHours[d.key]);
+
+  if (operatingHours.isOpen24x7 === true) {
+    return ORDERED_DAYS.map((d) => ({
+      key: d.key,
+      label: d.label,
+      short: d.short,
+      hoursText: 'Open 24 Hours',
+      isClosed: false,
+      isToday: d.key === todayKey,
+    }));
+  }
+
+  const hasAnyValidDay = ORDERED_DAYS.some((d) => {
+    const v = operatingHours[d.key];
+    return Boolean(v && typeof v === 'object');
+  });
   if (!hasAnyValidDay) return [];
 
   return ORDERED_DAYS.map((d) => {
-    const slot = operatingHours[d.key];
-    const isClosed = !slot || !!slot.closed || !slot.open || !slot.close;
+    const slot = operatingHours[d.key] as DaySchedule | undefined;
+    const isClosed = !slot || typeof slot !== 'object' || !!slot.closed || !slot.open || !slot.close;
     return {
       key: d.key,
       label: d.label,
       short: d.short,
-      hoursText: isClosed ? 'Closed' : `${slot.open} – ${slot.close}`,
+      hoursText: isClosed ? 'Closed' : `${formatTimeTo12h(slot.open)} – ${formatTimeTo12h(slot.close)}`,
       isClosed,
       isToday: d.key === todayKey,
     };

@@ -199,7 +199,15 @@ export default function Navbar() {
               className="flex items-center gap-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-black px-3.5 py-2 rounded-xl shadow-md shadow-blue-600/20 transition active:scale-[0.98] whitespace-nowrap shrink-0"
             >
               <PlusCircle className="w-3.5 h-3.5 text-blue-200 shrink-0" />
-              <span>{t('+ Add Business', '+ వ్యాపారాన్ని చేర్చండి')}</span>
+              <span>{t('+ Add Business', '+ వ్యాపారం')}</span>
+            </Link>
+
+            <Link
+              href="/register-professional"
+              className="flex items-center gap-1.5 bg-teal-600 hover:bg-teal-700 text-white text-xs font-black px-3.5 py-2 rounded-xl shadow-md shadow-teal-600/20 transition active:scale-[0.98] whitespace-nowrap shrink-0"
+            >
+              <Briefcase className="w-3.5 h-3.5 text-teal-100 shrink-0" />
+              <span>{t('+ Register Pro', '+ ప్రొఫెషనల్')}</span>
             </Link>
           </div>
 

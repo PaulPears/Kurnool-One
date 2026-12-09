@@ -96,7 +96,7 @@ export default function NewsScreen({ navigation }: any) {
         authorName: reporterName.trim().slice(0, 60),
         authorPhone: cleanReporterPhone,
         imageUrl: finalImageUrl,
-        publishedAt: new Date().toISOString().split('T')[0],
+        publishedAt: new Date(Date.now() + 5.5 * 60 * 60 * 1000).toISOString().split('T')[0],
         status: 'pending_approval',
       });
 
@@ -296,7 +296,7 @@ export default function NewsScreen({ navigation }: any) {
         >
           <Ionicons name="add" size={16} color="#FFFFFF" />
           <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '800' }}>
-            {language === 'en' ? 'Report' : 'వార్త'}
+            {language === 'en' ? 'Post' : 'పోస్ట్'}
           </Text>
         </TouchableOpacity>
       </View>

@@ -135,12 +135,13 @@ export default function OffersScreen({ route, navigation }: any) {
       selectedMarketCategory === 'all' ||
       itemCat === selCat ||
       (selectedMarketCategory === 'Furniture' && itemCat.includes('furniture')) ||
+      (selectedMarketCategory === 'Home Appliances' && itemCat.includes('appliance')) ||
       (selectedMarketCategory === 'Electronics' && (itemCat.includes('electronic') || itemCat.includes('gadget'))) ||
       (selectedMarketCategory === 'Others' && !knownMainCats.some(k => itemCat === k || itemCat.includes(k.split(' ')[0])));
     const matchesSeller = sellerTypeFilter === 'all' ||
       (sellerTypeFilter === 'business' && (m.sourceType === 'business' || !!m.businessName)) ||
-      (sellerTypeFilter === 'professional' && (m.sourceType === 'professional' || !!m.professionalName)) ||
-      (sellerTypeFilter === 'user' && (!m.sourceType || m.sourceType === 'user') && !m.businessName && !m.professionalName);
+      (sellerTypeFilter === 'professional' && (m.sourceType === 'professional' || !!m.professionalName || !!(m as any).proName)) ||
+      (sellerTypeFilter === 'user' && (!m.sourceType || m.sourceType === 'user') && !m.businessName && !m.professionalName && !(m as any).proName);
     const mq = marketSearchQuery.trim().toLowerCase();
     const matchesSearch = !mq ||
       (m.title_en || '').toLowerCase().includes(mq) ||

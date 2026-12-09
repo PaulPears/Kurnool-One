@@ -358,7 +358,9 @@ export default function DirectoryScreen({ route, navigation }: any) {
 
                     <View style={styles.compactRatingRow}>
                       <Ionicons name="star" size={11} color="#F59E0B" />
-                      <Text style={styles.compactRatingScore}>{Number(item.ratingAvg || 5.0).toFixed(1)}</Text>
+                      <Text style={styles.compactRatingScore}>
+                        {item.ratingCount && item.ratingCount > 0 ? Number(item.ratingAvg || 0).toFixed(1) : 'New'}
+                      </Text>
                     </View>
                   </View>
 
@@ -377,9 +379,9 @@ export default function DirectoryScreen({ route, navigation }: any) {
                       <Text style={styles.compactCallBtnText}>Call</Text>
                     </TouchableOpacity>
 
-                    {(isFeatured || isVerified) && item.whatsapp && (
+                    {(isFeatured || isVerified) && (item.whatsapp || item.phone) && (
                       <TouchableOpacity
-                        onPress={() => handleWhatsApp(item.whatsapp!)}
+                        onPress={() => handleWhatsApp((item.whatsapp || item.phone)!)}
                         style={styles.compactWaBtn}
                       >
                         <Ionicons name="logo-whatsapp" size={12} color="#FFFFFF" />
@@ -476,7 +478,9 @@ export default function DirectoryScreen({ route, navigation }: any) {
 
                     <View style={styles.compactRatingRow}>
                       <Ionicons name="star" size={11} color="#F59E0B" />
-                      <Text style={styles.compactRatingScore}>{Number(item.ratingAvg || 5.0).toFixed(1)}</Text>
+                      <Text style={styles.compactRatingScore}>
+                        {item.ratingCount && item.ratingCount > 0 ? Number(item.ratingAvg || 0).toFixed(1) : 'New'}
+                      </Text>
                     </View>
                   </View>
 
@@ -495,9 +499,9 @@ export default function DirectoryScreen({ route, navigation }: any) {
                       <Text style={styles.compactCallBtnText}>Call</Text>
                     </TouchableOpacity>
 
-                    {(isFeatured || isVerified) && item.whatsapp && (
+                    {(isFeatured || isVerified) && (item.whatsapp || item.phone) && (
                       <TouchableOpacity
-                        onPress={() => handleWhatsApp(item.whatsapp!)}
+                        onPress={() => handleWhatsApp((item.whatsapp || item.phone)!)}
                         style={styles.compactWaBtn}
                       >
                         <Ionicons name="logo-whatsapp" size={12} color="#FFFFFF" />

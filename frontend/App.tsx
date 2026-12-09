@@ -2,6 +2,7 @@ import "./global.css";
 import React, { useEffect, useRef } from 'react';
 import { AppState, Platform } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Notifications from 'expo-notifications';
 import { onAuthStateChanged } from 'firebase/auth';
 import AppNavigator, { navigationRef } from './src/navigation/AppNavigator';
@@ -13,28 +14,38 @@ import {
   registerForPushNotificationsAsync,
 } from './src/services/pushNotificationService';
 
-function routeFromNotificationData(data: Record<string, any> | undefined) {
-  if (!data || !navigationRef.isReady()) return;
-  const actionUrl = String(data.actionUrl || '').toLowerCase();
-  const category = String(data.category || '').toLowerCase();
+const LAST_HANDLED_NOTIF_KEY = '@kurnool_one_last_handled_notif_id';
 
-  if (actionUrl.includes('/offers') || category === 'offer' || category === 'deals' || category === 'bazaar') {
+function routeFromNotificationData(data: Record<string, any> | undefined, fromColdStart = false) {
+  if (!data || !navigationRef.isReady()) return;
+  const actionUrl = String(data.actionUrl || '').toLowerCase().trim();
+  const category = String(data.category || '').toLowerCase().trim();
+  const screen = String(data.screen || '').toLowerCase().trim();
+
+  // Never hijack a normal cold start when the notification payload has no routing intent
+  if (fromColdStart && !actionUrl && !category && !screen) {
+    return;
+  }
+
+  if (actionUrl.includes('/offers') || category === 'offer' || category === 'deals' || category === 'bazaar' || screen === 'offers') {
     navigationRef.navigate('Main', { screen: 'Offers' });
     return;
   }
-  if (actionUrl.includes('/news') || category === 'news' || category === 'updates') {
+  if (actionUrl.includes('/news') || category === 'news' || category === 'updates' || screen === 'news') {
     navigationRef.navigate('News');
     return;
   }
-  if (actionUrl.includes('/rent') || category === 'rent') {
+  if (actionUrl.includes('/rent') || category === 'rent' || screen === 'rent' || screen === 'houserent') {
     navigationRef.navigate('HouseRent');
     return;
   }
-  if (actionUrl.includes('/directory') || category === 'directory' || category === 'business') {
+  if (actionUrl.includes('/directory') || category === 'directory' || category === 'business' || screen === 'directory') {
     navigationRef.navigate('Main', { screen: 'Directory' });
     return;
   }
-  navigationRef.navigate('Notifications');
+  if (screen === 'notifications' || actionUrl.includes('/notifications') || !fromColdStart) {
+    navigationRef.navigate('Notifications');
+  }
 }
 
 export default function App() {
@@ -66,15 +77,32 @@ export default function App() {
       }, 2200);
 
       const notifResponseSub = Notifications.addNotificationResponseReceivedListener((response) => {
+        const notifId = response?.notification?.request?.identifier;
+        if (notifId) {
+          AsyncStorage.setItem(LAST_HANDLED_NOTIF_KEY, `${notifId}_${response?.notification?.date || ''}`).catch(() => {});
+        }
         const data = response?.notification?.request?.content?.data as Record<string, any> | undefined;
-        routeFromNotificationData(data);
+        routeFromNotificationData(data, false);
       });
 
       const coldStartNotifTimer = setTimeout(() => {
         Notifications.getLastNotificationResponseAsync()
-          .then((response) => {
+          .then(async (response) => {
+            if (!response || response.actionIdentifier !== Notifications.DEFAULT_ACTION_IDENTIFIER) return;
+            const notifId = response?.notification?.request?.identifier || '';
+            const notifKey = `${notifId}_${response?.notification?.date || ''}`;
+            const lastHandled = await AsyncStorage.getItem(LAST_HANDLED_NOTIF_KEY).catch(() => null);
+            if (!notifId || lastHandled === notifKey) return;
+
+            await AsyncStorage.setItem(LAST_HANDLED_NOTIF_KEY, notifKey).catch(() => {});
+            try {
+              await (Notifications as any).clearLastNotificationResponseAsync?.();
+            } catch {}
+
             const data = response?.notification?.request?.content?.data as Record<string, any> | undefined;
-            if (data) routeFromNotificationData(data);
+            if (data && Object.keys(data).length > 0) {
+              routeFromNotificationData(data, true);
+            }
           })
           .catch(() => {});
       }, 1800);

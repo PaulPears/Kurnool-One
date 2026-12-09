@@ -25,13 +25,16 @@ import {
 import {
   fetchHouseRentals,
   createHouseRental,
+  updateHouseRental,
+  deleteHouseRental,
+  uploadMediaFile,
   HouseRentalItem,
 } from '@/services/directoryService';
 import { useLanguage } from '@/context/LanguageContext';
 import { useAuth } from '@/context/AuthContext';
 import AppInstallModal from '@/components/AppInstallModal';
 
-const BHK_FILTERS = ['All', '1 RK', '1 BHK', '2 BHK', '3 BHK', 'Commercial'];
+const BHK_FILTERS = ['All', '1 RK', '1 BHK', '2 BHK', '3 BHK', '4+ BHK', 'Commercial'];
 
 export default function HouseRentPage() {
   const { language, t } = useLanguage();
@@ -56,12 +59,12 @@ export default function HouseRentPage() {
   const [furnishing, setFurnishing] = useState<'Unfurnished' | 'Semi-Furnished' | 'Fully Furnished'>('Semi-Furnished');
   const [area, setArea] = useState('');
   const [addressDetails, setAddressDetails] = useState('');
-  const [waterFacility, setWaterFacility] = useState('24/7 Borewell + Municipal Drinking Tap');
-  const [parking, setParking] = useState('Bike & Car Parking Available');
+  const [waterFacility, setWaterFacility] = useState('');
+  const [parking, setParking] = useState('');
   const [phone, setPhone] = useState('');
   const [whatsapp, setWhatsapp] = useState('');
   const [description, setDescription] = useState('');
-  const [imageUrl, setImageUrl] = useState('');
+  const [photoFiles, setPhotoFiles] = useState<File[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [postSuccess, setPostSuccess] = useState(false);
   const [appModalOpen, setAppModalOpen] = useState(false);
@@ -110,10 +113,9 @@ export default function HouseRentPage() {
     setSubmitting(true);
     try {
       const images: string[] = [];
-      if (imageUrl.trim() && /^https?:\/\//i.test(imageUrl.trim())) {
-        images.push(imageUrl.trim());
-      } else {
-        images.push('https://images.unsplash.com/photo-1502672260266-1c1ef2d93688?w=800&auto=format&fit=crop&q=80');
+      for (const f of photoFiles.slice(0, 4)) {
+        const uploaded = await uploadMediaFile(f, 'rentals');
+        if (uploaded) images.push(uploaded);
       }
 
       await createHouseRental({
@@ -130,9 +132,9 @@ export default function HouseRentPage() {
         furnishing,
         area: area.trim(),
         addressDetails: addressDetails.trim(),
-        waterFacility,
-        parking,
-        description: description.trim() || 'Well maintained rental house in Kurnool.',
+        waterFacility: waterFacility.trim() || undefined,
+        parking: parking.trim() || undefined,
+        description: description.trim() || 'Rental property in Kurnool.',
         images,
         status: 'available',
         postedDate: 'Just now',
@@ -147,10 +149,12 @@ export default function HouseRentPage() {
         setDeposit('');
         setArea('');
         setAddressDetails('');
+        setWaterFacility('');
+        setParking('');
         setPhone('');
         setWhatsapp('');
         setDescription('');
-        setImageUrl('');
+        setPhotoFiles([]);
         loadRentals();
       }, 2000);
     } catch (err) {
@@ -364,6 +368,36 @@ export default function HouseRentPage() {
                   </p>
                 </div>
               </div>
+
+              {/* Owner Controls (Mark Rented / Available / Delete) */}
+              {user?.uid && rental.ownerUid === user.uid && (
+                <div className="px-4 py-2.5 bg-amber-50/70 border-t border-amber-200 flex items-center justify-between gap-2 text-[11px]">
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const nextStatus = rental.status === 'rented' ? 'available' : 'rented';
+                      await updateHouseRental(rental.id, { status: nextStatus });
+                      loadRentals();
+                    }}
+                    className="px-3 py-1 rounded-lg bg-slate-900 text-white font-bold hover:bg-slate-700 transition cursor-pointer"
+                  >
+                    {rental.status === 'rented'
+                      ? t('Mark Available', 'అందుబాటులో ఉంది')
+                      : t('Mark as Rented', 'అద్దెకు ఇవ్వబడింది')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      if (!confirm(t('Delete this rental listing?', 'ఈ అద్దె పోస్ట్‌ను తొలగించాలా?'))) return;
+                      await deleteHouseRental(rental.id);
+                      loadRentals();
+                    }}
+                    className="px-3 py-1 rounded-lg bg-rose-100 text-rose-700 font-bold hover:bg-rose-200 transition cursor-pointer"
+                  >
+                    {t('Delete', 'తొలగించు')}
+                  </button>
+                </div>
+              )}
 
               {/* Call & WhatsApp Actions (Hidden when Rented Out) */}
               {rental.status === 'rented' ? (
@@ -584,18 +618,70 @@ export default function HouseRentPage() {
                   </div>
                 </div>
 
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                      {t('Furnishing', 'ఫర్నిషింగ్')}
+                    </label>
+                    <select
+                      value={furnishing}
+                      onChange={(e) => setFurnishing(e.target.value as any)}
+                      className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-xs focus:outline-hidden focus:border-teal-500 bg-white"
+                    >
+                      <option value="Unfurnished">{t('Unfurnished', 'అన్‌ఫర్నిష్డ్')}</option>
+                      <option value="Semi-Furnished">{t('Semi-Furnished', 'సెమీ-ఫర్నిష్డ్')}</option>
+                      <option value="Fully Furnished">{t('Fully Furnished', 'ఫుల్లీ ఫర్నిష్డ్')}</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                      {t('Parking (Optional)', 'పార్కింగ్ (ఐచ్ఛికం)')}
+                    </label>
+                    <input
+                      type="text"
+                      maxLength={80}
+                      placeholder={t('e.g. Bike & Car Parking', 'ఉదా: బైక్ & కార్ పార్కింగ్')}
+                      value={parking}
+                      onChange={(e) => setParking(e.target.value)}
+                      className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-xs focus:outline-hidden focus:border-teal-500"
+                    />
+                  </div>
+                </div>
+
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">
-                    {t('Photo URL (Optional)', 'ఇంటి ఫోటో లింక్ (ఐచ్ఛికం)')}
+                    {t('Water Facility (Optional)', 'నీటి సదుపాయం (ఐచ్ఛికం)')}
                   </label>
                   <input
-                    type="url"
-                    maxLength={400}
-                    placeholder="https://..."
-                    value={imageUrl}
-                    onChange={(e) => setImageUrl(e.target.value)}
+                    type="text"
+                    maxLength={80}
+                    placeholder={t('e.g. Borewell + Municipal Water', 'ఉదా: బోరు + మున్సిపల్ నీరు')}
+                    value={waterFacility}
+                    onChange={(e) => setWaterFacility(e.target.value)}
                     className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-xs focus:outline-hidden focus:border-teal-500"
                   />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    {t('Property Photos (Optional, up to 4)', 'ఇంటి ఫోటోలు (ఐచ్ఛికం, గరిష్టంగా 4)')}
+                  </label>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    multiple
+                    onChange={(e) => {
+                      const files = Array.from(e.target.files || []).slice(0, 4);
+                      setPhotoFiles(files);
+                    }}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs bg-slate-50 cursor-pointer"
+                  />
+                  {photoFiles.length > 0 && (
+                    <p className="text-[11px] text-emerald-700 font-semibold mt-1">
+                      {photoFiles.length} {photoFiles.length === 1 ? 'photo' : 'photos'} selected
+                    </p>
+                  )}
                 </div>
 
                 <div>

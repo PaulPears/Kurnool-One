@@ -50,6 +50,12 @@ import {
 } from '@/services/directoryService';
 import { useAuth } from '@/context/AuthContext';
 import { launchCashfreeCheckout } from '@/utils/webCashfree';
+import WorkingHoursSelector, {
+  DEFAULT_OPERATING_HOURS,
+  OperatingHoursSchedule,
+  normalizeSchedule,
+  generateWorkingHoursSummary,
+} from '@/components/WorkingHoursSelector';
 
 type ProTab = 'overview' | 'rates' | 'offers' | 'products' | 'plan';
 
@@ -130,15 +136,7 @@ export default function ProfessionalDashboardPage() {
   const [savingOffer, setSavingOffer] = useState(false);
   const [upgradingPlan, setUpgradingPlan] = useState<string | null>(null);
   const [uploadingPortfolio, setUploadingPortfolio] = useState(false);
-  const [operatingHours, setOperatingHours] = useState<Record<string, { open: string; close: string; closed: boolean }>>({
-    monday: { open: '09:00', close: '20:00', closed: false },
-    tuesday: { open: '09:00', close: '20:00', closed: false },
-    wednesday: { open: '09:00', close: '20:00', closed: false },
-    thursday: { open: '09:00', close: '20:00', closed: false },
-    friday: { open: '09:00', close: '20:00', closed: false },
-    saturday: { open: '09:00', close: '20:00', closed: false },
-    sunday: { open: '10:00', close: '18:00', closed: true },
-  });
+  const [operatingHours, setOperatingHours] = useState<OperatingHoursSchedule>(DEFAULT_OPERATING_HOURS);
   const [offerSuccess, setOfferSuccess] = useState(false);
   const [prodTitle, setProdTitle] = useState('');
   const [prodPrice, setProdPrice] = useState('');
@@ -342,6 +340,10 @@ export default function ProfessionalDashboardPage() {
     try {
       const url = await uploadProfessionalAvatar(file);
       setAvatarUrl(url);
+      if (profile?.id) {
+        await updateProfessionalProfile(profile.id, { avatarUrl: url });
+        setProfile({ ...profile, avatarUrl: url });
+      }
     } catch (err) {
       console.error('Failed to upload headshot:', err);
       alert('Could not upload image. Please try again.');
@@ -375,9 +377,7 @@ export default function ProfessionalDashboardPage() {
     setFacebookUrl(p.facebookUrl || '');
     setWebsiteUrl(p.websiteUrl || '');
     setDescription(p.description || '');
-    if ((p as any).operatingHours) {
-      setOperatingHours((p as any).operatingHours);
-    }
+    setOperatingHours(normalizeSchedule((p as any).operatingHours));
   };
 
   const loadProfile = async (uid: string) => {
@@ -429,6 +429,7 @@ export default function ProfessionalDashboardPage() {
         websiteUrl: websiteUrl.trim(),
         description: description.trim().slice(0, 1500),
         operatingHours,
+        timing: generateWorkingHoursSummary(operatingHours),
       } as any);
       setSaveSuccess(true);
       setTimeout(() => setSaveSuccess(false), 4000);
@@ -590,7 +591,7 @@ export default function ProfessionalDashboardPage() {
             { id: 'overview', label: 'Leads & Performance', icon: Eye },
             { id: 'rates', label: 'Profile, Rates & Links', icon: Edit3 },
             { id: 'offers', label: `Offers (${myOffers.length})`, icon: Tag },
-            { id: 'products', label: `Bazaar Items (${myProducts.length})`, icon: ShoppingBag },
+            { id: 'products', label: `Local Classifieds (${myProducts.length})`, icon: ShoppingBag },
             { id: 'plan', label: 'Subscription Plan', icon: Award },
           ].map((tab) => (
             <button
@@ -1083,69 +1084,35 @@ export default function ProfessionalDashboardPage() {
                 )}
               </div>
 
-              {/* Mon-Sun Working Hours Editor (App Parity) */}
+              {/* Mon-Sun Working Hours Editor (Unified 12-Hour Dropdown + 24/7 — Matches App 1:1) */}
               <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
-                <div className="flex items-center justify-between">
-                  <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider">Weekly Working Hours (Mon–Sun)</h4>
+                <WorkingHoursSelector
+                  value={operatingHours}
+                  onChange={(sched) => setOperatingHours(sched)}
+                  title="Weekly Working Hours (Mon–Sun)"
+                  subtitle="Choose 12-hour AM/PM timings or enable Open 24/7"
+                  accent="teal"
+                />
+                <div className="flex justify-end pt-1">
                   <button
                     type="button"
                     onClick={async () => {
                       if (!profile) return;
                       try {
-                        await updateProfessionalProfile(profile.id, { operatingHours } as any);
+                        const summary = generateWorkingHoursSummary(operatingHours);
+                        await updateProfessionalProfile(profile.id, {
+                          operatingHours,
+                          timing: summary,
+                        } as any);
                         alert('Working hours saved!');
                       } catch (err: any) {
                         alert(err?.message || 'Could not save working hours');
                       }
                     }}
-                    className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold cursor-pointer"
+                    className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer"
                   >
-                    Save Hours
+                    Save Hours Now
                   </button>
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  {(['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'] as const).map((day) => {
-                    const row = operatingHours[day] || { open: '09:00', close: '20:00', closed: false };
-                    return (
-                      <div key={day} className="flex items-center justify-between gap-2 bg-white px-3 py-2 rounded-xl border border-slate-200 text-xs">
-                        <span className="font-bold capitalize text-slate-700 w-20">{day.slice(0, 3)}</span>
-                        <label className="flex items-center gap-1 text-[11px] text-slate-500 cursor-pointer">
-                          <input
-                            type="checkbox"
-                            checked={!row.closed}
-                            onChange={(e) =>
-                              setOperatingHours({
-                                ...operatingHours,
-                                [day]: { ...row, closed: !e.target.checked },
-                              })
-                            }
-                          />
-                          <span>{row.closed ? 'Off' : 'Open'}</span>
-                        </label>
-                        {!row.closed && (
-                          <div className="flex items-center gap-1">
-                            <input
-                              type="time"
-                              value={row.open}
-                              onChange={(e) =>
-                                setOperatingHours({ ...operatingHours, [day]: { ...row, open: e.target.value } })
-                              }
-                              className="px-1.5 py-0.5 rounded border border-slate-200 text-[11px]"
-                            />
-                            <span>-</span>
-                            <input
-                              type="time"
-                              value={row.close}
-                              onChange={(e) =>
-                                setOperatingHours({ ...operatingHours, [day]: { ...row, close: e.target.value } })
-                              }
-                              className="px-1.5 py-0.5 rounded border border-slate-200 text-[11px]"
-                            />
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
                 </div>
               </div>
 
@@ -1304,13 +1271,13 @@ export default function ProfessionalDashboardPage() {
                   </label>
                   <textarea rows={2} maxLength={300} value={prodDesc} onChange={(e) => setProdDesc(e.target.value)} placeholder="Short item details..." className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm" />
                   <button type="submit" disabled={savingProd} className="w-full py-3 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-sm cursor-pointer disabled:opacity-50">
-                    {savingProd ? 'Posting...' : '+ Post Item to Bazaar'}
+                    {savingProd ? 'Posting...' : '+ Post to Local Classifieds'}
                   </button>
                 </form>
               )}
             </div>
             <div className="lg:col-span-7 bg-white rounded-3xl border border-slate-200 p-6 shadow-sm space-y-4">
-              <h3 className="text-base font-black text-slate-900">Your Bazaar Items ({myProducts.length})</h3>
+              <h3 className="text-base font-black text-slate-900">Your Local Classifieds ({myProducts.length})</h3>
               {myProducts.length === 0 ? (
                 <p className="text-xs text-slate-500 py-8 text-center">No items listed yet.</p>
               ) : (
@@ -1350,14 +1317,14 @@ export default function ProfessionalDashboardPage() {
                   id: 'pro_standard' as const,
                   name: 'Standard Pro',
                   price: '₹199 / 6mo',
-                  desc: 'Standard Pro badge, WhatsApp, live leads, Offers & 15 Bazaar items',
+                  desc: 'Standard Pro badge, WhatsApp, live leads, Offers & 15 Local Classifieds',
                   active: isProPaidActive && !isProElite,
                 },
                 {
                   id: 'pro_elite' as const,
                   name: 'Elite Pro',
                   price: '₹499 / yr',
-                  desc: 'Gold Crown, Homepage spotlight, Unlimited Offers & 50 Bazaar items',
+                  desc: 'Gold Crown, Homepage spotlight, Unlimited Offers & 50 Local Classifieds',
                   active: isProElite,
                 },
               ].map((tier) => (

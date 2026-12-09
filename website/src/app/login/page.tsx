@@ -18,6 +18,8 @@ import {
   User as UserIcon,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
+import { sendPasswordResetEmail } from 'firebase/auth';
+import { auth } from '@/config/firebase';
 
 function GoogleIcon() {
   return (
@@ -62,13 +64,35 @@ function LoginFormContent() {
     logout,
   } = useAuth();
 
-  const [showEmailForm, setShowEmailForm] = useState(false);
   const [authMode, setAuthMode] = useState<'signin' | 'signup'>('signin');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [displayName, setDisplayName] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
+  const [resetMsg, setResetMsg] = useState('');
   const [loading, setLoading] = useState(false);
+
+  const handleForgotPassword = async () => {
+    setErrorMsg('');
+    setResetMsg('');
+    if (!email.trim() || !email.includes('@')) {
+      setErrorMsg('Please enter your registered email address first, then click "Forgot Password?".');
+      return;
+    }
+    setLoading(true);
+    try {
+      await sendPasswordResetEmail(auth, email.trim());
+      setResetMsg(`Password reset link sent to ${email.trim()}. Check your inbox (and spam folder).`);
+    } catch (err: any) {
+      if (err.code === 'auth/user-not-found') {
+        setErrorMsg('No email/password account found for this email. If you signed up with Google, click "Continue with Google" above.');
+      } else {
+        setErrorMsg(err.message || 'Could not send reset email. Please try again.');
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const handleGoogleSignIn = async () => {
     setErrorMsg('');
@@ -113,9 +137,9 @@ function LoginFormContent() {
     } catch (err: any) {
       console.error(err);
       if (err.code === 'auth/user-not-found' || err.code === 'auth/wrong-password' || err.code === 'auth/invalid-credential') {
-        setErrorMsg('Invalid email or password. If you are new, click "Create Account" below.');
+        setErrorMsg('Invalid email or password. If you originally signed in with Google, use "Continue with Google" above — or click "Forgot Password?" to set a password.');
       } else if (err.code === 'auth/email-already-in-use') {
-        setErrorMsg('An account already exists with this email. Please switch to "Sign In".');
+        setErrorMsg('An account already exists with this email. Please switch to "Sign In" or use "Continue with Google".');
       } else {
         setErrorMsg(err.message || 'Authentication failed. Please check your credentials.');
       }
@@ -169,6 +193,14 @@ function LoginFormContent() {
           </div>
         )}
 
+        {/* Password Reset Confirmation */}
+        {resetMsg && (
+          <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600" />
+            <span>{resetMsg}</span>
+          </div>
+        )}
+
         {/* Primary 1-Click Google Sign-In (Matching Mobile App) */}
         <div className="space-y-4">
           <button
@@ -181,21 +213,16 @@ function LoginFormContent() {
             <span>{loading ? 'Connecting...' : 'Continue with Google'}</span>
           </button>
 
-          {/* Subtle Collapsible Email & Password Sign-In (for reviewers & non-Google users) */}
-          <div className="pt-1">
-            <button
-              type="button"
-              onClick={() => {
-                setShowEmailForm((prev) => !prev);
-                setErrorMsg('');
-              }}
-              className="w-full text-center text-xs font-semibold text-slate-500 hover:text-blue-600 transition cursor-pointer py-1"
-            >
-              {showEmailForm ? 'Hide Email & Password Sign-In' : 'Or sign in with Email & Password'}
-            </button>
+          {/* Visible Email & Password Sign-In (Always accessible for users & reviewers) */}
+          <div className="relative flex items-center py-1">
+            <div className="flex-grow border-t border-slate-200" />
+            <span className="shrink mx-3 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+              or with email &amp; password
+            </span>
+            <div className="flex-grow border-t border-slate-200" />
+          </div>
 
-            {showEmailForm && (
-              <form onSubmit={handleEmailAuth} className="mt-3 pt-4 border-t border-slate-100 space-y-3">
+          <form onSubmit={handleEmailAuth} className="space-y-3">
                 {authMode === 'signup' && (
                   <div className="relative">
                     <UserIcon className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
@@ -234,6 +261,19 @@ function LoginFormContent() {
                   />
                 </div>
 
+                {authMode === 'signin' && (
+                  <div className="flex justify-end">
+                    <button
+                      type="button"
+                      onClick={handleForgotPassword}
+                      disabled={loading}
+                      className="text-xs font-semibold text-blue-600 hover:underline cursor-pointer"
+                    >
+                      Forgot Password?
+                    </button>
+                  </div>
+                )}
+
                 <button
                   type="submit"
                   disabled={loading}
@@ -258,6 +298,7 @@ function LoginFormContent() {
                         onClick={() => {
                           setAuthMode('signup');
                           setErrorMsg('');
+                          setResetMsg('');
                         }}
                         className="text-blue-600 font-bold hover:underline cursor-pointer"
                       >
@@ -272,6 +313,7 @@ function LoginFormContent() {
                         onClick={() => {
                           setAuthMode('signin');
                           setErrorMsg('');
+                          setResetMsg('');
                         }}
                         className="text-blue-600 font-bold hover:underline cursor-pointer"
                       >
@@ -281,8 +323,6 @@ function LoginFormContent() {
                   )}
                 </p>
               </form>
-            )}
-          </div>
 
           <p className="text-[11px] text-center text-slate-500 leading-relaxed">
             By continuing, you agree to our{' '}

@@ -127,6 +127,7 @@ export interface ProfessionalItem {
   visitingCharges?: string;
   startingPrice?: string;
   pricingUnit?: string;
+  timing?: string;
   description?: string;
   about_en?: string;
   about_te?: string;
@@ -1344,13 +1345,13 @@ export const registerBusiness = async (data: Partial<BusinessItem>): Promise<str
     claimStatus: (data.ownerUid || user) ? 'claimed' : 'unclaimed',
     tier: data.tier || 'free',
     verificationBadge: data.verificationBadge || 'none',
-    ratingAvg: 5.0,
-    ratingCount: 1,
-    status: data.status || 'active',
+    ratingAvg: 0,
+    ratingCount: 0,
+    status: data.status || 'published',
     createdAt: serverTimestamp(),
   });
   const docRef = await addDoc(coll, payload);
-  invalidateDirectoryCache('professionals');
+  invalidateDirectoryCache('businesses');
   return docRef.id;
 };
 
@@ -1372,8 +1373,8 @@ export const registerProfessional = async (
     ...data,
     userId: data.userId || user?.uid || '',
     email: data.email || user?.email || '',
-    ratingAvg: 5.0,
-    ratingCount: 1,
+    ratingAvg: 0,
+    ratingCount: 0,
     verifiedProfessional: false,
     status: data.status || 'active',
     createdAt: serverTimestamp(),

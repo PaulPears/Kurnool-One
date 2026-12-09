@@ -27,18 +27,14 @@ import {
   uploadProfessionalAvatar,
   checkPhoneRoleExclusivity,
   registerPhoneRole,
-  KURNOOL_AREAS,
 } from '@/services/directoryService';
 import { useAuth } from '@/context/AuthContext';
 import { launchCashfreeCheckout } from '@/utils/webCashfree';
-import { db } from '@/config/firebase';
-import { collection, query, where, getDocs } from 'firebase/firestore';
-
-declare global {
-  interface Window {
-    Razorpay: any;
-  }
-}
+import WorkingHoursSelector, {
+  DEFAULT_OPERATING_HOURS,
+  OperatingHoursSchedule,
+  generateWorkingHoursSummary,
+} from '@/components/WorkingHoursSelector';
 
 const InstagramIcon = ({ className }: { className?: string }) => (
   <svg className={className || "w-4 h-4"} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -61,39 +57,6 @@ export default function RegisterProfessionalPage() {
   // Plan Selection
   const [selectedPlanId, setSelectedPlanId] = useState<string>('pro_standard');
 
-  // Partner Referral Code
-  const [partnerCode, setPartnerCode] = useState('');
-  const [partnerVerifiedName, setPartnerVerifiedName] = useState<string | null>(null);
-  const [checkingPartner, setCheckingPartner] = useState(false);
-
-  useEffect(() => {
-    const code = partnerCode.trim().toUpperCase();
-    if (code.length < 4) {
-      setPartnerVerifiedName(null);
-      setCheckingPartner(false);
-      return;
-    }
-    let cancelled = false;
-    const timer = setTimeout(async () => {
-      setCheckingPartner(true);
-      try {
-        const res = await fetch(`/api/partners/validate-code?code=${encodeURIComponent(code)}`);
-        const data = await res.json();
-        if (!cancelled) {
-          setPartnerVerifiedName(data?.valid ? `${data.partnerName || 'Verified Partner'}` : null);
-        }
-      } catch {
-        if (!cancelled) setPartnerVerifiedName(null);
-      } finally {
-        if (!cancelled) setCheckingPartner(false);
-      }
-    }, 400);
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
-  }, [partnerCode]);
-
   // Basic Info
   const [fullName, setFullName] = useState('');
 
@@ -107,27 +70,30 @@ export default function RegisterProfessionalPage() {
   const [categorySearch, setCategorySearch] = useState('');
   const [experienceYears, setExperienceYears] = useState('');
   const [serviceAreas, setServiceAreas] = useState('');
-  const [selectedArea, setSelectedArea] = useState(KURNOOL_AREAS[0]);
   const [phone, setPhone] = useState('');
   const [whatsapp, setWhatsapp] = useState('');
   const [visitingCharges, setVisitingCharges] = useState('');
   const [hourlyRate, setHourlyRate] = useState('');
   const [instagramUrl, setInstagramUrl] = useState('');
   const [youtubeUrl, setYoutubeUrl] = useState('');
-  const [linkedinUrl, setLinkedinUrl] = useState('');
-  const [twitterUrl, setTwitterUrl] = useState('');
   const [facebookUrl, setFacebookUrl] = useState('');
   const [websiteUrl, setWebsiteUrl] = useState('');
   const [description, setDescription] = useState('');
 
+  // Working Hours & Daily Availability (Matches App 1:1)
+  const [operatingHours, setOperatingHours] = useState<OperatingHoursSchedule>(DEFAULT_OPERATING_HOURS);
+  const [timingSummary, setTimingSummary] = useState<string>(
+    generateWorkingHoursSummary(DEFAULT_OPERATING_HOURS)
+  );
+
   // Media
-  const [avatarUrlInput, setAvatarUrlInput] = useState('');
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
 
   // States
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
+  const [createdProId, setCreatedProId] = useState('');
   const [paymentDetails, setPaymentDetails] = useState<{
     paymentId?: string;
     planName?: string;
@@ -155,31 +121,26 @@ export default function RegisterProfessionalPage() {
       const file = e.target.files[0];
       if (!file.type.startsWith('image/')) {
         setErrorMsg('Please select a valid image file (JPG, PNG, or WebP).');
+        e.target.value = '';
         return;
       }
       if (file.size > 5 * 1024 * 1024) {
         setErrorMsg('Profile photo must be smaller than 5 MB.');
+        e.target.value = '';
         return;
       }
       setErrorMsg('');
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
       setSelectedFile(file);
       setPreviewUrl(URL.createObjectURL(file));
     }
+    e.target.value = '';
   };
 
-  const loadRazorpayScript = () => {
-    return new Promise((resolve) => {
-      if (window.Razorpay) {
-        resolve(true);
-        return;
-      }
-      const script = document.createElement('script');
-      script.src = 'https://checkout.razorpay.com/v1/checkout.js';
-      script.onload = () => resolve(true);
-      script.onerror = () => resolve(false);
-      document.body.appendChild(script);
-    });
-  };
+  const resolvedCategoryName =
+    selectedCategory === 'other_professionals' && customCategory.trim()
+      ? customCategory.trim()
+      : currentCategoryObj.name_en;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -191,69 +152,90 @@ export default function RegisterProfessionalPage() {
       return;
     }
 
+    if (selectedCategory === 'other_professionals' && !customCategory.trim()) {
+      setErrorMsg('Please enter your specific profession or skill.');
+      return;
+    }
+
     const cleanPhone = phone.replace(/\D/g, '').slice(-10);
     if (!/^[6-9]\d{9}$/.test(cleanPhone)) {
       setErrorMsg('Please enter a valid 10-digit Indian mobile number for client calls.');
       return;
     }
 
+    const cleanWhatsapp = whatsapp.trim() ? whatsapp.replace(/\D/g, '').slice(-10) : '';
+    if (whatsapp.trim() && !/^[6-9]\d{9}$/.test(cleanWhatsapp)) {
+      setErrorMsg('Please enter a valid 10-digit WhatsApp mobile number (or leave it empty to use your phone number).');
+      return;
+    }
+
     setLoading(true);
 
     try {
-      const exclusivity = await checkPhoneRoleExclusivity(phone, 'professional');
-      if (!exclusivity.allowed) {
-        setErrorMsg(exclusivity.message || 'Phone number role conflict.');
-        setLoading(false);
-        return;
-      }
+      let docId = createdProId;
 
-      let uploadedAvatarUrl = '';
-      if (selectedFile) {
-        uploadedAvatarUrl = await uploadProfessionalAvatar(selectedFile);
-      }
+      if (!docId) {
+        const exclusivity = await checkPhoneRoleExclusivity(cleanPhone, 'professional');
+        if (!exclusivity.allowed) {
+          setErrorMsg(exclusivity.message || 'Phone number role conflict.');
+          setLoading(false);
+          return;
+        }
 
-      const areasArray = serviceAreas
-        .split(',')
-        .map((s) => s.trim())
-        .filter(Boolean);
+        let uploadedAvatarUrl = '';
+        if (selectedFile) {
+          uploadedAvatarUrl = await uploadProfessionalAvatar(selectedFile);
+        }
 
-      const docId = await registerProfessional({
-        fullName: fullName.trim(),
-        category: selectedCategory === 'other_professionals' && customCategory.trim() ? customCategory.trim() : currentCategoryObj.name_en,
-        categoryName_te: selectedCategory === 'other_professionals' && customCategory.trim() ? customCategory.trim() : currentCategoryObj.name_te,
-        customCategory: selectedCategory === 'other_professionals' ? customCategory.trim() : undefined,
-        experienceYears: parseInt(experienceYears, 10) || 1,
-        serviceAreas: areasArray.length > 0 ? areasArray : [selectedArea, 'All Kurnool'],
-        phone: phone.trim(),
-        whatsapp: whatsapp.trim() || phone.trim(),
-        visitingCharges: visitingCharges.trim(),
-        hourlyRate: hourlyRate.trim() || undefined,
-        instagramUrl: instagramUrl.trim() || undefined,
-        youtubeUrl: youtubeUrl.trim() || undefined,
-        linkedinUrl: linkedinUrl.trim() || undefined,
-        twitterUrl: twitterUrl.trim() || undefined,
-        facebookUrl: facebookUrl.trim() || undefined,
-        websiteUrl: websiteUrl.trim() || undefined,
-        description: description.trim() || `Professional ${currentCategoryObj.name_en} serving Kurnool.`,
-        avatarUrl: uploadedAvatarUrl || avatarUrlInput.trim() || undefined,
-        portfolioPhotos: [],
-        verifiedProfessional: false,
-        status: selectedPlanId === 'pro_free' ? 'active' : 'pending_approval',
-        paymentStatus: selectedPlanId === 'pro_free' ? 'free' : 'unpaid',
-        planId: 'free',
-        tier: 'free',
-        userId: user?.uid,
-        email: user?.email || undefined,
-        partnerCode: partnerCode.trim().toUpperCase() || undefined,
-      });
+        const areasArray = serviceAreas
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean);
 
-      if (user?.uid) {
-        await registerPhoneRole(phone, 'professional', user.uid, {
-          name: fullName.trim(),
+        const parsedExp = experienceYears.trim() === '' ? 0 : Math.max(0, parseInt(experienceYears, 10) || 0);
+        const finalTiming = timingSummary || generateWorkingHoursSummary(operatingHours);
+
+        docId = await registerProfessional({
+          fullName: fullName.trim(),
+          category: resolvedCategoryName,
+          categoryName_te:
+            selectedCategory === 'other_professionals' && customCategory.trim()
+              ? customCategory.trim()
+              : currentCategoryObj.name_te,
+          customCategory: selectedCategory === 'other_professionals' ? customCategory.trim() : undefined,
+          experienceYears: parsedExp,
+          serviceAreas: areasArray.length > 0 ? areasArray : ['All Kurnool'],
+          phone: cleanPhone,
+          whatsapp: cleanWhatsapp || cleanPhone,
+          visitingCharges: visitingCharges.trim(),
+          hourlyRate: hourlyRate.trim() || undefined,
+          instagramUrl: instagramUrl.trim() || undefined,
+          youtubeUrl: youtubeUrl.trim() || undefined,
+          facebookUrl: facebookUrl.trim() || undefined,
+          websiteUrl: websiteUrl.trim() || undefined,
+          operatingHours: operatingHours as any,
+          timing: finalTiming,
+          description: description.trim() || `${resolvedCategoryName} serving Kurnool.`,
+          avatarUrl: uploadedAvatarUrl || undefined,
+          portfolioPhotos: [],
+          verifiedProfessional: false,
+          status: selectedPlanId === 'pro_free' ? 'active' : 'pending_approval',
+          paymentStatus: selectedPlanId === 'pro_free' ? 'free' : 'unpaid',
+          planId: 'free',
+          tier: 'free',
+          userId: user?.uid,
+          email: user?.email || undefined,
         });
+        setCreatedProId(docId);
+
+        if (user?.uid) {
+          await registerPhoneRole(cleanPhone, 'professional', user.uid, {
+            name: fullName.trim(),
+          });
+        }
       }
 
-      // Free plan completes immediately without Razorpay
+      // Free plan completes immediately without payment gateway
       if (selectedPlanId === 'pro_free') {
         setPaymentDetails({
           planName: activePlan.name,
@@ -277,7 +259,7 @@ export default function RegisterProfessionalPage() {
         entityType: 'professional',
         entityId: docId,
         entityName: fullName.trim(),
-        phone: phone.trim(),
+        phone: cleanPhone,
         email: user.email || '',
         onSuccess: (info) => {
           setPaymentDetails({
@@ -293,7 +275,7 @@ export default function RegisterProfessionalPage() {
           setLoading(false);
         },
         onDismiss: () => {
-          setErrorMsg('Payment was cancelled. Your profile is saved as pending payment — you can complete checkout anytime from your dashboard.');
+          setErrorMsg('Payment was cancelled. Your profile draft is saved — click Pay & Activate again to retry without creating a duplicate profile.');
           setLoading(false);
         },
       });
@@ -316,7 +298,7 @@ export default function RegisterProfessionalPage() {
             <h1 className="text-3xl font-black text-slate-900">Welcome to Kurnool One!</h1>
             <p className="text-slate-600 text-sm">
               Your profile for <span className="font-bold text-slate-900">{fullName}</span> has been activated as a{' '}
-              <span className="font-bold text-blue-600">{currentCategoryObj.name_en}</span>.
+              <span className="font-bold text-blue-600">{resolvedCategoryName}</span>.
             </p>
           </div>
 
@@ -408,9 +390,9 @@ export default function RegisterProfessionalPage() {
   }
 
   return (
-    <div className="max-w-4xl mx-auto px-4 sm:px-8 py-10 space-y-8">
+    <div className="max-w-4xl mx-auto px-3 sm:px-8 py-6 sm:py-10 space-y-6 sm:space-y-8 overflow-x-hidden">
       {/* Header - Professional Light Design */}
-      <div className="relative overflow-hidden bg-white text-slate-900 rounded-3xl p-8 sm:p-12 shadow-sm border border-slate-200">
+      <div className="relative overflow-hidden bg-white text-slate-900 rounded-3xl p-5 sm:p-12 shadow-sm border border-slate-200">
         <div className="relative z-10 max-w-2xl space-y-3">
           <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-teal-50 border border-teal-200 text-teal-800 text-xs font-bold uppercase tracking-wider">
             <Sparkles className="w-3.5 h-3.5 text-teal-600" />
@@ -420,7 +402,7 @@ export default function RegisterProfessionalPage() {
             List Your Personal Profile or Creator Channel
           </h1>
           <p className="text-slate-600 text-sm sm:text-base leading-relaxed font-normal">
-            Whether you are a social media influencer, painter, doctor, IT specialist, electrician, advocate, or coach — get discovered by thousands of Kurnool residents with direct client calls & WhatsApp chats.
+            Whether you are an electrician, plumber, painter, doctor, IT specialist, advocate, tutor, or content creator — get discovered in Kurnool with direct client calls, WhatsApp chats, and 7-day working hours.
           </p>
         </div>
       </div>
@@ -433,7 +415,7 @@ export default function RegisterProfessionalPage() {
       )}
 
       {/* Main Registration Form */}
-      <form onSubmit={handleSubmit} className="bg-white rounded-3xl border border-slate-200/80 p-6 sm:p-10 shadow-sm space-y-10">
+      <form onSubmit={handleSubmit} className="bg-white rounded-3xl border border-slate-200/80 p-4 sm:p-10 shadow-sm space-y-8 sm:space-y-10">
 
         {/* ─── 1. SUBSCRIPTION PLAN SELECTION ─── */}
         <div className="space-y-4">
@@ -460,33 +442,34 @@ export default function RegisterProfessionalPage() {
                       : 'border-slate-200 bg-white hover:border-slate-300 hover:shadow-sm'
                   }`}
                 >
-                  {plan.popular && (
-                    <div className="absolute -top-3 left-1/2 -translate-x-1/2 px-3 py-0.5 rounded-full bg-gradient-to-r from-blue-600 to-indigo-600 text-white text-[10px] font-black uppercase tracking-wider shadow-sm flex items-center gap-1">
-                      <Crown className="w-3 h-3" />
-                      <span>Most Popular</span>
+                  {plan.badge && (
+                    <div
+                      className={`absolute -top-3 left-1/2 -translate-x-1/2 px-3 py-0.5 rounded-full text-white text-[10px] font-black uppercase tracking-wider shadow-sm flex items-center gap-1 whitespace-nowrap ${
+                        plan.recommended
+                          ? 'bg-gradient-to-r from-blue-600 to-indigo-600'
+                          : 'bg-slate-800'
+                      }`}
+                    >
+                      {plan.recommended && <Crown className="w-3 h-3" />}
+                      <span>{plan.badge}</span>
                     </div>
                   )}
 
                   <div className="space-y-2">
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold text-slate-500 uppercase tracking-wide">{plan.duration}</span>
+                      <span className="text-sm font-black text-slate-900">{plan.name}</span>
                       {isSelected ? (
-                        <div className="w-5 h-5 rounded-full bg-blue-600 text-white flex items-center justify-center">
+                        <div className="w-5 h-5 rounded-full bg-blue-600 text-white flex items-center justify-center shrink-0">
                           <Check className="w-3.5 h-3.5" />
                         </div>
                       ) : (
-                        <div className="w-5 h-5 rounded-full border-2 border-slate-300" />
+                        <div className="w-5 h-5 rounded-full border-2 border-slate-300 shrink-0" />
                       )}
                     </div>
                     <div className="flex items-baseline gap-1">
                       <span className="text-3xl font-black text-slate-900">₹{plan.price}</span>
-                      <span className="text-xs font-semibold text-slate-500">/ {plan.duration}</span>
+                      <span className="text-xs font-semibold text-slate-500">/ {plan.period}</span>
                     </div>
-                    {plan.savings && (
-                      <span className="inline-block text-[11px] font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-md">
-                        {plan.savings}
-                      </span>
-                    )}
                   </div>
 
                   <ul className="mt-4 pt-3 border-t border-slate-100 space-y-1.5 text-xs text-slate-600">
@@ -565,35 +548,19 @@ export default function RegisterProfessionalPage() {
         <div className="space-y-5 pt-6 border-t border-slate-100">
           <h2 className="text-sm font-black text-slate-900">3. Profile & Contact Information</h2>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                Full Name / Channel / Brand Name <span className="text-rose-500">*</span>
-              </label>
-              <input
-                type="text"
-                required
-                placeholder="e.g. Ramesh Kumar or Kurnool Food Explorer"
-                value={fullName}
-                onChange={(e) => setFullName(e.target.value)}
-                className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:border-blue-600 focus:ring-2 focus:ring-blue-100 outline-none text-sm font-medium text-slate-900"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                Primary Kurnool Area
-              </label>
-              <select
-                value={selectedArea}
-                onChange={(e) => setSelectedArea(e.target.value)}
-                className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:border-blue-600 focus:ring-2 focus:ring-blue-100 outline-none text-sm font-medium text-slate-900 bg-white"
-              >
-                {KURNOOL_AREAS.map((a) => (
-                  <option key={a} value={a}>{a}</option>
-                ))}
-              </select>
-            </div>
+          <div>
+            <label className="block text-xs font-bold text-slate-700 mb-1.5">
+              Full Name / Channel / Brand Name <span className="text-rose-500">*</span>
+            </label>
+            <input
+              type="text"
+              required
+              maxLength={100}
+              placeholder="e.g. Ramesh Kumar or Kurnool Food Explorer"
+              value={fullName}
+              onChange={(e) => setFullName(e.target.value)}
+              className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:border-blue-600 focus:ring-2 focus:ring-blue-100 outline-none text-sm font-medium text-slate-900"
+            />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
@@ -681,7 +648,21 @@ export default function RegisterProfessionalPage() {
           </div>
         </div>
 
-        {/* ─── 4. SOCIAL MEDIA & PORTFOLIO LINKS (ALL OPTIONAL) ─── */}
+        {/* ─── 4. WORKING HOURS & DAILY AVAILABILITY (Matches App 1:1) ─── */}
+        <div className="pt-6 border-t border-slate-100">
+          <WorkingHoursSelector
+            value={operatingHours}
+            onChange={(sched, sum) => {
+              setOperatingHours(sched);
+              setTimingSummary(sum);
+            }}
+            title="4. Working Hours & Daily Availability"
+            subtitle="Let Kurnool residents know when you are available for calls, visits, or bookings"
+            accent="teal"
+          />
+        </div>
+
+        {/* ─── 5. SOCIAL MEDIA & PORTFOLIO LINKS (ALL OPTIONAL) ─── */}
         <div className="bg-slate-50 border border-slate-200 rounded-2xl p-5 space-y-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2 text-slate-900 font-bold text-sm">
@@ -750,9 +731,9 @@ export default function RegisterProfessionalPage() {
 
         {/* ─── 5. BIO / DESCRIPTION ─── */}
         <div>
-          <label className="block text-xs font-bold text-slate-700 mb-1.5">
-            About You, Skills & Past Work Experience
-          </label>
+            <label className="block text-xs font-bold text-slate-700 mb-1.5">
+              About Your Skills &amp; Work
+            </label>
           <textarea
             rows={3}
             placeholder="Tell clients in Kurnool about your skills, past projects, certifications, and why they should choose you..."
@@ -766,94 +747,55 @@ export default function RegisterProfessionalPage() {
         <div className="space-y-3">
           <div>
             <label className="block text-xs font-bold text-slate-700 mb-1">
-              Profile Photo / Headshot <span className="text-blue-600 font-semibold">(Add your photo)</span>
+              Profile Photo / Headshot <span className="text-blue-600 font-semibold">(Optional)</span>
             </label>
             <p className="text-[11px] text-slate-500 mb-3">
-              Upload a picture or paste a photo image URL. A clear photo builds 3x more trust with clients in Kurnool.
+              Upload a clear photo of yourself or your work to help clients recognize you.
             </p>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            {/* Option A: File Upload */}
-            <label className="border-2 border-dashed border-slate-300 hover:border-blue-500 rounded-2xl p-5 text-center cursor-pointer transition bg-slate-50/50 flex flex-col items-center justify-center">
-              <UploadCloud className="w-7 h-7 text-slate-400 mb-1" />
-              <span className="text-xs font-bold text-blue-600">Upload Photo File</span>
-              <span className="text-[10px] text-slate-400 mt-0.5">JPG, PNG up to 5MB</span>
-              <input
-                type="file"
-                accept="image/*"
-                onChange={handleFileChange}
-                className="hidden"
-              />
-            </label>
-
-            {/* Option B: Image URL Paste */}
-            <div className="flex flex-col justify-center space-y-1.5 bg-slate-50/50 border border-slate-200 rounded-2xl p-4">
-              <label className="text-xs font-bold text-slate-700">Or Paste Image URL</label>
-              <input
-                type="url"
-                placeholder="https://example.com/photo.jpg"
-                value={avatarUrlInput}
-                onChange={(e) => {
-                  setAvatarUrlInput(e.target.value);
-                  if (e.target.value) setPreviewUrl(e.target.value);
-                }}
-                className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 focus:border-blue-600 outline-none text-xs text-slate-900"
-              />
-              <span className="text-[10px] text-slate-400">Direct link to your portrait or avatar</span>
-            </div>
-          </div>
+          <label className="border-2 border-dashed border-slate-300 hover:border-teal-500 rounded-2xl p-6 text-center cursor-pointer transition bg-slate-50/50 flex flex-col items-center justify-center max-w-md">
+            <UploadCloud className="w-7 h-7 text-slate-400 mb-1" />
+            <span className="text-xs font-bold text-teal-700">
+              {previewUrl ? 'Change Profile Photo' : 'Upload Photo File'}
+            </span>
+            <span className="text-[10px] text-slate-400 mt-0.5">JPG, PNG, or WebP up to 5MB</span>
+            <input
+              type="file"
+              accept="image/*"
+              onChange={handleFileChange}
+              className="hidden"
+            />
+          </label>
 
           {/* Avatar Preview */}
-          {(previewUrl || avatarUrlInput) && (
+          {previewUrl && (
             <div className="flex items-center gap-3 pt-2">
               <div className="w-16 h-16 rounded-2xl overflow-hidden border border-slate-200 shadow-sm shrink-0">
                 <img
-                  src={previewUrl || avatarUrlInput}
+                  src={previewUrl}
                   alt="Profile Preview"
                   className="w-full h-full object-cover"
-                  onError={(e) => {
-                    (e.target as HTMLElement).style.display = 'none';
-                  }}
                 />
               </div>
-              <div className="text-xs">
+              <div className="text-xs space-y-1">
                 <span className="font-bold text-emerald-700 flex items-center gap-1">
                   <CheckCircle2 className="w-3.5 h-3.5" /> Photo Selected
                 </span>
-                <span className="text-slate-500 text-[11px]">This photo will be displayed on your profile card.</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    URL.revokeObjectURL(previewUrl);
+                    setSelectedFile(null);
+                    setPreviewUrl(null);
+                  }}
+                  className="text-[11px] font-bold text-rose-600 hover:underline cursor-pointer"
+                >
+                  Remove Photo
+                </button>
               </div>
             </div>
           )}
-        </div>
-
-        {/* ─── PARTNER REFERRAL CODE (OPTIONAL) ─── */}
-        <div className="pt-6 border-t border-slate-100 space-y-3">
-          <div className="flex items-center gap-2">
-            <Sparkles className="w-4 h-4 text-purple-600" />
-            <h3 className="text-sm font-black text-slate-900">Partner Referral Code (Optional)</h3>
-          </div>
-          <p className="text-xs text-slate-500">
-            Introduced by a Kurnool One Citizen Partner? Enter their referral code below.
-          </p>
-          <div className="max-w-xs space-y-1.5">
-            <input
-              type="text"
-              value={partnerCode}
-              onChange={(e) => setPartnerCode(e.target.value.toUpperCase())}
-              placeholder="e.g. KNL-7842"
-              className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl font-mono text-sm uppercase text-slate-900 outline-none focus:border-purple-600"
-            />
-            {checkingPartner && <p className="text-[11px] text-slate-400">Verifying partner code...</p>}
-            {partnerVerifiedName && (
-              <p className="text-xs text-emerald-600 font-bold">
-                ✓ Referred by: {partnerVerifiedName}
-              </p>
-            )}
-          </div>
-          <p className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3.5 py-2.5 leading-relaxed">
-            <strong>Important Notice:</strong> All Kurnool One paid listing plans must be purchased ONLY on the official Kurnool One website (kurnoolone.com) via our secure online checkout. Kurnool One is NOT responsible if any individual collects cash or direct UPI transfers in our name.
-          </p>
         </div>
 
         {errorMsg && (

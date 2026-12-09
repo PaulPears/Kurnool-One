@@ -66,6 +66,22 @@ export default function RootLayout({
                   logo: "https://kurnoolone.com/logo.png",
                   email: "kurnoolone1@gmail.com",
                   telephone: "+91-7780533086",
+                  contactPoint: [
+                    {
+                      "@type": "ContactPoint",
+                      telephone: "+91-7780533086",
+                      contactType: "customer support",
+                      areaServed: "IN",
+                      availableLanguage: ["English", "Telugu"],
+                    },
+                    {
+                      "@type": "ContactPoint",
+                      telephone: "+91-9063367768",
+                      contactType: "customer support",
+                      areaServed: "IN",
+                      availableLanguage: ["English", "Telugu"],
+                    },
+                  ],
                   address: {
                     "@type": "PostalAddress",
                     streetAddress: "44-72-A2, Cross Road 3, Prakash Nagar",
