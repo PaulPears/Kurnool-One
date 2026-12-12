@@ -72,12 +72,16 @@ export async function POST(req: NextRequest) {
           } else {
             const digits = identifier.replace(/\D/g, '').slice(-10);
             if (digits.length === 10) {
-              const phoneSnap = await adminDb
-                .collection('users')
-                .where('phone', 'in', [digits, `+91${digits}`])
-                .limit(1)
-                .get();
-              targetUid = !phoneSnap.empty ? phoneSnap.docs[0].id : '';
+              const variants = [digits, `+91${digits}`, `91${digits}`];
+              const [phoneSnap, phoneNumberSnap] = await Promise.all([
+                adminDb.collection('users').where('phone', 'in', variants).limit(1).get(),
+                adminDb.collection('users').where('phoneNumber', 'in', variants).limit(1).get(),
+              ]);
+              targetUid = !phoneSnap.empty
+                ? phoneSnap.docs[0].id
+                : !phoneNumberSnap.empty
+                  ? phoneNumberSnap.docs[0].id
+                  : '';
             } else {
               targetUid = '';
             }
@@ -161,10 +165,10 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // Mark deletion request completed if triggered from Admin Console
+    // Mark deletion request completed (or not_found) if triggered from Admin Console
     if (requestId && isCallerAdmin) {
       await adminDb.collection('deletion_requests').doc(requestId).update({
-        status: 'completed',
+        status: targetUid ? 'completed' : 'not_found',
         deletedUid: targetUid || 'not_found',
         deletedDocsCount: refsToDelete.length,
         processedBy: decoded.email || decoded.uid,

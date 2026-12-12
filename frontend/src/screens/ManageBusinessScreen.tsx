@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   View, Text, ScrollView, TextInput, TouchableOpacity,
   Alert, ActivityIndicator, StyleSheet, Modal, Linking, Image, StatusBar, BackHandler,
+  KeyboardAvoidingView, Platform,
 } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -13,6 +14,8 @@ import {
   fetchMyBusinesses,
   updateBusinessProfile,
   createBusinessOffer,
+  fetchOffersByEntity,
+  deleteBusinessOffer,
   uploadBusinessLogo,
   uploadBusinessCover,
   uploadOfferImage,
@@ -26,6 +29,7 @@ import {
   BusinessItem,
   LeadItem,
   MarketplaceItem,
+  OfferItem,
 } from '../services/directoryService';
 import TierFeaturesAccordion from '../components/TierFeaturesAccordion';
 
@@ -91,7 +95,7 @@ const getBusinessPlanMeta = (b: BusinessItem | null) => {
       badgeColor: '#B45309',
       heroPillBg: '#D97706',
       planTitle: '👑 Premium Featured Listing (1 Year)',
-      planDesc: 'Gold Crown, #1 Priority Rank, Homepage Spotlight, Live Leads, Unlimited Offers & up to 50 Bazaar Products.',
+      planDesc: 'Gold Crown, #1 Priority Rank, Homepage Spotlight, Live Leads, Unlimited Offers & up to 50 Local Market Items.',
       maxProducts: 50,
     };
   }
@@ -107,7 +111,7 @@ const getBusinessPlanMeta = (b: BusinessItem | null) => {
       badgeColor: '#1D4ED8',
       heroPillBg: '#2563EB',
       planTitle: '☑️ Standard Listing (6 Months)',
-      planDesc: 'Blue Tick Badge, Call + WhatsApp + Maps, Live Customer Leads, Offers & up to 15 Bazaar Products.',
+      planDesc: 'Blue Tick Badge, Call + WhatsApp + Maps, Live Customer Leads, Offers & up to 15 Local Market Items.',
       maxProducts: 15,
     };
   }
@@ -235,6 +239,7 @@ export default function ManageBusinessScreen({ navigation, route }: any) {
   const [bazaarModalVisible, setBazaarModalVisible] = useState(false);
   const [showProductsManagerModal, setShowProductsManagerModal] = useState(false);
   const [myBazaarItems, setMyBazaarItems] = useState<MarketplaceItem[]>([]);
+  const [myOffers, setMyOffers] = useState<OfferItem[]>([]);
   const [bazaarTitle, setBazaarTitle] = useState('');
   const [bazaarPrice, setBazaarPrice] = useState('');
   const [bazaarCategory, setBazaarCategory] = useState('');
@@ -356,8 +361,12 @@ export default function ManageBusinessScreen({ navigation, route }: any) {
       setLeadsHasMore(false);
     }
     try {
-      const mkt = await fetchMyMarketplaceItems(b.ownerUid || uid || '', b.id);
+      const [mkt, offs] = await Promise.all([
+        fetchMyMarketplaceItems(b.ownerUid || uid || '', b.id),
+        fetchOffersByEntity(b.id),
+      ]);
       setMyBazaarItems(mkt);
+      setMyOffers(offs);
     } catch {}
   };
 
@@ -420,7 +429,7 @@ export default function ManageBusinessScreen({ navigation, route }: any) {
         businessName: business.name_en,
       });
 
-      Alert.alert('Item Published!', 'Your listing is now visible in Local Classifieds.');
+      Alert.alert('Item Published!', 'Your listing is now visible in Local Market.');
       setBazaarTitle('');
       setBazaarPrice('');
       setBazaarDescription('');
@@ -429,7 +438,7 @@ export default function ManageBusinessScreen({ navigation, route }: any) {
       const updated = await fetchMyMarketplaceItems(business.ownerUid || '', business.id);
       setMyBazaarItems(updated);
     } catch (e: any) {
-      Alert.alert('Error', e.message || 'Failed to list product in Bazaar');
+      Alert.alert('Error', e.message || 'Failed to list product in Local Market');
     } finally {
       setPublishingBazaar(false);
     }
@@ -447,7 +456,7 @@ export default function ManageBusinessScreen({ navigation, route }: any) {
   };
 
   const handleDeleteBazaarItem = (id: string) => {
-    Alert.alert('Delete Listing', 'Remove this listing from Local Classifieds?', [
+    Alert.alert('Delete Listing', 'Remove this listing from Local Market?', [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Delete',
@@ -687,27 +696,6 @@ export default function ManageBusinessScreen({ navigation, route }: any) {
     }
   };
 
-  const handleLogout = async () => {
-    Alert.alert(
-      language === 'en' ? 'Log Out' : 'లాగ్ అవుట్',
-      language === 'en' ? 'Do you want to log out from this Business account?' : 'మీరు ఈ వ్యాపార ఖాతా నుండి లాగ్ అవుట్ చేయాలనుకుంటున్నారా?',
-      [
-        { text: language === 'en' ? 'Cancel' : 'రద్దు', style: 'cancel' },
-        {
-          text: language === 'en' ? 'Log Out' : 'లాగ్ అవుట్',
-          style: 'destructive',
-          onPress: async () => {
-            try {
-              await auth.signOut();
-            } catch {}
-            await AsyncStorage.multiRemove(['user', 'token']);
-            navigation.replace('MobileFirebaseLogin');
-          },
-        },
-      ]
-    );
-  };
-
   const handleBack = () => {
     if (navigation.canGoBack()) {
       navigation.goBack();
@@ -734,9 +722,7 @@ export default function ManageBusinessScreen({ navigation, route }: any) {
           <Text style={styles.navTitle}>
             {language === 'en' ? 'Business Portal' : 'వ్యాపార పోర్టల్'}
           </Text>
-          <TouchableOpacity onPress={handleLogout} style={{ padding: 4 }}>
-            <Ionicons name="log-out-outline" size={22} color="#EF4444" />
-          </TouchableOpacity>
+          <View style={{ width: 28 }} />
         </View>
         <View style={[styles.centerContainer, { flex: 1 }]}>
           <Ionicons name="business-outline" size={60} color="#9CA3AF" />
@@ -803,9 +789,6 @@ export default function ManageBusinessScreen({ navigation, route }: any) {
           )}
           <TouchableOpacity onPress={() => navigation.navigate('BusinessDetail', { businessId: business.id })} style={{ padding: 4 }}>
             <Ionicons name="eye-outline" size={22} color="#2563EB" />
-          </TouchableOpacity>
-          <TouchableOpacity onPress={handleLogout} style={{ padding: 4 }}>
-            <Ionicons name="log-out-outline" size={22} color="#EF4444" />
           </TouchableOpacity>
         </View>
       </View>
@@ -924,10 +907,173 @@ export default function ManageBusinessScreen({ navigation, route }: any) {
 
           <View style={styles.kpiCard}>
             <Ionicons name="star" size={22} color="#F59E0B" />
-            <Text style={styles.kpiValue}>{Number(business.ratingAvg || 5.0).toFixed(1)} ★</Text>
+            <Text style={styles.kpiValue}>
+              {business.ratingCount && business.ratingCount > 0 ? `${Number(business.ratingAvg || 5.0).toFixed(1)} ★` : '—'}
+            </Text>
             <Text style={styles.kpiLabel}>Rating Score</Text>
           </View>
         </View>
+
+        {/* Festival Offer CTA */}
+        <TouchableOpacity
+          onPress={() => {
+            if (!planMeta.isPaidActive) {
+              Alert.alert(
+                language === 'en' ? 'Standard & Featured Account Feature' : 'ప్రచార ఫీచర్',
+                language === 'en'
+                  ? 'Publishing Hot Deals and Festival Offers is included with Standard and Featured merchant accounts. Listing tiers cannot be purchased inside this app — any active tier on your account syncs here automatically.'
+                  : 'హాట్ డీల్స్ మరియు ఆఫర్లు స్టాండర్డ్ మరియు ఫీచర్డ్ ఖాతాలకు అందుబాటులో ఉంటాయి. ఈ యాప్‌లో ప్లాన్‌లు కొనుగోలు చేయలేరు — మీ ఖాతాలోని యాక్టివ్ ప్లాన్ ఆటోమేటిక్‌గా సింక్ అవుతుంది.',
+                [{ text: language === 'en' ? 'OK' : 'సరే', style: 'cancel' }]
+              );
+              return;
+            }
+            if (!planMeta.isFeatured && myOffers.length >= 3) {
+              Alert.alert(
+                'Offer Limit Reached',
+                'Standard plan allows up to 3 active offers. Delete an old offer below to post a new one.'
+              );
+              return;
+            }
+            setOfferModalVisible(true);
+          }}
+          style={styles.offerCtaCard}
+        >
+          <View style={{ flex: 1 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <Text style={styles.offerCtaTitle}>🎁 Post an Offer</Text>
+              {!planMeta.isPaidActive && (
+                <View style={{ backgroundColor: 'rgba(255,255,255,0.25)', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6 }}>
+                  <Text style={{ color: '#FFFFFF', fontSize: 10, fontWeight: '800' }}>STANDARD+</Text>
+                </View>
+              )}
+            </View>
+            <Text style={styles.offerCtaSub}>Publish special offers, discounts and seasonal promotions for Kurnool residents.</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={20} color="#FFFFFF" />
+        </TouchableOpacity>
+
+        {/* Active Offers List with Delete (Website Parity) */}
+        {myOffers.length > 0 && (
+          <View style={{ backgroundColor: '#FFFFFF', borderRadius: 16, padding: 14, marginBottom: 12, borderWidth: 1, borderColor: '#E2E8F0' }}>
+            <Text style={{ fontSize: 13, fontWeight: '800', color: '#0F172A', marginBottom: 8 }}>
+              {language === 'en' ? `Your Active Offers (${myOffers.length})` : `మీ యాక్టివ్ ఆఫర్లు (${myOffers.length})`}
+            </Text>
+            {myOffers.map((off) => (
+              <View key={off.id} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 8, borderTopWidth: 1, borderTopColor: '#F1F5F9', gap: 10 }}>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ fontSize: 13, fontWeight: '700', color: '#1E293B' }} numberOfLines={1}>{off.title_en}</Text>
+                  <Text style={{ fontSize: 11, color: '#64748B', marginTop: 2 }}>{off.discountText} {off.validUntil ? `• ${off.validUntil}` : ''}</Text>
+                </View>
+                <TouchableOpacity
+                  onPress={() => {
+                    Alert.alert('Delete Offer', 'Remove this active offer from Kurnool One?', [
+                      { text: 'Cancel', style: 'cancel' },
+                      {
+                        text: 'Delete',
+                        style: 'destructive',
+                        onPress: async () => {
+                          try {
+                            await deleteBusinessOffer(off.id);
+                            setMyOffers((prev) => prev.filter((x) => x.id !== off.id));
+                          } catch {
+                            Alert.alert('Error', 'Could not delete offer.');
+                          }
+                        },
+                      },
+                    ]);
+                  }}
+                  style={{ padding: 8, borderRadius: 10, backgroundColor: '#FFF1F2' }}
+                >
+                  <Ionicons name="trash-outline" size={16} color="#E11D48" />
+                </TouchableOpacity>
+              </View>
+            ))}
+          </View>
+        )}
+
+        {/* ─── POST PRODUCT TO LOCAL MARKET CTA ─── */}
+        <TouchableOpacity
+          activeOpacity={0.9}
+          onPress={() => {
+            if (!planMeta.isPaidActive) {
+              Alert.alert(
+                language === 'en' ? 'Standard & Featured Account Feature' : 'స్టోర్ ప్రొడక్ట్ ఫీచర్',
+                language === 'en'
+                  ? 'Posting items in Local Market is included with Standard (up to 15 items) and Featured (up to 50 items) accounts. Listing tiers cannot be purchased inside this app — any active tier on your account syncs here automatically.'
+                  : 'లోకల్ మార్కెట్‌లో స్టోర్ ఉత్పత్తుల పోస్టింగ్ స్టాండర్డ్ మరియు ఫీచర్డ్ ఖాతాలకు అందుబాటులో ఉంటుంది. ఈ యాప్‌లో ప్లాన్‌లు కొనుగోలు చేయలేరు — మీ ఖాతాలోని యాక్టివ్ ప్లాన్ ఆటోమేటిక్‌గా సింక్ అవుతుంది.',
+                [{ text: 'OK', style: 'cancel' }]
+              );
+              return;
+            }
+            if (myBazaarItems.length >= planMeta.maxProducts) {
+              Alert.alert(
+                'Product Limit Reached',
+                `Your current account tier allows up to ${planMeta.maxProducts} listed products. Remove an older item to add a new one.`
+              );
+              return;
+            }
+            setBazaarModalVisible(true);
+          }}
+          style={[styles.offerCtaCard, { backgroundColor: '#059669', marginTop: 10 }]}
+        >
+          <View style={{ flex: 1 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <Text style={styles.offerCtaTitle}>📦 Post a Product</Text>
+              {!planMeta.isPaidActive && (
+                <View style={{ backgroundColor: 'rgba(255,255,255,0.25)', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6 }}>
+                  <Text style={{ color: '#FFFFFF', fontSize: 10, fontWeight: '800' }}>STANDARD+</Text>
+                </View>
+              )}
+            </View>
+            <Text style={styles.offerCtaSub}>
+              {planMeta.isPaidActive
+                ? `List up to ${planMeta.maxProducts} items in Local Market (${myBazaarItems.length} listed).`
+                : 'Post items in Local Market.'}
+            </Text>
+          </View>
+          <Ionicons name="chevron-forward" size={20} color="#FFFFFF" />
+        </TouchableOpacity>
+
+        {/* ─── COMPACT MY PRODUCTS SUMMARY CARD (OPENS DEDICATED MANAGER MODAL) ─── */}
+        {myBazaarItems.length > 0 && (() => {
+          const maxProducts = planMeta.isPaidActive ? planMeta.maxProducts : 0;
+          const activeCount = myBazaarItems.filter(i => i.status !== 'sold').length;
+          return (
+            <View style={{ marginTop: 14, backgroundColor: '#FFFFFF', borderRadius: 16, padding: 14, borderWidth: 1, borderColor: '#E2E8F0', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontSize: 14, fontWeight: '800', color: '#0F172A' }}>
+                  🛍️ Store Products ({myBazaarItems.length} / {maxProducts})
+                </Text>
+                <Text style={{ fontSize: 11, color: '#64748B', marginTop: 2 }}>
+                  {activeCount} Active • Tap Manage All to mark sold or delete
+                </Text>
+              </View>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <TouchableOpacity
+                  onPress={() => {
+                    if (myBazaarItems.length >= maxProducts) {
+                      Alert.alert(
+                        'Product Limit Reached',
+                        `Your current account tier allows up to ${maxProducts} listed products. Remove an older item to add a new one.`
+                      );
+                      return;
+                    }
+                    setBazaarModalVisible(true);
+                  }}
+                  style={{ backgroundColor: '#ECFDF5', paddingHorizontal: 10, paddingVertical: 7, borderRadius: 8, borderWidth: 1, borderColor: '#A7F3D0' }}
+                >
+                  <Text style={{ fontSize: 11, fontWeight: '800', color: '#059669' }}>+ Add</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  onPress={() => setShowProductsManagerModal(true)}
+                  style={{ backgroundColor: '#0F172A', paddingHorizontal: 10, paddingVertical: 7, borderRadius: 8 }}
+                >
+                  <Text style={{ fontSize: 11, fontWeight: '800', color: '#FFFFFF' }}>Manage All →</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          );
+        })()}
 
         {/* ─── CUSTOMER LEADS SECTION (STANDARD & PREMIUM FEATURED ONLY) ─────────────── */}
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 18, marginBottom: 10 }}>
@@ -1057,121 +1203,6 @@ export default function ManageBusinessScreen({ navigation, route }: any) {
           </View>
         )}
 
-        {/* Festival Offer CTA */}
-        <TouchableOpacity
-          onPress={() => {
-            if (!planMeta.isPaidActive) {
-              Alert.alert(
-                language === 'en' ? 'Standard & Featured Account Feature' : 'ప్రచార ఫీచర్',
-                language === 'en'
-                  ? 'Publishing Hot Deals and Festival Offers is included with Standard and Featured merchant accounts. Listing tiers cannot be purchased inside this app — any active tier on your account syncs here automatically.'
-                  : 'హాట్ డీల్స్ మరియు ఆఫర్లు స్టాండర్డ్ మరియు ఫీచర్డ్ ఖాతాలకు అందుబాటులో ఉంటాయి. ఈ యాప్‌లో ప్లాన్‌లు కొనుగోలు చేయలేరు — మీ ఖాతాలోని యాక్టివ్ ప్లాన్ ఆటోమేటిక్‌గా సింక్ అవుతుంది.',
-                [{ text: language === 'en' ? 'OK' : 'సరే', style: 'cancel' }]
-              );
-              return;
-            }
-            setOfferModalVisible(true);
-          }}
-          style={styles.offerCtaCard}
-        >
-          <View style={{ flex: 1 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-              <Text style={styles.offerCtaTitle}>🎁 Post an Offer</Text>
-              {!planMeta.isPaidActive && (
-                <View style={{ backgroundColor: 'rgba(255,255,255,0.25)', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6 }}>
-                  <Text style={{ color: '#FFFFFF', fontSize: 10, fontWeight: '800' }}>STANDARD+</Text>
-                </View>
-              )}
-            </View>
-            <Text style={styles.offerCtaSub}>Publish special offers, discounts and seasonal promotions for Kurnool residents.</Text>
-          </View>
-          <Ionicons name="chevron-forward" size={20} color="#FFFFFF" />
-        </TouchableOpacity>
-
-        {/* ─── POST PRODUCT TO BAZAAR CTA ─── */}
-        <TouchableOpacity
-          activeOpacity={0.9}
-          onPress={() => {
-            if (!planMeta.isPaidActive) {
-              Alert.alert(
-                language === 'en' ? 'Standard & Featured Account Feature' : 'స్టోర్ ప్రొడక్ట్ ఫీచర్',
-                language === 'en'
-                  ? 'Posting items in Local Classifieds is included with Standard (up to 15 items) and Featured (up to 50 items) accounts. Listing tiers cannot be purchased inside this app — any active tier on your account syncs here automatically.'
-                  : 'కర్నూలు బజార్‌లో స్టోర్ ఉత్పత్తుల పోస్టింగ్ స్టాండర్డ్ మరియు ఫీచర్డ్ ఖాతాలకు అందుబాటులో ఉంటుంది. ఈ యాప్‌లో ప్లాన్‌లు కొనుగోలు చేయలేరు — మీ ఖాతాలోని యాక్టివ్ ప్లాన్ ఆటోమేటిక్‌గా సింక్ అవుతుంది.',
-                [{ text: 'OK', style: 'cancel' }]
-              );
-              return;
-            }
-            if (myBazaarItems.length >= planMeta.maxProducts) {
-              Alert.alert(
-                'Product Limit Reached',
-                `Your current account tier allows up to ${planMeta.maxProducts} listed products. Remove an older item to add a new one.`
-              );
-              return;
-            }
-            setBazaarModalVisible(true);
-          }}
-          style={[styles.offerCtaCard, { backgroundColor: '#059669', marginTop: 10 }]}
-        >
-          <View style={{ flex: 1 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-              <Text style={styles.offerCtaTitle}>📦 Post a Product</Text>
-              {!planMeta.isPaidActive && (
-                <View style={{ backgroundColor: 'rgba(255,255,255,0.25)', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6 }}>
-                  <Text style={{ color: '#FFFFFF', fontSize: 10, fontWeight: '800' }}>STANDARD+</Text>
-                </View>
-              )}
-            </View>
-            <Text style={styles.offerCtaSub}>
-              {planMeta.isPaidActive
-                ? `List up to ${planMeta.maxProducts} items in Local Classifieds (${myBazaarItems.length} listed).`
-                : 'Post items in Local Classifieds.'}
-            </Text>
-          </View>
-          <Ionicons name="chevron-forward" size={20} color="#FFFFFF" />
-        </TouchableOpacity>
-
-        {/* ─── COMPACT MY PRODUCTS SUMMARY CARD (OPENS DEDICATED MANAGER MODAL) ─── */}
-        {myBazaarItems.length > 0 && (() => {
-          const maxProducts = planMeta.isPaidActive ? planMeta.maxProducts : 0;
-          const activeCount = myBazaarItems.filter(i => i.status !== 'sold').length;
-          return (
-            <View style={{ marginTop: 14, backgroundColor: '#FFFFFF', borderRadius: 16, padding: 14, borderWidth: 1, borderColor: '#E2E8F0', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-              <View style={{ flex: 1 }}>
-                <Text style={{ fontSize: 14, fontWeight: '800', color: '#0F172A' }}>
-                  🛍️ Store Products ({myBazaarItems.length} / {maxProducts})
-                </Text>
-                <Text style={{ fontSize: 11, color: '#64748B', marginTop: 2 }}>
-                  {activeCount} Active • Tap Manage All to mark sold or delete
-                </Text>
-              </View>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                <TouchableOpacity
-                  onPress={() => {
-                    if (myBazaarItems.length >= maxProducts) {
-                      Alert.alert(
-                        'Product Limit Reached',
-                        `Your current account tier allows up to ${maxProducts} listed products. Remove an older item to add a new one.`
-                      );
-                      return;
-                    }
-                    setBazaarModalVisible(true);
-                  }}
-                  style={{ backgroundColor: '#ECFDF5', paddingHorizontal: 10, paddingVertical: 7, borderRadius: 8, borderWidth: 1, borderColor: '#A7F3D0' }}
-                >
-                  <Text style={{ fontSize: 11, fontWeight: '800', color: '#059669' }}>+ Add</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  onPress={() => setShowProductsManagerModal(true)}
-                  style={{ backgroundColor: '#0F172A', paddingHorizontal: 10, paddingVertical: 7, borderRadius: 8 }}
-                >
-                  <Text style={{ fontSize: 11, fontWeight: '800', color: '#FFFFFF' }}>Manage All →</Text>
-                </TouchableOpacity>
-              </View>
-            </View>
-          );
-        })()}
-
         {/* ─── DEDICATED PRODUCTS MANAGER MODAL ─── */}
         <Modal
           visible={showProductsManagerModal}
@@ -1296,7 +1327,7 @@ export default function ManageBusinessScreen({ navigation, route }: any) {
               <Text style={{ fontSize: 13, fontWeight: '800', color: '#1E293B' }}>
                 {language === 'en' ? 'Storefront & Product Gallery Photos' : 'వ్యాపార గ్యాలరీ ఫోటోలు'} ({galleryPhotos.length}/10)
               </Text>
-              {business.paymentStatus !== 'paid' && (
+              {!planMeta.isPaidActive && (
                 <View style={{ backgroundColor: '#FEF3C7', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6 }}>
                   <Text style={{ fontSize: 10, fontWeight: '800', color: '#B45309' }}>1 Free Photo</Text>
                 </View>
@@ -1379,8 +1410,8 @@ export default function ManageBusinessScreen({ navigation, route }: any) {
             { id: 'UPI', label: '📱 UPI / QR Accepted' },
             { id: 'Cards', label: '💳 Cards Accepted' },
             { id: 'Parking', label: '🚗 Parking' },
-            { id: 'Delivery', label: '🛵 Home Delivery' },
-            { id: 'Wheelchair', label: '♿ Wheelchair Access' },
+            { id: 'Home Delivery', label: '🛵 Home Delivery' },
+            { id: 'Wheelchair Accessible', label: '♿ Wheelchair Accessible' },
           ].map(amenity => {
             const isSelected = selectedAmenities.includes(amenity.id);
             return (
@@ -1470,6 +1501,26 @@ export default function ManageBusinessScreen({ navigation, route }: any) {
           onChangeText={setYoutube}
         />
 
+        <Text style={styles.label}>LinkedIn Page URL (Optional)</Text>
+        <TextInput
+          style={styles.input}
+          placeholder="https://linkedin.com/company/your_business"
+          placeholderTextColor="#94A3B8"
+          autoCapitalize="none"
+          value={linkedin}
+          onChangeText={setLinkedin}
+        />
+
+        <Text style={styles.label}>X (Twitter) Handle / URL (Optional)</Text>
+        <TextInput
+          style={styles.input}
+          placeholder="https://x.com/your_business"
+          placeholderTextColor="#94A3B8"
+          autoCapitalize="none"
+          value={twitter}
+          onChangeText={setTwitter}
+        />
+
         <Text style={styles.label}>Business Description</Text>
         <TextInput
           style={[styles.input, { minHeight: 90 }]}
@@ -1513,9 +1564,10 @@ export default function ManageBusinessScreen({ navigation, route }: any) {
       </ScrollView>
 
       {/* ─── OFFER MODAL ────────────────────────────────────────────────── */}
-      <Modal visible={offerModalVisible} transparent animationType="slide">
-        <View style={styles.modalBackdrop}>
-          <View style={styles.modalContent}>
+      <Modal visible={offerModalVisible && !showDatePicker} transparent statusBarTranslucent animationType="slide" onRequestClose={() => setOfferModalVisible(false)}>
+        <KeyboardAvoidingView style={styles.modalBackdrop} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+          <View style={[styles.modalContent, { maxHeight: '88%', paddingBottom: 32 }]}>
+            <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
               <Text style={styles.modalTitle}>Post an Offer</Text>
               <TouchableOpacity onPress={() => setOfferModalVisible(false)}>
@@ -1534,15 +1586,15 @@ export default function ManageBusinessScreen({ navigation, route }: any) {
 
             <Text style={styles.label}>Discount Tag *</Text>
             <TextInput
-              style={styles.input}
+              style={[styles.input, { marginBottom: 8 }]}
               placeholder="e.g. FLAT 25% OFF"
               maxLength={40}
               value={discountTag}
               onChangeText={setDiscountTag}
             />
 
-            {/* Quick Discount Suggestions (shown immediately under Discount Tag) */}
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, marginTop: -6, marginBottom: 12 }}>
+            {/* Quick Discount Suggestions (wrapping chips immediately under Discount Tag) */}
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 14 }}>
               {[
                 'FLAT 10% OFF',
                 'FLAT 20% OFF',
@@ -1560,7 +1612,7 @@ export default function ManageBusinessScreen({ navigation, route }: any) {
                   style={{
                     backgroundColor: discountTag === chip ? '#2563EB' : '#EFF6FF',
                     paddingHorizontal: 10,
-                    paddingVertical: 5,
+                    paddingVertical: 6,
                     borderRadius: 8,
                     borderWidth: 1,
                     borderColor: discountTag === chip ? '#2563EB' : '#BFDBFE',
@@ -1571,7 +1623,7 @@ export default function ManageBusinessScreen({ navigation, route }: any) {
                   </Text>
                 </TouchableOpacity>
               ))}
-            </ScrollView>
+            </View>
 
             <Text style={styles.label}>Offer Price (Optional)</Text>
             <TextInput
@@ -1636,19 +1688,6 @@ export default function ManageBusinessScreen({ navigation, route }: any) {
               <Text style={{ fontSize: 12, fontWeight: '800', color: '#2563EB' }}>Pick Date ▼</Text>
             </TouchableOpacity>
 
-            <CalendarDatePickerModal
-              visible={showDatePicker}
-              selectedDate={validUntilDate}
-              onClose={() => setShowDatePicker(false)}
-              onSelectDate={(date) => {
-                const endOfDay = new Date(date);
-                endOfDay.setHours(23, 59, 59, 999);
-                setValidUntilDate(endOfDay);
-                const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-                setValidUntil(`Valid till ${date.getDate()} ${months[date.getMonth()]}, ${date.getFullYear()}`);
-              }}
-            />
-
             <Text style={styles.label}>Deal Photos (Up to 2)</Text>
             <View style={{ flexDirection: 'row', gap: 10, marginBottom: 16 }}>
               {offerImages.map((uri, idx) => (
@@ -1687,12 +1726,26 @@ export default function ManageBusinessScreen({ navigation, route }: any) {
                 <Text style={styles.saveBtnText}>Publish to Offers Tab</Text>
               )}
             </TouchableOpacity>
+            </ScrollView>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
 
+      <CalendarDatePickerModal
+        visible={showDatePicker}
+        selectedDate={validUntilDate}
+        onClose={() => setShowDatePicker(false)}
+        onSelectDate={(date) => {
+          const endOfDay = new Date(date);
+          endOfDay.setHours(23, 59, 59, 999);
+          setValidUntilDate(endOfDay);
+          const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+          setValidUntil(`Valid till ${date.getDate()} ${months[date.getMonth()]}, ${date.getFullYear()}`);
+        }}
+      />
+
       {/* ─── MULTI-STORE PICKER MODAL ────────────────────────────────────── */}
-      <Modal visible={showShopPicker} transparent animationType="fade" onRequestClose={() => setShowShopPicker(false)}>
+      <Modal visible={showShopPicker} transparent statusBarTranslucent animationType="fade" onRequestClose={() => setShowShopPicker(false)}>
         <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'center', alignItems: 'center', padding: 20 }}>
           <View style={{ width: '100%', maxWidth: 380, backgroundColor: '#FFFFFF', borderRadius: 24, padding: 20 }}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
@@ -1750,21 +1803,21 @@ export default function ManageBusinessScreen({ navigation, route }: any) {
         </View>
       </Modal>
 
-      {/* ─── POST PRODUCT TO BAZAAR MODAL ───────────────────────── */}
-      <Modal visible={bazaarModalVisible} transparent animationType="slide">
-        <View style={styles.modalBackdrop}>
-          <View style={styles.modalContent}>
+      {/* ─── POST PRODUCT TO LOCAL MARKET MODAL ───────────────────────── */}
+      <Modal visible={bazaarModalVisible} transparent statusBarTranslucent animationType="slide" onRequestClose={() => setBazaarModalVisible(false)}>
+        <KeyboardAvoidingView style={styles.modalBackdrop} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+          <View style={[styles.modalContent, { maxHeight: '88%', paddingBottom: 28 }]}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
               <View>
                 <Text style={styles.modalTitle}>📦 List Store Product</Text>
-                <Text style={{ fontSize: 11, color: '#64748B' }}>Showcase in Local Classifieds with verified store badge</Text>
+                <Text style={{ fontSize: 11, color: '#64748B' }}>Showcase in Local Market with verified store badge</Text>
               </View>
               <TouchableOpacity onPress={() => setBazaarModalVisible(false)}>
                 <Ionicons name="close" size={24} color="#64748B" />
               </TouchableOpacity>
             </View>
 
-            <ScrollView showsVerticalScrollIndicator={false}>
+            <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
               <Text style={styles.label}>Product Title *</Text>
               <TextInput
                 style={styles.input}
@@ -1830,16 +1883,16 @@ export default function ManageBusinessScreen({ navigation, route }: any) {
                 {publishingBazaar ? (
                   <ActivityIndicator color="#FFFFFF" />
                 ) : (
-                  <Text style={styles.saveBtnText}>Publish to Local Classifieds</Text>
+                  <Text style={styles.saveBtnText}>Publish to Local Market</Text>
                 )}
               </TouchableOpacity>
             </ScrollView>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
 
       {/* ─── ALL LEADS MODAL ─────────────────────────────────────── */}
-      <Modal visible={showAllLeadsModal} transparent animationType="slide">
+      <Modal visible={showAllLeadsModal} transparent statusBarTranslucent animationType="slide" onRequestClose={() => setShowAllLeadsModal(false)}>
         <View style={styles.modalBackdrop}>
           <View style={[styles.modalSheet, { maxHeight: '80%' }]}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>

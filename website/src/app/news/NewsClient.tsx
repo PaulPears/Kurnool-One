@@ -25,6 +25,7 @@ import {
   NewsItem,
 } from '@/services/directoryService';
 import { useLanguage } from '@/context/LanguageContext';
+import AppInstallModal from '@/components/AppInstallModal';
 import { useAuth } from '@/context/AuthContext';
 import { getISTDateString } from '@/utils/workingHoursHelper';
 
@@ -44,6 +45,7 @@ export default function NewsClient({ initialNews = [] }: { initialNews?: NewsIte
 
   // Submit News Modal State (Citizen Journalism)
   const [submitModalOpen, setSubmitModalOpen] = useState(false);
+  const [appModalOpen, setAppModalOpen] = useState(false);
   const [headlineEn, setHeadlineEn] = useState('');
   const [headlineTe, setHeadlineTe] = useState('');
   const [category, setCategory] = useState('Civic');
@@ -165,16 +167,11 @@ export default function NewsClient({ initialNews = [] }: { initialNews?: NewsIte
 
           <div className="pt-2 flex flex-wrap items-center gap-3">
             <button
-              onClick={() => {
-                if (!user) {
-                  window.location.href = '/login?returnUrl=/news';
-                  return;
-                }
-                setSubmitModalOpen(true);
-              }}
-              className="inline-flex items-center gap-2 px-6 py-3 rounded-2xl bg-white text-blue-900 hover:bg-blue-50 font-bold text-sm shadow-lg transition cursor-pointer"
+              type="button"
+              onClick={() => setAppModalOpen(true)}
+              className="inline-flex items-center gap-2 px-5 sm:px-6 py-3 rounded-2xl bg-white text-blue-900 hover:bg-blue-50 font-bold text-xs sm:text-sm shadow-lg transition cursor-pointer"
             >
-              <PlusCircle className="w-4 h-4 text-blue-700" />
+              <PlusCircle className="w-4 h-4 text-blue-700 shrink-0" />
               <span className="whitespace-nowrap">{t('Share a City Update', 'నగర అప్‌డేట్ షేర్ చేయండి')}</span>
             </button>
 
@@ -189,30 +186,16 @@ export default function NewsClient({ initialNews = [] }: { initialNews?: NewsIte
         </div>
       </div>
 
-      {/* Search Bar */}
-      <div className="bg-white p-5 rounded-3xl border border-slate-200 shadow-xs">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="flex items-center gap-2">
-            <Newspaper className="w-4 h-4 text-blue-600" />
-            <h2 className="font-extrabold text-slate-900 text-sm sm:text-base">
-              {t('Latest City Updates & Events', 'తాజా నగర విశేషాలు & అప్‌డేట్స్')}
-            </h2>
-          </div>
-
-          <div className="relative w-full sm:w-80">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
-            <input
-              type="text"
-              placeholder={t('Search city updates, area...', 'విశేషాలు లేదా ప్రాంతం శోధించండి...')}
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-10 pr-4 py-2 text-xs rounded-xl border border-slate-200 focus:outline-hidden focus:border-blue-500"
-            />
-          </div>
+      {/* Category Filter Pills (Clean like App — no unnecessary search bar) */}
+      <div className="bg-white p-4 sm:p-5 rounded-3xl border border-slate-200 shadow-xs space-y-3">
+        <div className="flex items-center gap-2">
+          <Newspaper className="w-4 h-4 text-blue-600" />
+          <h2 className="font-extrabold text-slate-900 text-sm sm:text-base">
+            {t('Latest City Updates & Events', 'తాజా నగర విశేషాలు & అప్‌డేట్స్')}
+          </h2>
         </div>
 
-        {/* Category Filter Pills (Now rendered!) */}
-        <div className="flex items-center gap-2 overflow-x-auto pt-4 mt-4 border-t border-slate-100">
+        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pt-3 border-t border-slate-100">
           {NEWS_CATEGORIES.map((cat) => (
             <button
               key={cat}
@@ -576,6 +559,13 @@ export default function NewsClient({ initialNews = [] }: { initialNews?: NewsIte
           </div>
         </div>
       )}
+      {/* App Install Modal for Free Citizen City Update Submission */}
+      <AppInstallModal
+        isOpen={appModalOpen}
+        onClose={() => setAppModalOpen(false)}
+        actionName="submit a City Update with photo upload and get instant civic alerts"
+        strict
+      />
     </div>
   );
 }

@@ -137,8 +137,8 @@ export default function SettingsScreen({ navigation }: any) {
     Alert.alert(
       language === 'en' ? '⚠️ Delete Account & Erase Data' : '⚠️ ఖాతా మరియు డేటా తొలగింపు',
       language === 'en'
-        ? 'This will permanently erase your profile, business/professional listings, Local Classifieds, To-Let posts, and all personal data in compliance with the DPDP Act 2023 and Google Play Store policies. This action CANNOT be undone. Are you sure?'
-        : 'ఇది మీ ప్రొఫైల్, వ్యాపార/వృత్తి లిస్టింగులు, స్థానిక క్లాసిఫైడ్స్, టూ-లెట్ పోస్ట్‌లు మరియు మొత్తం డేటాను శాశ్వతంగా తొలగిస్తుంది. ఈ చర్యను రద్దు చేయలేము. మీరు ఖచ్చితంగా కొనసాగించాలనుకుంటున్నారా?',
+        ? 'This will permanently erase your profile, business/professional listings, Local Market listings, To-Let posts, and all personal data in compliance with the DPDP Act 2023 and Google Play Store policies. This action CANNOT be undone. Are you sure?'
+        : 'ఇది మీ ప్రొఫైల్, వ్యాపార/వృత్తి లిస్టింగులు, లోకల్ మార్కెట్ పోస్ట్‌లు, టూ-లెట్ పోస్ట్‌లు మరియు మొత్తం డేటాను శాశ్వతంగా తొలగిస్తుంది. ఈ చర్యను రద్దు చేయలేము. మీరు ఖచ్చితంగా కొనసాగించాలనుకుంటున్నారా?',
       [
         { text: language === 'en' ? 'Cancel' : 'రద్దు', style: 'cancel' },
         {
@@ -284,7 +284,7 @@ export default function SettingsScreen({ navigation }: any) {
             </View>
             <View style={styles.cardContent}>
               <Text style={styles.cardTitle}>{language === 'en' ? 'Legal Disclaimers' : 'చట్టపరమైన నిరాకరణలు'}</Text>
-              <Text style={styles.cardSubtitle}>{language === 'en' ? 'Non-Affiliation, Directory & Local Classifieds Disclaimers' : 'ప్రభుత్వేతర, డైరెక్టరీ & స్థానిక క్లాసిఫైడ్స్ నిరాకరణలు'}</Text>
+              <Text style={styles.cardSubtitle}>{language === 'en' ? 'Non-Affiliation, Directory & Local Market Disclaimers' : 'ప్రభుత్వేతర, డైరెక్టరీ & లోకల్ మార్కెట్ నిరాకరణలు'}</Text>
             </View>
             <Ionicons name="chevron-forward" size={18} color="#94A3B8" />
           </TouchableOpacity>
@@ -323,7 +323,7 @@ export default function SettingsScreen({ navigation }: any) {
           />
           <Text style={styles.footerAppName}>KURNOOL ONE • కర్నూలు వన్</Text>
           <Text style={styles.footerVersion}>
-            Version {Application.nativeApplicationVersion || '1.0.6'} (Build {Application.nativeBuildVersion || '7'})
+            Version {Application.nativeApplicationVersion || '1.0.10'} (Build {Application.nativeBuildVersion || '11'})
           </Text>
           <Text style={styles.footerSub}>Proudly Made for the Citizens of Historic Kurnool</Text>
         </View>

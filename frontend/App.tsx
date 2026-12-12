@@ -13,6 +13,8 @@ import {
   configurePushNotificationHandler,
   registerForPushNotificationsAsync,
 } from './src/services/pushNotificationService';
+import { AppErrorBoundary } from './src/components/AppErrorBoundary';
+import { trackAppInstallOnce } from './src/services/telemetryService';
 
 const LAST_HANDLED_NOTIF_KEY = '@kurnool_one_last_handled_notif_id';
 
@@ -43,7 +45,12 @@ function routeFromNotificationData(data: Record<string, any> | undefined, fromCo
     navigationRef.navigate('Main', { screen: 'Directory' });
     return;
   }
-  if (screen === 'notifications' || actionUrl.includes('/notifications') || !fromColdStart) {
+  if (screen === 'home' || actionUrl === '/' || category === 'home') {
+    navigationRef.navigate('Main');
+    return;
+  }
+  // Only open Notifications when explicitly requested; never hijack the user on generic/home/stale intents
+  if (screen === 'notifications' || actionUrl.includes('/notifications')) {
     navigationRef.navigate('Notifications');
   }
 }
@@ -54,10 +61,12 @@ export default function App() {
   useEffect(() => {
     if (Platform.OS !== 'web') {
       configurePushNotificationHandler();
+      trackAppInstallOnce().catch(() => {});
 
       const unsubAuth = onAuthStateChanged(auth, (user) => {
         if (user?.uid) {
           registerForPushNotificationsAsync(user.uid).catch(() => {});
+          trackAppInstallOnce(user.uid).catch(() => {});
         }
       });
 
@@ -76,11 +85,18 @@ export default function App() {
         }
       }, 2200);
 
-      const notifResponseSub = Notifications.addNotificationResponseReceivedListener((response) => {
-        const notifId = response?.notification?.request?.identifier;
+      const notifResponseSub = Notifications.addNotificationResponseReceivedListener(async (response) => {
+        if (!response || response.actionIdentifier !== Notifications.DEFAULT_ACTION_IDENTIFIER) return;
+        const notifId = response?.notification?.request?.identifier || '';
+        const notifKey = `${notifId}_${response?.notification?.date || ''}`;
         if (notifId) {
-          AsyncStorage.setItem(LAST_HANDLED_NOTIF_KEY, `${notifId}_${response?.notification?.date || ''}`).catch(() => {});
+          const lastHandled = await AsyncStorage.getItem(LAST_HANDLED_NOTIF_KEY).catch(() => null);
+          if (lastHandled === notifKey) return;
+          await AsyncStorage.setItem(LAST_HANDLED_NOTIF_KEY, notifKey).catch(() => {});
         }
+        try {
+          await (Notifications as any).clearLastNotificationResponseAsync?.();
+        } catch {}
         const data = response?.notification?.request?.content?.data as Record<string, any> | undefined;
         routeFromNotificationData(data, false);
       });
@@ -125,11 +141,13 @@ export default function App() {
   }, []);
 
   return (
-    <SafeAreaProvider>
-      <LanguageProvider>
-        <AppNavigator />
-      </LanguageProvider>
-    </SafeAreaProvider>
+    <AppErrorBoundary>
+      <SafeAreaProvider>
+        <LanguageProvider>
+          <AppNavigator />
+        </LanguageProvider>
+      </SafeAreaProvider>
+    </AppErrorBoundary>
   );
 }
 

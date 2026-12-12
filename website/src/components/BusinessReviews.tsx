@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { Star, MessageSquarePlus, X, CheckCircle2, User, Loader2 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useLanguage } from '@/context/LanguageContext';
+import AppInstallModal from '@/components/AppInstallModal';
 import { fetchBusinessReviews, addBusinessReview, BusinessReview } from '@/services/directoryService';
 
 interface BusinessReviewsProps {
@@ -196,9 +197,15 @@ export default function BusinessReviews({
         </div>
       )}
 
-      {/* Review Modal Dialog */}
-      {modalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-fade-in">
+      {/* Review Modal -> Redirect to App Install (Free Citizen Feature) */}
+      <AppInstallModal
+        isOpen={modalOpen}
+        onClose={() => setModalOpen(false)}
+        actionName="write a verified review and rate local businesses"
+        strict
+      />
+      {false && modalOpen && (
+        <div className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-fade-in">
           <div className="bg-white rounded-3xl max-w-lg w-full border border-slate-200 shadow-2xl p-6 sm:p-8 relative">
             <button
               type="button"

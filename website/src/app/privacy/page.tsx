@@ -55,7 +55,7 @@ export default function PrivacyPolicyPage() {
                 <strong>Account &amp; Identity Data:</strong> Google Sign-In profile (name, email address, profile photo) or Email/Password credentials, and voluntarily entered contact mobile numbers (for listings and inquiries).
               </li>
               <li>
-                <strong>Public Directory &amp; Community Submissions:</strong> Storefront names, trade categories, operating hours, addresses, photos, service areas, consultation rates, local offers, free Local Classifieds, To-Let posts, and city update submissions you choose to publish.
+                <strong>Public Directory &amp; Community Submissions:</strong> Storefront names, trade categories, operating hours, addresses, photos, service areas, consultation rates, local offers, free Local Market listings, To-Let posts, and city update submissions you choose to publish.
               </li>
               <li>
                 <strong>Mobile App Device &amp; Permission Data (Android App):</strong> Optional <strong>Camera &amp; Photo Library</strong> access (only when you choose to upload photos), <strong>Push Notification Token</strong> (`expoPushToken` via Firebase Cloud Messaging &amp; Expo Push Service for alerts and announcements), Android Advertising ID (via Google AdMob), and anonymous crash diagnostics. Kurnool One does <strong>not</strong> track background GPS location.

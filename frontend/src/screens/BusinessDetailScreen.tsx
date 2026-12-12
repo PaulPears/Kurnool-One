@@ -421,25 +421,27 @@ export default function BusinessDetailScreen({ route, navigation }: any) {
           </View>
           {business.name_te ? <Text style={styles.titleTe}>{business.name_te}</Text> : null}
 
-          {/* Rating */}
-          <View style={styles.ratingRow}>
-            <View style={styles.stars}>
-              {[1, 2, 3, 4, 5].map(star => (
-                <Ionicons
-                  key={star}
-                  name={business.ratingCount && business.ratingCount > 0 && star <= Math.round(business.ratingAvg || 0) ? 'star' : 'star-outline'}
-                  size={16}
-                  color="#F59E0B"
-                />
-              ))}
+          {/* Rating (only shown once at least 1 real review exists) */}
+          {Number(business.ratingCount || 0) > 0 && (
+            <View style={styles.ratingRow}>
+              <View style={styles.stars}>
+                {[1, 2, 3, 4, 5].map(star => (
+                  <Ionicons
+                    key={star}
+                    name={star <= Math.round(business.ratingAvg || 0) ? 'star' : 'star-outline'}
+                    size={16}
+                    color="#F59E0B"
+                  />
+                ))}
+              </View>
+              <Text style={styles.ratingScore}>
+                {Number(business.ratingAvg || 0).toFixed(1)}
+              </Text>
+              <Text style={styles.ratingCount}>
+                ({business.ratingCount} {business.ratingCount === 1 ? 'review' : 'reviews'})
+              </Text>
             </View>
-            <Text style={styles.ratingScore}>
-              {business.ratingCount && business.ratingCount > 0 ? Number(business.ratingAvg || 0).toFixed(1) : 'New'}
-            </Text>
-            <Text style={styles.ratingCount}>
-              ({business.ratingCount || 0} {(business.ratingCount || 0) === 1 ? 'review' : 'reviews'})
-            </Text>
-          </View>
+          )}
 
           {/* Owner Manage Banner */}
           {isOwner && (

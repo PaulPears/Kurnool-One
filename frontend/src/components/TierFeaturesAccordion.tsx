@@ -39,7 +39,7 @@ export default function TierFeaturesAccordion({
           features: [
             'Blue Verified badge & priority directory ranking',
             'Direct Call & WhatsApp inquiry buttons',
-            'Up to 3 active Offers & 15 Local Classifieds',
+            'Up to 3 active Offers & 15 Local Market items',
             'Live Call & WhatsApp leads dashboard',
           ],
         },
@@ -51,7 +51,7 @@ export default function TierFeaturesAccordion({
           border: '#FDE68A',
           features: [
             'Gold Featured badge & top category spotlight',
-            'Unlimited local Offers & up to 50 Local Classifieds',
+            'Unlimited local Offers & up to 50 Local Market items',
             'Multi-photo gallery (up to 10) + full leads log',
           ],
         },
@@ -78,7 +78,7 @@ export default function TierFeaturesAccordion({
           features: [
             'Verified Pro badge & priority search ranking',
             'Direct Call & WhatsApp inquiry buttons',
-            'Up to 3 active Offers & 15 Local Classifieds',
+            'Up to 3 active Offers & 15 Local Market items',
             'Live Call & WhatsApp inquiry dashboard',
           ],
         },
@@ -90,7 +90,7 @@ export default function TierFeaturesAccordion({
           border: '#FDE68A',
           features: [
             'Gold Elite Pro badge & top placement in Professionals',
-            'Unlimited service Offers & up to 50 Local Classifieds',
+            'Unlimited service Offers & up to 50 Local Market items',
             'Work portfolio photos (up to 4) + live inquiry log',
           ],
         },

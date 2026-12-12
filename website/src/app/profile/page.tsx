@@ -18,6 +18,7 @@ import {
   Share2,
   MessageCircle,
   Trash2,
+  ShieldCheck,
 } from 'lucide-react';
 import { doc, getDoc } from 'firebase/firestore';
 import { db } from '@/config/firebase';
@@ -25,7 +26,7 @@ import { useAuth } from '@/context/AuthContext';
 import { useLanguage } from '@/context/LanguageContext';
 
 export default function CitizenProfilePage() {
-  const { user, hasBusiness, hasProfessional, logout, loading } = useAuth();
+  const { user, hasBusiness, hasProfessional, isAdmin, logout, loading } = useAuth();
   const { t } = useLanguage();
   const router = useRouter();
   const [partnerCode, setPartnerCode] = useState<string | null>(null);
@@ -157,7 +158,7 @@ export default function CitizenProfilePage() {
             </div>
           </div>
 
-          {(hasBusiness || hasProfessional || partnerCode) && (
+          {(hasBusiness || hasProfessional) && (
             <div className="px-6 py-3 bg-slate-50 border-t border-slate-100 flex flex-wrap items-center gap-2">
               {hasBusiness && (
                 <span className="px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 text-[11px] font-bold inline-flex items-center gap-1">
@@ -167,11 +168,6 @@ export default function CitizenProfilePage() {
               {hasProfessional && (
                 <span className="px-2.5 py-0.5 rounded-full bg-teal-50 text-teal-700 border border-teal-200 text-[11px] font-bold inline-flex items-center gap-1">
                   <Briefcase className="w-3 h-3" /> Skilled Pro
-                </span>
-              )}
-              {partnerCode && (
-                <span className="px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 text-[11px] font-bold inline-flex items-center gap-1">
-                  <Sparkles className="w-3 h-3" /> Partner ({partnerCode})
                 </span>
               )}
             </div>
@@ -194,9 +190,9 @@ export default function CitizenProfilePage() {
                 {hasBusiness ? <Building2 className="w-6 h-6" /> : <PlusCircle className="w-6 h-6" />}
               </div>
               <div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <h3 className="font-bold text-sm sm:text-base text-slate-900 group-hover:text-blue-600 transition">
-                    {hasBusiness ? 'My Business Listings & Inquiries' : 'Register Your Shop / Business'}
+                    {hasBusiness ? t('My Business Listings & Inquiries', 'నా వ్యాపార వివరాలు & ఎంక్వైరీలు') : t('Register Your Shop / Business', 'మీ షాప్ / వ్యాపారాన్ని నమోదు చేయండి')}
                   </h3>
                   {hasBusiness && (
                     <span className="px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 text-[10px] font-black">ACTIVE</span>
@@ -222,9 +218,9 @@ export default function CitizenProfilePage() {
                 {hasProfessional ? <Briefcase className="w-6 h-6" /> : <PlusCircle className="w-6 h-6" />}
               </div>
               <div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <h3 className="font-bold text-sm sm:text-base text-teal-900 group-hover:text-teal-700 transition">
-                    {hasProfessional ? 'My Professional Services & Clients' : 'Register as Skilled Professional'}
+                    {hasProfessional ? t('My Professional Services & Clients', 'నా ప్రొఫెషనల్ సేవలు & క్లయింట్లు') : t('Register as Skilled Professional', 'నైపుణ్య నిపుణుడిగా నమోదు చేయండి')}
                   </h3>
                   {hasProfessional && (
                     <span className="px-2 py-0.5 rounded-full bg-teal-100 text-teal-800 text-[10px] font-black">ACTIVE</span>
@@ -241,66 +237,37 @@ export default function CitizenProfilePage() {
           </Link>
         </div>
 
-        {/* ─── 3. CONNECT & ACCOUNT SUPPORT ─── */}
+        {/* ─── 3. ACCOUNT SUPPORT (Social links live in the global Footer) ─── */}
         <div className="space-y-3">
           <h2 className="text-xs font-black uppercase tracking-wider text-slate-600 px-1">
-            {t('Connect & Support', 'సంప్రదింపు & సహాయం')}
+            {t('Help & Account', 'సహాయం & ఖాతా')}
           </h2>
 
           <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p className="text-xs font-bold text-slate-800">{t('Need help with your listing or account?', 'మీ లిస్టింగ్ లేదా ఖాతాకు సహాయం కావాలా?')}</p>
+                <p className="text-[11px] text-slate-500 mt-0.5">Helpline Hours: 9:00 AM – 9:00 PM IST</p>
+              </div>
               <a
                 href="https://wa.me/917780533086?text=Hi%20Kurnool%20One%20Support%2C%20I%20need%20help"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-bold transition"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-bold transition whitespace-nowrap"
               >
                 <MessageCircle className="w-3.5 h-3.5" />
-                <span>WhatsApp Line 1 (+91 77805 33086)</span>
-              </a>
-              <a
-                href="https://wa.me/919063367768?text=Hi%20Kurnool%20One%20Support%2C%20I%20need%20help"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-bold transition"
-              >
-                <MessageCircle className="w-3.5 h-3.5" />
-                <span>WhatsApp Line 2 (+91 90633 67768)</span>
-              </a>
-              <a
-                href="https://instagram.com/kurnoolone"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="px-3.5 py-2 rounded-xl bg-pink-50 hover:bg-pink-100 text-pink-700 border border-pink-200 text-xs font-bold transition"
-              >
-                Instagram
-              </a>
-              <a
-                href="https://facebook.com/kurnoolone"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="px-3.5 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-xs font-bold transition"
-              >
-                Facebook
-              </a>
-              <a
-                href="https://youtube.com/@kurnoolone"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="px-3.5 py-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-xs font-bold transition"
-              >
-                YouTube
+                <span>WhatsApp Support</span>
               </a>
             </div>
 
-            <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+            <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
               <span>Helpline Hours: 9:00 AM – 9:00 PM IST</span>
               <Link
                 href="/delete-account"
                 className="inline-flex items-center gap-1 text-rose-600 hover:text-rose-700 font-bold hover:underline"
               >
                 <Trash2 className="w-3.5 h-3.5" />
-                <span>Delete Account</span>
+                <span>{t('Delete Account', 'ఖాతాను తొలగించండి')}</span>
               </Link>
             </div>
           </div>

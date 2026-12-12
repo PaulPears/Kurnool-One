@@ -110,8 +110,9 @@ service cloud.firestore {
           request.resource.data.ownerUid == request.auth.uid &&
           (!request.resource.data.keys().hasAny(['paymentStatus']) || request.resource.data.paymentStatus in ['free', 'unpaid']) &&
           (!request.resource.data.keys().hasAny(['tier']) || request.resource.data.tier == 'free') &&
+          (!request.resource.data.keys().hasAny(['planId']) || request.resource.data.planId in ['biz_free', 'free']) &&
           (!request.resource.data.keys().hasAny(['verificationBadge']) || request.resource.data.verificationBadge == 'none') &&
-          (!request.resource.data.keys().hasAny(['status']) || request.resource.data.status in ['published', 'pending_approval']) &&
+          (!request.resource.data.keys().hasAny(['status']) || request.resource.data.status in ['active', 'published', 'pending_approval']) &&
           !request.resource.data.keys().hasAny(['planExpiresAt', 'paymentId', 'orderId', 'paidAt', 'creditedOrderIds', 'partnerCommissionCredited'])
         )
       );
@@ -145,6 +146,7 @@ service cloud.firestore {
           (request.resource.data.get('userId', '') == request.auth.uid || request.resource.data.get('ownerUid', '') == request.auth.uid) &&
           (!request.resource.data.keys().hasAny(['paymentStatus']) || request.resource.data.paymentStatus in ['free', 'unpaid']) &&
           (!request.resource.data.keys().hasAny(['tier']) || request.resource.data.tier == 'free') &&
+          (!request.resource.data.keys().hasAny(['planId']) || request.resource.data.planId in ['pro_free', 'free']) &&
           (!request.resource.data.keys().hasAny(['verifiedProfessional']) || request.resource.data.verifiedProfessional == false) &&
           (!request.resource.data.keys().hasAny(['status']) || request.resource.data.status in ['active', 'published', 'pending_approval']) &&
           !request.resource.data.keys().hasAny(['planExpiresAt', 'paymentId', 'orderId', 'paidAt', 'creditedOrderIds', 'partnerCommissionCredited'])
@@ -254,7 +256,12 @@ service cloud.firestore {
     match /posts/{postId} {
       allow read: if true;
       allow create: if isAuthenticated() && (isAdmin() || request.resource.data.userId == request.auth.uid);
-      allow update, delete: if isAuthenticated() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow update: if isAuthenticated() && (
+        resource.data.userId == request.auth.uid ||
+        isAdmin() ||
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likeCount', 'commentCount', 'reportCount'])
+      );
+      allow delete: if isAuthenticated() && (resource.data.userId == request.auth.uid || isAdmin());
 
       match /likes/{userId} {
         allow read: if true;
@@ -297,11 +304,27 @@ service cloud.firestore {
       allow read, write: if isAdmin();
     }
 
-    // Broadcast Notifications (Admin-only or verified deal creation)
+    // Broadcast Notifications (Admin-only or verified merchant/pro deal creation)
     match /broadcast_notifications/{notifId} {
       allow read: if true;
-      allow create: if isAdmin() || (isAuthenticated() && request.resource.data.category == 'deal' && request.resource.data.keys().size() <= 12);
+      allow create: if isAdmin() || (
+        isAuthenticated() &&
+        request.resource.data.category == 'deal' &&
+        request.resource.data.keys().size() <= 12 &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('hasBusiness', false) == true ||
+         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('hasProfessional', false) == true ||
+         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('role', '') in ['business', 'merchant', 'professional'])
+      );
       allow update, delete: if isAdmin();
+    }
+
+    // Anonymous & signed-in App Install Telemetry (1 doc per install; Admin read-only)
+    match /app_installs/{installId} {
+      allow create, update: if request.resource.data.keys().size() <= 8 &&
+        request.resource.data.get('platform', '') in ['android', 'ios', 'web'] &&
+        installId.size() >= 8 && installId.size() <= 128;
+      allow read, delete: if isAdmin();
     }
 
     // Kurnool One Partner Program profiles (strict owner/admin read — prevents PII exposure; code validation via /api/partners/validate-code)

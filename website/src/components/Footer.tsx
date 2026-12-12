@@ -1,11 +1,11 @@
 import React from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { MapPin, Phone, Mail, ShieldCheck, Heart } from 'lucide-react';
+import { MapPin, Phone, Mail, Heart, MessageCircle } from 'lucide-react';
 
 export default function Footer() {
   return (
-    <footer className="bg-white text-slate-600 border-t border-slate-200 mt-20">
+    <footer className="bg-white text-slate-600 border-t border-slate-200 mt-16 pb-24 xl:pb-0">
       <div className="max-w-7xl mx-auto px-4 sm:px-8 py-16">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-10">
           {/* Brand Col */}
@@ -73,8 +73,8 @@ export default function Footer() {
                   To-Let Board
                 </Link>{' '}
                 •{' '}
-                <Link href="/offers?tab=bazaar" className="text-emerald-700 hover:underline font-semibold">
-                  Local Classifieds
+                <Link href="/offers?tab=market" className="text-emerald-700 hover:underline font-semibold">
+                  Local Market
                 </Link>
               </li>
             </ul>
@@ -130,6 +130,54 @@ export default function Footer() {
               <div className="flex items-center gap-2.5">
                 <Mail className="w-4 h-4 text-blue-600 shrink-0" />
                 <a href="mailto:kurnoolone1@gmail.com" className="hover:text-blue-600 transition whitespace-nowrap">kurnoolone1@gmail.com</a>
+              </div>
+              {/* Official Kurnool One WhatsApp & Social Channels */}
+              <div className="pt-3 border-t border-slate-100">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-2">Connect With Kurnool One</p>
+                <div className="flex flex-wrap gap-2">
+                  <a
+                    href="https://wa.me/917780533086?text=Hi%20Kurnool%20One%20Support%2C%20I%20need%20help"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-bold transition"
+                  >
+                    <MessageCircle className="w-3.5 h-3.5" />
+                    <span>WhatsApp 1</span>
+                  </a>
+                  <a
+                    href="https://wa.me/919063367768?text=Hi%20Kurnool%20One%20Support%2C%20I%20need%20help"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-bold transition"
+                  >
+                    <MessageCircle className="w-3.5 h-3.5" />
+                    <span>WhatsApp 2</span>
+                  </a>
+                  <a
+                    href="https://instagram.com/kurnoolone"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="px-3 py-1.5 rounded-lg bg-pink-50 hover:bg-pink-100 text-pink-700 border border-pink-200 text-xs font-bold transition"
+                  >
+                    Instagram
+                  </a>
+                  <a
+                    href="https://facebook.com/kurnoolone"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="px-3 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-xs font-bold transition"
+                  >
+                    Facebook
+                  </a>
+                  <a
+                    href="https://youtube.com/@kurnoolone"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="px-3 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-xs font-bold transition"
+                  >
+                    YouTube
+                  </a>
+                </div>
               </div>
             </div>
             <div className="mt-6 p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-500">

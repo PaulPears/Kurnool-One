@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { Star, MessageSquarePlus, X, CheckCircle2, Loader2 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useLanguage } from '@/context/LanguageContext';
+import AppInstallModal from '@/components/AppInstallModal';
 import {
   fetchProfessionalReviews,
   addProfessionalReview,
@@ -212,9 +213,15 @@ export default function ProfessionalReviews({
         </div>
       )}
 
-      {/* Review Modal */}
-      {modalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+      {/* Review Modal -> Redirect to App Install (Free Citizen Feature) */}
+      <AppInstallModal
+        isOpen={modalOpen}
+        onClose={() => setModalOpen(false)}
+        actionName="rate and review local professionals"
+        strict
+      />
+      {false && modalOpen && (
+        <div className="fixed inset-0 z-[70] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-white rounded-3xl border border-slate-200 shadow-2xl max-w-md w-full p-6 space-y-5">
             <div className="flex items-center justify-between">
               <h3 className="text-lg font-black text-slate-900">Rate & Review Professional</h3>

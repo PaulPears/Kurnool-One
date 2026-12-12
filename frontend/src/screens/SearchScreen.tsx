@@ -53,7 +53,7 @@ export default function SearchScreen({ navigation }: any) {
             id: `biz_${b.id}`,
             type: 'business',
             title: language === 'en' ? b.name_en : (b.name_te || b.name_en),
-            subtitle: `${b.address} • Rating ${Number(b.ratingAvg || 5.0).toFixed(1)} ★`,
+            subtitle: b.ratingCount && b.ratingCount > 0 ? `${b.address} • ${Number(b.ratingAvg || 0).toFixed(1)} ★` : (b.address || 'Kurnool'),
             image: b.images?.[0],
             raw: b,
           });
@@ -204,6 +204,10 @@ export default function SearchScreen({ navigation }: any) {
         <FlatList
           data={results}
           keyExtractor={item => item.id}
+          removeClippedSubviews
+          windowSize={5}
+          maxToRenderPerBatch={8}
+          initialNumToRender={8}
           contentContainerStyle={{ padding: 16 }}
           renderItem={({ item }) => {
             const badge = getBadgeStyle(item.type);

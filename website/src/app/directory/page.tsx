@@ -62,9 +62,10 @@ export default async function DirectoryPage({
 }: DirectoryPageProps) {
   const { category = 'all', q = '', tab = 'businesses' } = await searchParams;
 
+  const isProsTab = tab === 'professionals';
   const [businesses, professionals] = await Promise.all([
-    fetchBusinesses(category, q),
-    fetchProfessionals(),
+    isProsTab ? Promise.resolve([]) : fetchBusinesses(category, q),
+    isProsTab ? fetchProfessionals() : Promise.resolve([]),
   ]);
 
   const selectedBusinessCat = MASTER_CATEGORIES.find((c) => c.id === category);
@@ -79,10 +80,10 @@ export default async function DirectoryPage({
 
     const matchesQuery =
       !q ||
-      p.fullName.toLowerCase().includes(q.toLowerCase()) ||
-      p.category.toLowerCase().includes(q.toLowerCase()) ||
+      (p.fullName || '').toLowerCase().includes(q.toLowerCase()) ||
+      (p.category || '').toLowerCase().includes(q.toLowerCase()) ||
       (p.description && p.description.toLowerCase().includes(q.toLowerCase())) ||
-      (p.serviceAreas && p.serviceAreas.some((a) => a.toLowerCase().includes(q.toLowerCase())));
+      (p.serviceAreas && p.serviceAreas.some((a) => (a || '').toLowerCase().includes(q.toLowerCase())));
 
     return matchesCategory && matchesQuery;
   });
@@ -90,7 +91,7 @@ export default async function DirectoryPage({
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-8 py-10 space-y-8">
       {/* Page Header - Clean Professional Corporate Style */}
-      <div className="relative overflow-hidden rounded-3xl bg-white border border-slate-200 text-slate-900 p-8 sm:p-12 shadow-sm">
+      <div className="relative overflow-hidden rounded-3xl bg-white border border-slate-200 text-slate-900 p-5 sm:p-12 shadow-sm">
         <div className="relative z-10 max-w-3xl space-y-3">
           <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-blue-50 border border-blue-100 text-blue-800 text-xs font-bold uppercase tracking-wider">
             {tab === 'professionals' ? (
@@ -146,7 +147,7 @@ export default async function DirectoryPage({
               className="sm:w-64 px-3.5 py-3 rounded-xl text-slate-800 bg-slate-50 border border-slate-200 text-xs sm:text-sm font-bold outline-none focus:border-blue-600 focus:bg-white transition cursor-pointer"
             >
               <option value="all">
-                {tab === 'professionals' ? 'All Pro Categories (29)' : `All Business Categories (${MASTER_CATEGORIES.length})`}
+                {tab === 'professionals' ? 'All Pro Categories' : 'All Business Categories'}
               </option>
               {(tab === 'professionals' ? PROFESSIONAL_CATEGORIES : MASTER_CATEGORIES).map((cat) => (
                 <option key={cat.id} value={cat.id}>
@@ -174,7 +175,7 @@ export default async function DirectoryPage({
             }`}
         >
           <Building2 className="w-4 h-4 shrink-0" />
-          <span>Businesses ({businesses.length})</span>
+          <span>Businesses</span>
         </Link>
 
         <Link
@@ -185,7 +186,7 @@ export default async function DirectoryPage({
             }`}
         >
           <UserCheck className="w-4 h-4 shrink-0" />
-          <span>Professionals ({tab === 'professionals' ? filteredPros.length : professionals.length})</span>
+          <span>Professionals</span>
         </Link>
       </div>
 
@@ -229,7 +230,7 @@ export default async function DirectoryPage({
       </div>
 
       {/* Results Header */}
-      <div className="flex items-center justify-between gap-3 border-b border-slate-200 pb-4">
+      <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-3 border-b border-slate-200 pb-4">
         <div className="text-xs sm:text-sm font-semibold text-slate-500">
           Showing <span className="text-slate-900 font-bold">{tab === 'professionals' ? filteredPros.length : businesses.length}</span> listings
           {q && <span> for &ldquo;{q}&rdquo;</span>}
@@ -286,7 +287,7 @@ export default async function DirectoryPage({
                       </div>
                     ) : (
                       <div className="w-14 h-14 rounded-2xl bg-teal-600 group-hover/pro:bg-teal-700 text-white flex items-center justify-center font-black text-2xl shadow-xs shrink-0 transition">
-                        {pro.fullName.charAt(0)}
+                        {(pro.fullName || 'P').charAt(0)}
                       </div>
                     )}
 
@@ -327,21 +328,27 @@ export default async function DirectoryPage({
                   </Link>
 
                   {/* Ratings & Experience */}
-                  <div className="flex items-center gap-3 text-xs">
-                    <div className="flex items-center gap-1 text-amber-500 font-bold">
-                      <Star className="w-3.5 h-3.5 fill-amber-500 text-amber-500" />
-                      <span className="text-slate-900">
-                        {(pro.reviewCount || pro.ratingCount || 0) > 0
-                          ? Number(pro.ratingAvg || 5.0).toFixed(1)
-                          : 'New'}
-                      </span>
-                      <span className="text-slate-500 font-medium">
-                        ({pro.reviewCount || pro.ratingCount || 0} reviews)
-                      </span>
+                  {((pro.reviewCount || pro.ratingCount || 0) > 0 || Number(pro.experienceYears || 0) > 0) && (
+                    <div className="flex flex-wrap items-center gap-2 text-xs">
+                      {(pro.reviewCount || pro.ratingCount || 0) > 0 && (
+                        <div className="flex items-center gap-1 text-amber-500 font-bold">
+                          <Star className="w-3.5 h-3.5 fill-amber-500 text-amber-500" />
+                          <span className="text-slate-900">
+                            {Number(pro.ratingAvg || 5.0).toFixed(1)}
+                          </span>
+                          <span className="text-slate-500 font-medium">
+                            ({pro.reviewCount || pro.ratingCount} reviews)
+                          </span>
+                        </div>
+                      )}
+                      {(pro.reviewCount || pro.ratingCount || 0) > 0 && Number(pro.experienceYears || 0) > 0 && (
+                        <span className="text-slate-300">•</span>
+                      )}
+                      {Number(pro.experienceYears || 0) > 0 && (
+                        <span className="text-slate-700 font-semibold">{pro.experienceYears} Yrs Exp</span>
+                      )}
                     </div>
-                    <span className="text-slate-300">•</span>
-                    <span className="text-slate-700 font-semibold">{pro.experienceYears} Yrs Exp</span>
-                  </div>
+                  )}
 
                   {/* Description */}
                   <p className="text-xs text-slate-600 line-clamp-2 leading-relaxed">
@@ -506,10 +513,10 @@ export default async function DirectoryPage({
               >
                 <Link href={`/business/${b.id}`} className="block flex-1">
                   {/* Photo & Badge */}
-                  <div className="relative h-48 bg-slate-100 overflow-hidden">
-                    {b.coverImage || b.bannerUrl || b.images?.[0] ? (
+                  <div className="relative h-44 sm:h-48 bg-slate-100 overflow-hidden">
+                    {b.coverImage || b.bannerUrl || b.thumbnailUrl || b.logoUrl || b.images?.[0] ? (
                       <img
-                        src={b.coverImage || b.bannerUrl || b.images[0]}
+                        src={b.coverImage || b.bannerUrl || b.thumbnailUrl || b.logoUrl || b.images?.[0]}
                         alt={b.name_en}
                         className="w-full h-full object-cover group-hover:scale-105 transition duration-500"
                       />
@@ -551,21 +558,23 @@ export default async function DirectoryPage({
                       )}
                     </div>
 
-                    <div className="flex items-center gap-2 text-xs font-bold">
-                      <div className="flex items-center gap-1 text-amber-500">
-                        <Star className="w-3.5 h-3.5 fill-amber-500 text-amber-500" />
-                        <span className="text-slate-900">
-                          {(b.ratingCount || 0) > 0 ? Number(b.ratingAvg || 5.0).toFixed(1) : 'New'}
-                        </span>
-                      </div>
-                      <span className="text-slate-500 font-medium">({b.ratingCount || 0} reviews)</span>
-                      {b.priceRange && (
-                        <>
-                          <span className="text-slate-300">•</span>
+                    {((b.ratingCount || 0) > 0 || b.priceRange) && (
+                      <div className="flex items-center gap-2 text-xs font-bold">
+                        {(b.ratingCount || 0) > 0 && (
+                          <>
+                            <div className="flex items-center gap-1 text-amber-500">
+                              <Star className="w-3.5 h-3.5 fill-amber-500 text-amber-500" />
+                              <span className="text-slate-900">{Number(b.ratingAvg || 5.0).toFixed(1)}</span>
+                            </div>
+                            <span className="text-slate-500 font-medium">({b.ratingCount} reviews)</span>
+                            {b.priceRange && <span className="text-slate-300">•</span>}
+                          </>
+                        )}
+                        {b.priceRange && (
                           <span className="text-slate-700 font-extrabold">{b.priceRange}</span>
-                        </>
-                      )}
-                    </div>
+                        )}
+                      </div>
+                    )}
 
                     <p className="text-xs text-slate-600 line-clamp-2 leading-relaxed">
                       {b.description_en}

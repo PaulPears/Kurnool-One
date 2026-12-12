@@ -39,7 +39,7 @@ const BUSINESS_PLANS = [
     features: [
       'Blue Verified Business badge & priority listing',
       'Direct Call & WhatsApp buttons shown on listing',
-      'Post up to 3 active store offers & 15 Local Classifieds',
+      'Post up to 3 active store offers & 15 Local Market items',
       'Live Call & WhatsApp inquiry log in dashboard',
       'One-time payment — no auto-renewal',
     ],
@@ -57,7 +57,7 @@ const BUSINESS_PLANS = [
     features: [
       'Gold Featured card & top homepage/category placement',
       'Verified Business badge + priority search ranking',
-      'Unlimited local store offers & 50 Local Classifieds',
+      'Unlimited local store offers & 50 Local Market items',
       'Multi-photo gallery + full Call & WhatsApp leads log',
       'One-time payment — no auto-renewal',
     ],
@@ -95,7 +95,7 @@ const PROFESSIONAL_PLANS = [
     features: [
       'Verified Pro badge in Professionals directory',
       'Direct Call & WhatsApp buttons on your profile',
-      'Post up to 3 service offers & 15 Local Classifieds',
+      'Post up to 3 service offers & 15 Local Market items',
       'Call & WhatsApp inquiry log in your dashboard',
       'One-time payment — no auto-renewal',
     ],
@@ -113,7 +113,7 @@ const PROFESSIONAL_PLANS = [
     features: [
       'Gold Elite Pro badge & top placement in Professionals',
       'Priority search visibility across Kurnool city',
-      'Unlimited service offers & 50 Local Classifieds',
+      'Unlimited service offers & 50 Local Market items',
       'Work portfolio photos (up to 4) + live inquiry log',
       'One-time payment — no auto-renewal',
     ],

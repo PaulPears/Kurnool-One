@@ -76,7 +76,7 @@ export async function POST(req: NextRequest) {
         const snap = await payRef.get();
         if (snap.exists && snap.data()?.status === 'created') {
           await payRef.update({
-            status: 'failed',
+            status: eventType === 'PAYMENT_USER_DROPPED_WEBHOOK' ? 'user_dropped' : 'failed',
             paymentId,
             failureReason: String(payment.payment_message || 'Payment failed or dropped').slice(0, 200),
             updatedAt: FieldValue.serverTimestamp(),
@@ -102,6 +102,24 @@ export async function POST(req: NextRequest) {
             { status: 'refunded', updatedAt: FieldValue.serverTimestamp() },
             { merge: true }
           );
+          // Reverse partner commission if this refunded order credited a partner
+          const ledgerRef = adminDb.collection('partner_ledger').doc(orderId);
+          const ledgerSnap = await ledgerRef.get();
+          if (ledgerSnap.exists) {
+            const ledgerData = ledgerSnap.data() || {};
+            const commAmt = Number(ledgerData.commissionAmount || 0);
+            if (ledgerData.status !== 'reversed' && ledgerData.partnerUid && commAmt > 0) {
+              await ledgerRef.update({
+                status: 'reversed',
+                reversedAt: FieldValue.serverTimestamp(),
+              });
+              await adminDb.collection('partners').doc(String(ledgerData.partnerUid)).update({
+                pendingCommission: FieldValue.increment(-commAmt),
+                onboardedCount: FieldValue.increment(-1),
+                updatedAt: FieldValue.serverTimestamp(),
+              });
+            }
+          }
           if (payData.businessId) {
             const bizRef = adminDb.collection('businesses').doc(payData.businessId);
             const bizSnap = await bizRef.get();
@@ -206,7 +224,7 @@ export async function POST(req: NextRequest) {
               orderId,
               planId: planId || 'biz_standard',
               tier: isStandardDuration ? 'standard' : 'featured',
-              verificationBadge: 'verified',
+              verificationBadge: 'verified_business',
               status: 'published',
               planExpiresAt: expiryDateStr,
               paidAt: FieldValue.serverTimestamp(),
@@ -252,6 +270,7 @@ export async function POST(req: NextRequest) {
             transactionId: paymentId || orderId,
             orderId,
             partnerCode: partnerCodeUpper || '',
+            isRenewal,
             status: 'active',
             customerPhone: payData.phone || '',
             userPhone: payData.phone || '',

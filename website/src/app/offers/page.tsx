@@ -43,6 +43,7 @@ import {
 } from '@/services/directoryService';
 import { useLanguage } from '@/context/LanguageContext';
 import { useAuth } from '@/context/AuthContext';
+import AppInstallModal from '@/components/AppInstallModal';
 import { getISTDateString } from '@/utils/workingHoursHelper';
 
 const MARKET_FILTER_CATEGORIES = [
@@ -175,21 +176,31 @@ export default function OffersPage() {
   const [reportDetails, setReportDetails] = useState('');
   const [reporting, setReporting] = useState(false);
   const [reportDone, setReportDone] = useState(false);
+  const [appInstallModal, setAppInstallModal] = useState<{ open: boolean; action: string }>({
+    open: false,
+    action: '',
+  });
 
   const [loadedTabs, setLoadedTabs] = useState<{ deals: boolean; market: boolean }>({
     deals: false,
     market: false,
   });
 
-  // Read ?tab=bazaar or ?tab=marketplace from URL on initial mount
+  // Sync ?tab=market / ?tab=bazaar / ?tab=marketplace & ?item=<id> on mount and navigation
   useEffect(() => {
-    if (typeof window !== 'undefined') {
+    const syncFromUrl = () => {
+      if (typeof window === 'undefined') return;
       const params = new URLSearchParams(window.location.search);
       const tabParam = (params.get('tab') || '').toLowerCase();
       if (tabParam === 'bazaar' || tabParam === 'marketplace' || tabParam === 'market') {
         setActiveTab('market');
+      } else if (tabParam === 'deals' || tabParam === 'offers') {
+        setActiveTab('deals');
       }
-    }
+    };
+    syncFromUrl();
+    window.addEventListener('popstate', syncFromUrl);
+    return () => window.removeEventListener('popstate', syncFromUrl);
   }, []);
 
   useEffect(() => {
@@ -259,10 +270,11 @@ export default function OffersPage() {
         sellerTypeFilter === 'all' ||
         (sellerTypeFilter === 'business' && (item.sourceType === 'business' || Boolean((item as any).businessName))) ||
         (sellerTypeFilter === 'professional' &&
-          (item.sourceType === 'professional' || Boolean((item as any).professionalName))) ||
+          (item.sourceType === 'professional' || Boolean((item as any).proName || (item as any).professionalName))) ||
         (sellerTypeFilter === 'user' &&
           (!item.sourceType || item.sourceType === 'user') &&
           !(item as any).businessName &&
+          !(item as any).proName &&
           !(item as any).professionalName);
 
       const q = searchQuery.trim().toLowerCase();
@@ -311,7 +323,7 @@ export default function OffersPage() {
   };
 
   const handleDeleteItem = async (item: MarketplaceItem) => {
-    if (!confirm('Are you sure you want to delete this listing from Local Classifieds?')) return;
+    if (!confirm('Are you sure you want to delete this listing from Local Market?')) return;
     try {
       await deleteMarketplaceItem(item.id);
       setMarketItems((prev) => prev.filter((m) => m.id !== item.id));
@@ -408,7 +420,7 @@ export default function OffersPage() {
         postedDate: 'Just now',
         imageUrl: uploadedUrls[0] || '',
         images: uploadedUrls,
-        description: postDesc.trim() || 'Item listed in Local Classifieds.',
+        description: postDesc.trim() || 'Item listed in Local Market.',
         status: 'active',
       });
 
@@ -491,13 +503,13 @@ export default function OffersPage() {
             <div className="max-w-2xl space-y-3">
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/20 backdrop-blur-md text-white text-xs font-bold uppercase tracking-wider">
                 <Sparkles className="w-4 h-4 text-amber-200" />
-                <span>{t('Local Offers & Classifieds', 'స్థానిక ఆఫర్లు & క్లాసిఫైడ్స్')}</span>
+                <span>{t('Local Offers & Local Market', 'స్థానిక ఆఫర్లు & లోకల్ మార్కెట్')}</span>
               </div>
 
               <h1 className="text-3xl sm:text-4xl font-black text-white leading-tight">
                 {activeTab === 'deals'
                   ? t('Local Deals & Store Offers', 'స్థానిక డీల్స్ & షాప్ ఆఫర్లు')
-                  : t('Local Classifieds', 'స్థానిక క్లాసిఫైడ్స్')}
+                  : t('Local Market', 'లోకల్ మార్కెట్')}
               </h1>
 
               <p className="text-white/90 text-sm sm:text-base leading-relaxed">
@@ -507,8 +519,8 @@ export default function OffersPage() {
                       'కర్నూలు వ్యాపారాలు మరియు నిపుణుల నుండి ప్రత్యేక తగ్గింపులు మరియు ఆఫర్లు.'
                     )
                   : t(
-                      'Free local classifieds posted by Kurnool residents. Meet in person — Kurnool One does not sell these items or hold any item price.',
-                      'కర్నూలు ప్రజలు మరియు స్థానిక దుకాణాలతో నేరుగా వస్తువులను కొనుగోలు & అమ్మకం చేయండి.'
+                      'Free community listings posted by Kurnool residents. Meet in person — Kurnool One does not sell these items or hold any item price.',
+                      'కర్నూలు ప్రజలు మరియు స్థానిక దుకాణాలతో నేరుగా వస్తువులను కొనండి & అమ్మండి.'
                     )}
               </p>
             </div>
@@ -526,8 +538,13 @@ export default function OffersPage() {
               ) : (
                 <button
                   type="button"
-                  onClick={handleOpenSellModal}
-                  className="inline-flex items-center gap-2 px-6 py-3.5 rounded-2xl bg-white text-emerald-800 hover:bg-emerald-50 font-black text-sm shadow-lg transition cursor-pointer"
+                  onClick={() =>
+                    setAppInstallModal({
+                      open: true,
+                      action: 'sell items for free with up to 5 photos in Local Market',
+                    })
+                  }
+                  className="inline-flex items-center gap-2 px-5 sm:px-6 py-3 rounded-2xl bg-white text-emerald-800 hover:bg-emerald-50 font-black text-xs sm:text-sm shadow-lg transition cursor-pointer"
                 >
                   <PlusCircle className="w-4 h-4 text-emerald-700" />
                   <span>{t('+ Sell an Item (Free)', '+ వస్తువు అమ్మండి (ఉచితం)')}</span>
@@ -539,11 +556,11 @@ export default function OffersPage() {
 
         {/* 2-Tab Navigator */}
         <div className="flex items-center justify-center">
-          <div className="inline-flex p-1.5 rounded-2xl bg-white border border-slate-200 shadow-sm gap-1.5">
+          <div className="inline-flex max-w-full overflow-x-auto no-scrollbar p-1.5 rounded-2xl bg-white border border-slate-200 shadow-sm gap-1.5">
             <button
               type="button"
               onClick={() => setActiveTab('deals')}
-              className={`flex items-center gap-2 px-5 sm:px-6 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold transition cursor-pointer whitespace-nowrap ${
+              className={`flex items-center gap-1.5 sm:gap-2 px-3.5 sm:px-6 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold transition cursor-pointer whitespace-nowrap shrink-0 ${
                 activeTab === 'deals'
                   ? 'bg-rose-600 text-white shadow-md'
                   : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
@@ -556,14 +573,14 @@ export default function OffersPage() {
             <button
               type="button"
               onClick={() => setActiveTab('market')}
-              className={`flex items-center gap-2 px-5 sm:px-6 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold transition cursor-pointer whitespace-nowrap ${
+              className={`flex items-center gap-1.5 sm:gap-2 px-3.5 sm:px-6 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold transition cursor-pointer whitespace-nowrap shrink-0 ${
                 activeTab === 'market'
                   ? 'bg-emerald-600 text-white shadow-md'
                   : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
               }`}
             >
               <ShoppingBag className="w-4 h-4 shrink-0" />
-              <span>{t('Local Classifieds', 'స్థానిక క్లాసిఫైడ్స్')}</span>
+              <span>{t('Local Market', 'లోకల్ మార్కెట్')}</span>
             </button>
           </div>
         </div>
@@ -581,8 +598,8 @@ export default function OffersPage() {
           /* ─── TAB 1: HOT DEALS & OFFERS ─── */
           <div className="space-y-6">
             {/* Search Bar */}
-            <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-              <div className="relative flex-1">
+            <div className="bg-white p-3.5 sm:p-4 rounded-2xl border border-slate-200 shadow-xs">
+              <div className="relative w-full">
                 <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
@@ -592,17 +609,9 @@ export default function OffersPage() {
                     'Search any shop, service, or discount...',
                     'ఏదైనా దుకాణం, సేవ లేదా డిస్కౌంట్ శోధించండి...'
                   )}
-                  className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm font-medium outline-none focus:border-rose-500 focus:bg-white"
+                  className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-base sm:text-sm font-medium outline-none focus:border-rose-500 focus:bg-white"
                 />
               </div>
-              <button
-                type="button"
-                onClick={() => setPostOfferModalOpen(true)}
-                className="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs transition flex items-center justify-center gap-1.5 cursor-pointer shrink-0"
-              >
-                <Flame className="w-4 h-4" />
-                <span>{t('+ Post Offer', '+ ఆఫర్ పోస్ట్')}</span>
-              </button>
             </div>
 
             {filteredOffers.length === 0 ? (
@@ -741,17 +750,9 @@ export default function OffersPage() {
                     'Search mobiles, bikes, furniture, locality...',
                     'మొబైల్స్, బైక్‌లు, ఫర్నిచర్ వెతకండి...'
                   )}
-                  className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm font-medium outline-none focus:border-emerald-600 focus:bg-white"
+                  className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-base sm:text-sm font-medium outline-none focus:border-emerald-600 focus:bg-white"
                 />
               </div>
-              <button
-                type="button"
-                onClick={handleOpenSellModal}
-                className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition flex items-center justify-center gap-1.5 cursor-pointer shadow-sm shrink-0"
-              >
-                <PlusCircle className="w-4 h-4" />
-                <span>{t('+ Sell an Item', '+ వస్తువును అమ్మండి')}</span>
-              </button>
             </div>
 
             {/* 4-Way Seller Filter (Matches App: All / Stores / Pros / Citizens) */}
@@ -781,7 +782,7 @@ export default function OffersPage() {
             </div>
 
             {/* Category Filter Pills (Synced with App) */}
-            <div className="flex items-center gap-2 overflow-x-auto pb-1">
+            <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
               {MARKET_FILTER_CATEGORIES.map((cat) => (
                 <button
                   key={cat.id}
@@ -806,14 +807,14 @@ export default function OffersPage() {
                 </h3>
                 <p className="text-xs text-slate-500">
                   {t(
-                    'Try another filter or be the first to post an item in Local Classifieds.',
+                    'Try another filter or be the first to post an item in Local Market.',
                     'మరొక వర్గాన్ని ప్రయత్నించండి లేదా మీ వస్తువును అమ్మండి.'
                   )}
                 </p>
               </div>
             ) : (
               <>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+              <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-6">
                 {filteredBazaarItems.slice(0, bazaarVisible).map((item) => {
                   const photos = getMarketPhotos(item);
                   const isSold = item.status === 'sold';
@@ -915,11 +916,11 @@ export default function OffersPage() {
               </>
             )}
 
-            {/* Kurnool Bazaar Safety Disclaimer */}
+            {/* Local Market Safety Disclaimer */}
             <div className="bg-white rounded-2xl border border-emerald-200 p-4 flex items-start gap-3">
               <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
               <p className="text-xs text-slate-700 leading-relaxed">
-                <strong>Local Classifieds Safety:</strong> Free local classifieds. Inspect items in person before paying. Kurnool One does not sell items or handle any payments.
+                <strong>Local Market Safety:</strong> Free Local Market board. Inspect items in person before paying. Kurnool One does not sell items or handle any payments.
               </p>
             </div>
           </div>
@@ -1049,26 +1050,34 @@ export default function OffersPage() {
 
                 <div className="grid grid-cols-2 gap-2 pt-2">
                   {selectedOffer.phone && (
-                    <a
-                      href={`tel:${selectedOffer.phone}`}
-                      className="flex items-center justify-center gap-2 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs transition"
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setAppInstallModal({
+                          open: true,
+                          action: 'call merchants & claim exclusive Hot Deals',
+                        })
+                      }
+                      className="flex items-center justify-center gap-2 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs transition cursor-pointer"
                     >
                       <Phone className="w-4 h-4" />
                       <span>{t('Call Merchant', 'కాల్ చేయండి')}</span>
-                    </a>
+                    </button>
                   )}
                   {selectedOffer.phone && (
-                    <a
-                      href={`https://wa.me/${formatWaNumber(selectedOffer.phone)}?text=${encodeURIComponent(
-                        `Hi ${selectedOffer.businessName}, I saw your offer "${selectedOffer.title_en}" on Kurnool One!`
-                      )}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="flex items-center justify-center gap-2 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition"
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setAppInstallModal({
+                          open: true,
+                          action: 'claim offers directly on WhatsApp',
+                        })
+                      }
+                      className="flex items-center justify-center gap-2 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition cursor-pointer"
                     >
                       <MessageCircle className="w-4 h-4" />
                       <span>WhatsApp</span>
-                    </a>
+                    </button>
                   )}
                 </div>
 
@@ -1233,26 +1242,32 @@ export default function OffersPage() {
 
                 {!isSold ? (
                   <div className="grid grid-cols-2 gap-2 pt-2">
-                    <a
-                      href={`tel:${selectedItem.sellerPhone}`}
-                      className="flex items-center justify-center gap-2 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs transition"
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setAppInstallModal({
+                          open: true,
+                          action: 'call Local Market sellers directly',
+                        })
+                      }
+                      className="flex items-center justify-center gap-2 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs transition cursor-pointer"
                     >
                       <Phone className="w-4 h-4" />
                       <span>{t('Call Seller', 'కాల్ చేయండి')}</span>
-                    </a>
-                    <a
-                      href={`https://wa.me/${formatWaNumber(
-                        selectedItem.sellerWhatsapp || selectedItem.sellerPhone
-                      )}?text=${encodeURIComponent(
-                        `Hi, I saw your "${selectedItem.title_en}" (${selectedItem.price}) on Kurnool One Local Classifieds. Is it still available?`
-                      )}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="flex items-center justify-center gap-2 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition"
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setAppInstallModal({
+                          open: true,
+                          action: 'chat with Local Market sellers on WhatsApp',
+                        })
+                      }
+                      className="flex items-center justify-center gap-2 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition cursor-pointer"
                     >
                       <MessageCircle className="w-4 h-4" />
                       <span>WhatsApp</span>
-                    </a>
+                    </button>
                   </div>
                 ) : (
                   <div className="py-3 px-4 rounded-xl bg-red-50 border border-red-200 text-center text-xs font-black text-red-700">
@@ -1306,10 +1321,10 @@ export default function OffersPage() {
             <div className="space-y-1">
               <div className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700 uppercase">
                 <ShoppingBag className="w-4 h-4" />
-                <span>{t('Local Classifieds', 'స్థానిక క్లాసిఫైడ్స్')}</span>
+                <span>{t('Local Market', 'లోకల్ మార్కెట్')}</span>
               </div>
               <h3 className="text-2xl font-black text-slate-900">
-                {t('Post an Item in Local Classifieds', 'స్థానిక క్లాసిఫైడ్స్‌లో పోస్ట్ చేయండి')}
+                {t('Post an Item in Local Market', 'లోకల్ మార్కెట్‌లో పోస్ట్ చేయండి')}
               </h3>
               <p className="text-xs text-slate-500">
                 {t(
@@ -1479,7 +1494,7 @@ export default function OffersPage() {
                 >
                   {submitting
                     ? 'Publishing...'
-                    : t('Publish to Local Classifieds', 'స్థానిక క్లాసిఫైడ్స్‌లో పోస్ట్ చేయండి')}
+                    : t('Publish to Local Market', 'లోకల్ మార్కెట్‌లో పోస్ట్ చేయండి')}
                 </button>
               </form>
             )}
@@ -1544,6 +1559,12 @@ export default function OffersPage() {
           </div>
         </div>
       )}
+      <AppInstallModal
+        isOpen={appInstallModal.open}
+        onClose={() => setAppInstallModal({ open: false, action: '' })}
+        actionName={appInstallModal.action}
+        strict
+      />
     </div>
   );
 }

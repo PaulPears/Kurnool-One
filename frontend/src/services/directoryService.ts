@@ -1157,7 +1157,7 @@ export const fetchProfessionals = async (category?: string, searchQuery?: string
       baseList = directoryCache.professionals.data;
     } else {
       const coll = collection(db, 'professionals');
-      const q = query(coll, where('status', '==', 'active'), limit(50));
+      const q = query(coll, where('status', 'in', ['active', 'published', 'approved']), limit(100));
       const snap = await getDocs(q);
       baseList = snap.empty ? [] : snap.docs.map(d => ({ id: d.id, ...d.data() } as ProfessionalItem));
       directoryCache.professionals = { data: baseList, ts: Date.now() };
@@ -1656,6 +1656,22 @@ export const createBusinessOffer = async (
   return docRef.id;
 };
 
+export const fetchOffersByEntity = async (entityId: string): Promise<OfferItem[]> => {
+  if (!entityId) return [];
+  try {
+    const q = query(collection(db, 'promotions'), where('businessId', '==', entityId), limit(50));
+    const snap = await getDocs(q);
+    return snap.docs.map(d => ({ id: d.id, ...d.data() } as OfferItem));
+  } catch {
+    return [];
+  }
+};
+
+export const deleteBusinessOffer = async (offerId: string): Promise<void> => {
+  await deleteDoc(doc(db, 'promotions', offerId));
+  invalidateDirectoryCache('offers');
+};
+
 export const fetchMyBusinesses = async (ownerUid?: string, phone?: string): Promise<BusinessItem[]> => {
   try {
     if (!ownerUid) {
@@ -1688,12 +1704,14 @@ export const recordCustomerLead = async (lead: Omit<LeadItem, 'createdAt' | 'id'
     if (lead.citizenUid) sanitizedLead.citizenUid = lead.citizenUid;
     if (lead.citizenName) sanitizedLead.citizenName = lead.citizenName;
     if (lead.citizenPhone) sanitizedLead.citizenPhone = lead.citizenPhone;
+    if (lead.citizenArea) sanitizedLead.citizenArea = lead.citizenArea;
+    if (lead.citizenGender) sanitizedLead.citizenGender = lead.citizenGender;
     if (lead.metadata) sanitizedLead.metadata = lead.metadata;
 
     await addDoc(leadsColl, sanitizedLead);
 
-    // In-app notification to business / pro owner if targetOwnerUid exists
-    if (lead.targetOwnerUid) {
+    // In-app notification to business / pro owner ONLY on actionable leads (call / whatsapp / quote), never on passive views
+    if (lead.targetOwnerUid && lead.actionType !== 'view') {
       const notifColl = collection(db, 'users', lead.targetOwnerUid, 'notifications');
       let title = 'New Profile Lead! 🔔';
       let body = `${lead.citizenName || 'A Kurnool resident'} viewed your profile on Kurnool One.`;
@@ -1705,9 +1723,11 @@ export const recordCustomerLead = async (lead: Omit<LeadItem, 'createdAt' | 'id'
         body = `${lead.citizenName || 'A customer'} opened a WhatsApp chat with you.`;
       }
       await addDoc(notifColl, {
+        type: 'lead',
         title,
         body,
         actionType: lead.actionType,
+        targetType: lead.targetType,
         targetId: lead.targetId,
         citizenPhone: lead.citizenPhone || '',
         read: false,
@@ -1734,7 +1754,7 @@ export const fetchMyLeadsPage = async (
 ): Promise<PaginatedLeadsResult> => {
   if (!targetOwnerUid) return { leads: [], lastDoc: null, hasMore: false };
   const coll = collection(db, 'leads');
-  const fetchLimit = pageSize + 1;
+  const fetchLimit = pageSize * 3 + 1;
   try {
     const constraints: any[] = [where('targetOwnerUid', '==', targetOwnerUid)];
     if (targetId) constraints.push(where('targetId', '==', targetId));
@@ -1743,10 +1763,12 @@ export const fetchMyLeadsPage = async (
     constraints.push(limit(fetchLimit));
 
     const snap = await getDocs(query(coll, ...constraints));
-    const hasMore = snap.docs.length > pageSize;
-    const pageDocs = hasMore ? snap.docs.slice(0, pageSize) : snap.docs;
+    // Exclude passive 'view' events from actionable Inquiries log so Call/WhatsApp leads aren't pushed off page 1
+    const actionableDocs = snap.docs.filter(d => (d.data() as any)?.actionType !== 'view');
+    const hasMore = actionableDocs.length > pageSize || snap.docs.length >= fetchLimit;
+    const pageDocs = actionableDocs.slice(0, pageSize);
     const leads = pageDocs.map(d => ({ id: d.id, ...d.data() } as LeadItem));
-    const lastDoc = pageDocs.length > 0 ? pageDocs[pageDocs.length - 1] : null;
+    const lastDoc = pageDocs.length > 0 ? pageDocs[pageDocs.length - 1] : (snap.docs.length > 0 ? snap.docs[snap.docs.length - 1] : null);
     return { leads, lastDoc, hasMore };
   } catch (err) {
     console.warn('fetchMyLeadsPage indexed query fallback:', err);
@@ -2016,7 +2038,7 @@ export const BUSINESS_PRICING_PLANS: PricingPlan[] = [
       '☑️ Blue Tick Badge & Priority Ranking above Free',
       'Direct Call, WhatsApp Chat & Google Maps directions',
       'Post Hot Deals & Offers (up to 3 active)',
-      'List up to 15 Store Products in Local Classifieds',
+      'List up to 15 Store Products in Local Market',
       'Logo, cover photo & Call/WhatsApp inquiry log',
     ],
   },
@@ -2031,7 +2053,7 @@ export const BUSINESS_PRICING_PLANS: PricingPlan[] = [
       '👑 Gold Crown + Homepage "Featured in Kurnool" placement',
       'Top priority category ranking for 1 Full Year',
       'Unlimited Hot Deals & Offers publishing',
-      'List up to 50 Store Products in Local Classifieds',
+      'List up to 50 Store Products in Local Market',
       'Complete 10-photo storefront gallery & full analytics',
     ],
   },
@@ -2064,7 +2086,7 @@ export const PROFESSIONAL_PRICING_PLANS: PricingPlan[] = [
       '☑️ Blue Tick Badge & Priority Ranking above Free',
       'Direct 1-tap Call & WhatsApp inquiry buttons',
       'Post Service Offers & Discounts (up to 3 active)',
-      'List up to 15 Products / Tools in Local Classifieds',
+      'List up to 15 Products / Tools in Local Market',
       'Call/WhatsApp inquiry log & review ratings dashboard',
     ],
   },
@@ -2079,7 +2101,7 @@ export const PROFESSIONAL_PRICING_PLANS: PricingPlan[] = [
       '👑 Gold Crown + Homepage "Top Skilled Pros" Spotlight',
       'Top category placement for 1 Full Year',
       'Unlimited Service Offers & Discounts publishing',
-      'List up to 50 Products / Services in Kurnool Bazaar',
+      'List up to 50 Products / Services in Local Market',
       'Portfolio photos (up to 4) & social media links',
     ],
   },
@@ -2179,10 +2201,11 @@ export async function submitNewsStory(newsData: Omit<NewsItem, 'id' | 'createdAt
   return docRef.id;
 }
 
-export async function createNews(newsData: Omit<NewsItem, 'id'>): Promise<string> {
+export async function createNews(newsData: Omit<NewsItem, 'id'> & { status?: string }): Promise<string> {
   const colRef = collection(db, 'news');
   const docRef = await addDoc(colRef, {
     ...newsData,
+    status: newsData.status || 'published',
     createdAt: serverTimestamp(),
   });
   return docRef.id;
@@ -2346,6 +2369,9 @@ export interface HouseRentalItem {
   addressDetails?: string;
   waterFacility?: string;
   parking?: string;
+  latitude?: number;
+  longitude?: number;
+  mapUrl?: string;
   description: string;
   images: string[];
   status: 'available' | 'rented';
@@ -2429,7 +2455,7 @@ export const uploadNewsImage = async (uri: string): Promise<string> => {
 export interface ReportSubmission {
   targetId: string;
   targetTitle: string;
-  reportType: 'business' | 'professional' | 'deal' | 'news' | 'community_post' | 'marketplace';
+  reportType: 'business' | 'professional' | 'deal' | 'news' | 'community_post' | 'marketplace' | 'house_rental';
   reason: string;
   details?: string;
   reporterPhone?: string;
@@ -2445,7 +2471,8 @@ export const submitContentReport = async (report: ReportSubmission): Promise<boo
           safeReportType === 'deal' ? 'promotions' :
             safeReportType === 'news' ? 'news' :
               safeReportType === 'marketplace' ? 'marketplace' :
-                safeReportType === 'community_post' ? 'posts' : 'businesses';
+                safeReportType === 'house_rental' ? 'house_rentals' :
+                  safeReportType === 'community_post' ? 'posts' : 'businesses';
 
     const coll = collection(db, 'reports');
     await addDoc(coll, {

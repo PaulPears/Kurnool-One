@@ -44,24 +44,30 @@ import {
   Percent,
   Home,
   Newspaper,
+  KeyRound,
 } from 'lucide-react';
 import {
   MASTER_CATEGORIES,
-  fetchBusinesses,
-  fetchProfessionals,
+  PROFESSIONAL_CATEGORIES,
+  fetchFeaturedBusinesses,
+  fetchFeaturedProfessionals,
   fetchOffers,
   fetchMarketplaceItems,
+  fetchHouseRentals,
+  fetchNews,
 } from '@/services/directoryService';
 import AppDownloadBanner from '@/components/AppDownloadBanner';
 
-export const revalidate = 300; // ISR cache for 5 minutes (5x lower Firebase cost)
+export const revalidate = 600; // ISR cache for 10 minutes (cuts Firebase reads dramatically under high traffic)
 
 export default async function HomePage() {
-  const [businesses, professionals, offers, bazaarItems] = await Promise.all([
-    fetchBusinesses(),
-    fetchProfessionals(),
+  const [businesses, professionals, offers, bazaarItems, rentals, cityNews] = await Promise.all([
+    fetchFeaturedBusinesses(20),
+    fetchFeaturedProfessionals(20),
     fetchOffers(),
     fetchMarketplaceItems(),
+    fetchHouseRentals(),
+    fetchNews(),
   ]);
 
   // Priority visibility rules: Strictly active Featured/Premium businesses only (exclude Free, Standard & Expired)
@@ -73,7 +79,7 @@ export default async function HomePage() {
     if (isStandard) return false;
     return b.tier === 'featured' || b.tier === 'premium' || b.planId === 'premium' || b.planId === 'yearly' || (b.planId as string) === 'biz_premium';
   });
-  const displayedBusinesses = featuredBusinesses.slice(0, 6);
+  const displayedBusinesses = featuredBusinesses.slice(0, 12);
 
   // Strictly active, non-expired Elite Pros ONLY (exclude Free, Standard Pro & Expired)
   const featuredPros = professionals.filter((p) => {
@@ -90,10 +96,11 @@ export default async function HomePage() {
       p.planId === 'elite'
     );
   });
-  const displayedPros = featuredPros.slice(0, 4);
+  const displayedPros = featuredPros.slice(0, 12);
 
   const categoryIcons: Record<string, React.ReactNode> = {
-    restaurants_cafes: <Utensils className="w-5 h-5 text-amber-600" />,
+    restaurants_dining: <Utensils className="w-5 h-5 text-amber-600" />,
+    cafes_bakeries: <Utensils className="w-5 h-5 text-orange-600" />,
     hotels_lodges: <Hotel className="w-5 h-5 text-indigo-600" />,
     supermarkets_groceries: <ShoppingBag className="w-5 h-5 text-emerald-600" />,
     clothing_fashion: <Shirt className="w-5 h-5 text-pink-600" />,
@@ -154,14 +161,32 @@ export default async function HomePage() {
                 <ArrowRight className="w-4 h-4" />
               </button>
             </form>
+
+            {/* Quick Registration CTAs (Always visible on Mobile & Desktop) */}
+            <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
+              <Link
+                href="/register-business"
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs sm:text-sm shadow-md transition whitespace-nowrap"
+              >
+                <Building2 className="w-4 h-4 shrink-0" />
+                <span>+ Add Business</span>
+              </Link>
+              <Link
+                href="/register-professional"
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-teal-500 hover:bg-teal-400 text-white font-black text-xs sm:text-sm shadow-md transition whitespace-nowrap"
+              >
+                <Briefcase className="w-4 h-4 shrink-0" />
+                <span>+ Register Professional</span>
+              </Link>
+            </div>
           </div>
         </div>
 
         {/* Civic Trust Strip */}
-        <div className="max-w-4xl mx-auto mt-12 grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div className="max-w-4xl mx-auto mt-10 grid grid-cols-2 sm:grid-cols-4 gap-3">
           {[
-            { count: '36', label: 'Commercial Categories' },
-            { count: '30+', label: 'Professional Skills' },
+            { count: `${MASTER_CATEGORIES.length}`, label: 'Business Categories' },
+            { count: `${PROFESSIONAL_CATEGORIES.length}`, label: 'Professional Skills' },
             { count: 'Direct', label: 'Call & WhatsApp' },
             { count: '₹0', label: 'Commission to Middlemen' },
           ].map((stat, idx) => (
@@ -176,56 +201,56 @@ export default async function HomePage() {
       {/* ─── 2. QUICK CIVIC ROW & EXPLORE CATEGORIES (WHITE BAND) ──────────── */}
       <div className="bg-white border-b border-slate-200 py-10 sm:py-14 space-y-12">
         <section className="max-w-7xl mx-auto px-4 sm:px-8">
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-4">
             <Link
               href="/pricing"
-              className="p-4 rounded-2xl bg-gradient-to-br from-amber-50 to-orange-100 border border-amber-200/80 hover:shadow-lg transition flex items-center gap-3.5 group"
+              className="p-3 sm:p-4 rounded-2xl bg-gradient-to-br from-amber-50 to-orange-100 border border-amber-200/80 hover:shadow-lg transition flex items-center gap-2.5 sm:gap-3.5 group"
             >
-              <div className="w-10 h-10 rounded-xl bg-amber-600 text-white flex items-center justify-center shrink-0 shadow-sm group-hover:scale-105 transition">
-                <Sparkles className="w-5 h-5" />
+              <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-amber-600 text-white flex items-center justify-center shrink-0 shadow-sm group-hover:scale-105 transition">
+                <Sparkles className="w-4 h-4 sm:w-5 sm:h-5" />
               </div>
               <div className="min-w-0">
-                <span className="text-[11px] font-bold text-amber-700 uppercase tracking-wider block whitespace-nowrap">Grow Business</span>
-                <span className="text-sm font-extrabold text-slate-900 block leading-tight whitespace-nowrap">Plans &amp; Pricing</span>
+                <span className="text-[10px] sm:text-[11px] font-bold text-amber-700 uppercase tracking-wider block truncate">Grow Business</span>
+                <span className="text-xs sm:text-sm font-extrabold text-slate-900 block leading-tight truncate">Plans &amp; Pricing</span>
               </div>
             </Link>
 
             <Link
               href="/explore"
-              className="p-4 rounded-2xl bg-gradient-to-br from-teal-50 to-emerald-100 border border-teal-200/80 hover:shadow-lg transition flex items-center gap-3.5 group"
+              className="p-3 sm:p-4 rounded-2xl bg-gradient-to-br from-teal-50 to-emerald-100 border border-teal-200/80 hover:shadow-lg transition flex items-center gap-2.5 sm:gap-3.5 group"
             >
-              <div className="w-10 h-10 rounded-xl bg-teal-700 text-white flex items-center justify-center shrink-0 shadow-sm group-hover:scale-105 transition">
-                <Home className="w-5 h-5" />
+              <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-teal-700 text-white flex items-center justify-center shrink-0 shadow-sm group-hover:scale-105 transition">
+                <Home className="w-4 h-4 sm:w-5 sm:h-5" />
               </div>
               <div className="min-w-0">
-                <span className="text-[11px] font-bold text-teal-700 uppercase tracking-wider block whitespace-nowrap">City Guide</span>
-                <span className="text-sm font-extrabold text-slate-900 block leading-tight whitespace-nowrap">Explore Kurnool</span>
+                <span className="text-[10px] sm:text-[11px] font-bold text-teal-700 uppercase tracking-wider block truncate">City Guide</span>
+                <span className="text-xs sm:text-sm font-extrabold text-slate-900 block leading-tight truncate">Explore Kurnool</span>
               </div>
             </Link>
 
             <Link
               href="/news"
-              className="p-4 rounded-2xl bg-gradient-to-br from-blue-50 to-indigo-100 border border-blue-200/80 hover:shadow-lg transition flex items-center gap-3.5 group"
+              className="p-3 sm:p-4 rounded-2xl bg-gradient-to-br from-blue-50 to-indigo-100 border border-blue-200/80 hover:shadow-lg transition flex items-center gap-2.5 sm:gap-3.5 group"
             >
-              <div className="w-10 h-10 rounded-xl bg-blue-700 text-white flex items-center justify-center shrink-0 shadow-sm group-hover:scale-105 transition">
-                <Newspaper className="w-5 h-5" />
+              <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-blue-700 text-white flex items-center justify-center shrink-0 shadow-sm group-hover:scale-105 transition">
+                <Newspaper className="w-4 h-4 sm:w-5 sm:h-5" />
               </div>
               <div className="min-w-0">
-                <span className="text-[11px] font-bold text-blue-700 uppercase tracking-wider block whitespace-nowrap">Featured</span>
-                <span className="text-sm font-extrabold text-slate-900 block leading-tight whitespace-nowrap">City Updates</span>
+                <span className="text-[10px] sm:text-[11px] font-bold text-blue-700 uppercase tracking-wider block truncate">Featured</span>
+                <span className="text-xs sm:text-sm font-extrabold text-slate-900 block leading-tight truncate">City Updates</span>
               </div>
             </Link>
 
             <Link
               href="/offers"
-              className="p-4 rounded-2xl bg-gradient-to-br from-amber-50 to-orange-100 border border-amber-200/80 hover:shadow-lg transition flex items-center gap-3.5 group"
+              className="p-3 sm:p-4 rounded-2xl bg-gradient-to-br from-amber-50 to-orange-100 border border-amber-200/80 hover:shadow-lg transition flex items-center gap-2.5 sm:gap-3.5 group"
             >
-              <div className="w-10 h-10 rounded-xl bg-amber-600 text-white flex items-center justify-center shrink-0 shadow-sm group-hover:scale-105 transition">
-                <Tag className="w-5 h-5" />
+              <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-amber-600 text-white flex items-center justify-center shrink-0 shadow-sm group-hover:scale-105 transition">
+                <Tag className="w-4 h-4 sm:w-5 sm:h-5" />
               </div>
               <div className="min-w-0">
-                <span className="text-[11px] font-bold text-amber-700 uppercase tracking-wider block whitespace-nowrap">Deals</span>
-                <span className="text-sm font-extrabold text-slate-900 block leading-tight whitespace-nowrap">Local Offers</span>
+                <span className="text-[10px] sm:text-[11px] font-bold text-amber-700 uppercase tracking-wider block truncate">Deals</span>
+                <span className="text-xs sm:text-sm font-extrabold text-slate-900 block leading-tight truncate">Local Offers</span>
               </div>
             </Link>
           </div>
@@ -233,7 +258,7 @@ export default async function HomePage() {
 
         {/* ─── 2. QUICK EXPLORE CATEGORIES ──────────────────────────────────── */}
         <section className="max-w-7xl mx-auto px-4 sm:px-8">
-          <div className="flex items-center justify-between mb-8">
+          <div className="flex flex-wrap items-end justify-between gap-3 mb-6 sm:mb-8">
             <div>
               <div className="flex items-center gap-2">
                 <span className="text-xs font-black uppercase tracking-wider text-blue-700 bg-blue-50 px-2.5 py-0.5 rounded-full border border-blue-100">
@@ -250,19 +275,19 @@ export default async function HomePage() {
 
             <Link
               href="/directory"
-              className="hidden sm:flex items-center gap-1.5 text-xs font-bold text-blue-600 hover:text-blue-800 transition"
+              className="inline-flex items-center gap-1 text-xs font-bold text-blue-600 hover:text-blue-800 transition whitespace-nowrap shrink-0"
             >
-              <span>View All 36 Categories</span>
+              <span>View All ({MASTER_CATEGORIES.length})</span>
               <ChevronRight className="w-4 h-4" />
             </Link>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3 sm:gap-4">
+          <div className="flex overflow-x-auto no-scrollbar gap-3 pb-2 -mx-4 px-4 sm:mx-0 sm:px-0 sm:grid sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 sm:gap-4 sm:overflow-visible">
             {MASTER_CATEGORIES.slice(0, 12).map((cat) => (
               <Link
                 key={cat.id}
                 href={`/directory?category=${cat.id}`}
-                className="bg-white border border-slate-200 rounded-2xl p-4 hover:border-blue-400 hover:shadow-md transition group text-center flex flex-col items-center justify-center gap-2"
+                className="w-32 shrink-0 sm:w-auto bg-white border border-slate-200 rounded-2xl p-3.5 sm:p-4 hover:border-blue-400 hover:shadow-md transition group text-center flex flex-col items-center justify-center gap-2"
               >
                 <div
                   className="w-12 h-12 rounded-xl flex items-center justify-center transition group-hover:scale-105"
@@ -287,7 +312,7 @@ export default async function HomePage() {
       {/* ─── 3. FEATURED BUSINESSES SPOTLIGHT (SLATE BAND) ─────────────────── */}
       <div className="bg-slate-100 border-b border-slate-200 py-12 sm:py-16">
         <section className="max-w-7xl mx-auto px-4 sm:px-8">
-          <div className="flex items-center justify-between mb-8 mt-4">
+          <div className="flex flex-wrap items-end justify-between gap-3 mb-6 sm:mb-8 mt-2">
             <div>
               <div className="flex items-center gap-2">
                 <span className="text-xs font-black uppercase tracking-wider text-amber-700 bg-amber-50 px-2.5 py-0.5 rounded-full border border-amber-200">
@@ -304,20 +329,20 @@ export default async function HomePage() {
 
             <Link
               href="/directory"
-              className="hidden sm:flex items-center gap-1.5 text-xs font-bold text-blue-600 hover:text-blue-800 transition"
+              className="inline-flex items-center gap-1 text-xs font-bold text-blue-600 hover:text-blue-800 transition whitespace-nowrap shrink-0"
             >
-              <span>Explore All Businesses</span>
+              <span>View All</span>
               <ChevronRight className="w-4 h-4" />
             </Link>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+          <div className="flex overflow-x-auto snap-x snap-mandatory no-scrollbar gap-4 pb-2 -mx-4 px-4 sm:mx-0 sm:px-0 sm:grid sm:grid-cols-2 lg:grid-cols-3 sm:gap-6 sm:overflow-visible">
             {displayedBusinesses.map((biz) => {
               const imgUrl = biz.coverImage || biz.bannerUrl || (biz as any).thumbnailUrl || (biz as any).logoUrl || (biz.images && biz.images[0]);
               return (
                 <div
                   key={biz.id}
-                  className="bg-[#FFFDF5] border-2 border-amber-400 rounded-2xl overflow-hidden shadow-sm hover:shadow-md transition flex flex-col justify-between"
+                  className="w-[82vw] max-w-[320px] shrink-0 snap-start sm:w-auto sm:max-w-none bg-[#FFFDF5] border-2 border-amber-400 rounded-2xl overflow-hidden shadow-sm hover:shadow-md transition flex flex-col justify-between"
                 >
                   <Link href={`/business/${biz.id}`} className="block group flex-1">
                     {/* Image / Banner */}
@@ -341,11 +366,13 @@ export default async function HomePage() {
                         <span>👑 Featured</span>
                       </div>
 
-                      {/* Rating */}
-                      <div className="absolute top-3 right-3 bg-white/95 backdrop-blur-sm px-2 py-1 rounded-lg text-[11px] font-bold text-slate-800 flex items-center gap-1 shadow-sm border border-slate-200">
-                        <Star className="w-3.5 h-3.5 text-amber-500 fill-amber-500" />
-                        <span>{biz.ratingCount && biz.ratingCount > 0 ? Number(biz.ratingAvg || 5).toFixed(1) : 'New'}</span>
-                      </div>
+                      {/* Rating (shown only when business has real customer reviews) */}
+                      {biz.ratingCount && biz.ratingCount > 0 ? (
+                        <div className="absolute top-3 right-3 bg-white/95 backdrop-blur-sm px-2 py-1 rounded-lg text-[11px] font-bold text-slate-800 flex items-center gap-1 shadow-sm border border-slate-200">
+                          <Star className="w-3.5 h-3.5 text-amber-500 fill-amber-500" />
+                          <span>{Number(biz.ratingAvg || 5).toFixed(1)}</span>
+                        </div>
+                      ) : null}
                     </div>
 
                     {/* Content */}
@@ -377,30 +404,32 @@ export default async function HomePage() {
                   </Link>
 
                   {/* Action Buttons */}
-                  <div className="p-4 pt-3 border-t border-slate-100 flex items-center gap-2">
-                    <a
-                      href={`tel:${biz.phone}`}
-                      className="py-2.5 px-3 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-bold flex items-center justify-center gap-1.5 transition whitespace-nowrap"
-                    >
-                      <Phone className="w-3.5 h-3.5" />
-                      <span>Call</span>
-                    </a>
-
-                    {biz.whatsapp && (
+                  <div className="p-4 pt-3 border-t border-slate-100 space-y-2">
+                    <div className={`grid ${biz.whatsapp ? 'grid-cols-2' : 'grid-cols-1'} gap-2`}>
                       <a
-                        href={`https://wa.me/${(() => { const d = (biz.whatsapp || '').replace(/[^0-9]/g, ''); return d.startsWith('91') && d.length > 10 ? d : `91${d.slice(-10)}`; })()}`}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="py-2.5 px-3 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-bold flex items-center justify-center gap-1.5 transition whitespace-nowrap"
+                        href={`tel:${biz.phone}`}
+                        className="py-2 px-3 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-bold flex items-center justify-center gap-1.5 transition whitespace-nowrap"
                       >
-                        <MessageCircle className="w-3.5 h-3.5" />
-                        <span>WhatsApp</span>
+                        <Phone className="w-3.5 h-3.5" />
+                        <span>Call</span>
                       </a>
-                    )}
+
+                      {biz.whatsapp && (
+                        <a
+                          href={`https://wa.me/${(() => { const d = (biz.whatsapp || '').replace(/[^0-9]/g, ''); return d.startsWith('91') && d.length > 10 ? d : `91${d.slice(-10)}`; })()}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="py-2 px-3 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-bold flex items-center justify-center gap-1.5 transition whitespace-nowrap"
+                        >
+                          <MessageCircle className="w-3.5 h-3.5" />
+                          <span>WhatsApp</span>
+                        </a>
+                      )}
+                    </div>
 
                     <Link
                       href={`/business/${biz.id}`}
-                      className="flex-1 py-2.5 px-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold flex items-center justify-center gap-1 transition whitespace-nowrap"
+                      className="w-full py-2.5 px-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold flex items-center justify-center gap-1 transition whitespace-nowrap"
                     >
                       <span>View Profile →</span>
                     </Link>
@@ -432,17 +461,17 @@ export default async function HomePage() {
 
               <Link
                 href="/directory?tab=professionals"
-                className="py-2.5 px-5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-black shadow-md transition shrink-0 whitespace-nowrap"
+                className="self-start md:self-auto py-2.5 px-5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-black shadow-md transition shrink-0 whitespace-nowrap text-center"
               >
-                Browse All 28+ Pro Categories →
+                Browse All {PROFESSIONAL_CATEGORIES.length} Pro Categories →
               </Link>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="flex overflow-x-auto snap-x snap-mandatory no-scrollbar gap-4 pb-2 -mx-4 px-4 sm:mx-0 sm:px-0 sm:grid sm:grid-cols-2 lg:grid-cols-4 sm:gap-4 sm:overflow-visible">
               {displayedPros.map((pro) => (
                 <div
                   key={pro.id}
-                  className="bg-[#FFFDF5] text-slate-900 rounded-2xl p-5 shadow-sm border-2 border-amber-400 hover:shadow-md transition space-y-3 flex flex-col justify-between"
+                  className="w-[265px] shrink-0 snap-start sm:w-auto bg-[#FFFDF5] text-slate-900 rounded-2xl p-5 shadow-sm border-2 border-amber-400 hover:shadow-md transition space-y-3 flex flex-col justify-between"
                 >
                   <Link href={`/professional/${pro.id}`} className="block group">
                     <div className="flex items-center justify-between gap-2 mb-2">
@@ -471,12 +500,14 @@ export default async function HomePage() {
                     <div className="pt-3 space-y-1.5 text-xs text-slate-600">
                       <div className="flex items-center justify-between">
                         <span className="text-slate-400 font-medium">Starting Fee:</span>
-                        <span className="font-bold text-slate-900">{pro.visitingCharges || '₹150'}</span>
+                        <span className="font-bold text-slate-900">{pro.visitingCharges || 'On Quote'}</span>
                       </div>
-                      <div className="flex items-center justify-between">
-                        <span className="text-slate-400 font-medium">Experience:</span>
-                        <span className="font-bold text-slate-900">{pro.experienceYears || 3}+ Years</span>
-                      </div>
+                      {Number(pro.experienceYears || 0) > 0 && (
+                        <div className="flex items-center justify-between">
+                          <span className="text-slate-400 font-medium">Experience:</span>
+                          <span className="font-bold text-slate-900">{pro.experienceYears}+ Years</span>
+                        </div>
+                      )}
                     </div>
                   </Link>
 
@@ -518,7 +549,7 @@ export default async function HomePage() {
       {/* ─── 5. EXCLUSIVE CITY DEALS & OFFERS (WARM AMBER BAND) ───────────── */}
       <div className="bg-amber-50/60 border-b border-amber-200/70 py-12 sm:py-16">
         <section className="max-w-7xl mx-auto px-4 sm:px-8">
-          <div className="flex items-center justify-between mb-8">
+          <div className="flex flex-wrap items-end justify-between gap-3 mb-6 sm:mb-8">
             <div>
               <div className="flex items-center gap-2">
                 <span className="text-xs font-black uppercase tracking-wider text-amber-700 bg-amber-50 px-2.5 py-0.5 rounded-full border border-amber-200">
@@ -533,17 +564,46 @@ export default async function HomePage() {
               </p>
             </div>
 
-            <Link
-              href="/offers"
-              className="hidden sm:flex items-center gap-1.5 text-xs font-bold text-amber-600 hover:text-amber-800 transition"
-            >
-              <span>View All Deals</span>
-              <ChevronRight className="w-4 h-4" />
-            </Link>
+            <div className="flex items-center gap-2 shrink-0">
+              <Link
+                href="/offers"
+                className="px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-black transition whitespace-nowrap"
+              >
+                + Post Offer
+              </Link>
+              <Link
+                href="/offers"
+                className="inline-flex items-center gap-1 text-xs font-bold text-amber-700 hover:text-amber-900 transition whitespace-nowrap"
+              >
+                <span>View All</span>
+                <ChevronRight className="w-4 h-4" />
+              </Link>
+            </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-            {offers.slice(0, 3).map((offer) => (
+          {(() => {
+            const activeOffers = offers.filter((o: any) => !o.isExpired);
+            if (activeOffers.length === 0) {
+              return (
+                <div className="bg-white border border-dashed border-amber-300 rounded-2xl p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div>
+                    <h3 className="font-black text-slate-900 text-base">Special City Offers</h3>
+                    <p className="text-xs text-slate-600 mt-1">
+                      No active offers posted today. Local Kurnool shops &amp; professionals can publish discounts anytime!
+                    </p>
+                  </div>
+                  <Link
+                    href="/offers"
+                    className="self-start sm:self-auto px-4 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-black whitespace-nowrap transition"
+                  >
+                    Explore Offers &amp; Local Market →
+                  </Link>
+                </div>
+              );
+            }
+            return (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+                {activeOffers.slice(0, 3).map((offer) => (
               <div
                 key={offer.id}
                 className="bg-white border border-amber-200/80 rounded-2xl p-5 shadow-sm space-y-3 relative overflow-hidden"
@@ -581,32 +641,164 @@ export default async function HomePage() {
               </div>
             ))}
           </div>
+            );
+          })()}
         </section>
       </div>
+
+      {/* ─── 5B. LATEST TO-LET PROPERTIES IN KURNOOL (EMERALD BAND) ────────── */}
+      {rentals.length > 0 && (
+        <div className="bg-emerald-50/50 border-b border-emerald-200/70 py-12 sm:py-16">
+          <section className="max-w-7xl mx-auto px-4 sm:px-8">
+            <div className="flex flex-wrap items-end justify-between gap-3 mb-6 sm:mb-8">
+              <div>
+                <span className="inline-flex items-center gap-1.5 text-xs font-black uppercase tracking-wider text-teal-800 bg-teal-100 px-2.5 py-0.5 rounded-full border border-teal-200">
+                  <KeyRound className="w-3.5 h-3.5" />
+                  To-Let Board
+                </span>
+                <h2 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight mt-1">
+                  Houses &amp; Flats for Rent in Kurnool
+                </h2>
+                <p className="text-slate-500 text-xs sm:text-sm mt-0.5">
+                  Direct owner To-Let listings with zero brokerage — contact landlords directly.
+                </p>
+              </div>
+              <Link
+                href="/rent"
+                className="inline-flex items-center gap-1 text-xs font-bold text-teal-700 hover:text-teal-900 transition whitespace-nowrap shrink-0"
+              >
+                <span>View All To-Let</span>
+                <ChevronRight className="w-4 h-4" />
+              </Link>
+            </div>
+
+            <div className="flex overflow-x-auto snap-x snap-mandatory no-scrollbar gap-4 pb-2 -mx-4 px-4 sm:mx-0 sm:px-0 sm:grid sm:grid-cols-2 lg:grid-cols-3 sm:gap-5 sm:overflow-visible">
+              {rentals.slice(0, 6).map((r) => {
+                const rPhoto = (r.images && r.images[0]) || '';
+                return (
+                  <Link
+                    key={r.id}
+                    href="/rent"
+                    className="w-[80vw] max-w-[300px] shrink-0 snap-start sm:w-auto sm:max-w-none bg-white border border-teal-200/80 rounded-2xl overflow-hidden shadow-xs hover:shadow-md transition group flex flex-col"
+                  >
+                    <div className="relative h-36 bg-teal-50 overflow-hidden">
+                      {rPhoto ? (
+                        <img src={rPhoto} alt={r.title_en} className="w-full h-full object-cover group-hover:scale-105 transition duration-300" loading="lazy" />
+                      ) : (
+                        <div className="w-full h-full flex items-center justify-center text-teal-300">
+                          <Home className="w-10 h-10" />
+                        </div>
+                      )}
+                      <span className="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-lg bg-teal-700 text-white text-[11px] font-black">
+                        {r.bhk}
+                      </span>
+                      <span className="absolute bottom-2.5 left-2.5 px-2.5 py-1 rounded-lg bg-white/95 text-teal-900 text-xs font-black shadow-xs">
+                        ₹{Number(r.monthlyRent || 0).toLocaleString('en-IN')}/mo
+                      </span>
+                    </div>
+                    <div className="p-4 space-y-1">
+                      <h3 className="font-bold text-sm text-slate-900 line-clamp-1 group-hover:text-teal-700">{r.title_en}</h3>
+                      <p className="text-xs text-slate-500 flex items-center gap-1 line-clamp-1">
+                        <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                        <span>{r.area || 'Kurnool'}</span>
+                      </p>
+                    </div>
+                  </Link>
+                );
+              })}
+            </div>
+          </section>
+        </div>
+      )}
+
+      {/* ─── 5C. LATEST CITY UPDATES (INDIGO BAND) ─────────────────────────── */}
+      {cityNews.length > 0 && (
+        <div className="bg-slate-50 border-b border-slate-200 py-12 sm:py-16">
+          <section className="max-w-7xl mx-auto px-4 sm:px-8">
+            <div className="flex flex-wrap items-end justify-between gap-3 mb-6 sm:mb-8">
+              <div>
+                <span className="inline-flex items-center gap-1.5 text-xs font-black uppercase tracking-wider text-blue-700 bg-blue-50 px-2.5 py-0.5 rounded-full border border-blue-200">
+                  <Newspaper className="w-3.5 h-3.5" />
+                  City Updates
+                </span>
+                <h2 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight mt-1">
+                  Latest Kurnool City Updates
+                </h2>
+                <p className="text-slate-500 text-xs sm:text-sm mt-0.5">
+                  Civic announcements, development updates, traffic alerts, and community notices.
+                </p>
+              </div>
+              <Link
+                href="/news"
+                className="inline-flex items-center gap-1 text-xs font-bold text-blue-600 hover:text-blue-800 transition whitespace-nowrap shrink-0"
+              >
+                <span>All City Updates</span>
+                <ChevronRight className="w-4 h-4" />
+              </Link>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+              {cityNews.slice(0, 3).map((story) => (
+                <Link
+                  key={story.id}
+                  href="/news"
+                  className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs hover:shadow-md hover:border-blue-300 transition flex flex-col justify-between space-y-3"
+                >
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 text-[10px] font-black uppercase">
+                        {story.category || 'Civic'}
+                      </span>
+                      <span className="text-[11px] text-slate-400 font-medium">
+                        {story.publishedAt || 'Recent'}
+                      </span>
+                    </div>
+                    <h3 className="font-black text-slate-900 text-base line-clamp-2 leading-snug">
+                      {story.title_en}
+                    </h3>
+                    <p className="text-xs text-slate-600 line-clamp-2 leading-relaxed">
+                      {story.content_en || (story as any).summary_en || ''}
+                    </p>
+                  </div>
+                  <span className="text-xs font-bold text-blue-600">Read Update →</span>
+                </Link>
+              ))}
+            </div>
+          </section>
+        </div>
+      )}
 
       {/* ─── 6. COMMUNITY NOTICES (WHITE BAND) ───────────────────────────── */}
       {bazaarItems.length > 0 && (
         <div className="bg-white border-b border-slate-200 py-12 sm:py-16">
           <section className="max-w-7xl mx-auto px-4 sm:px-8">
-            <div className="flex items-center justify-between mb-8">
+            <div className="flex flex-wrap items-end justify-between gap-3 mb-6 sm:mb-8">
               <div>
                 <span className="text-xs font-black uppercase tracking-wider text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200">
-                  Free Local Classifieds
+                  Free Local Market
                 </span>
                 <h2 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight mt-1">
-                  Local Classifieds
+                  Local Market
                 </h2>
                 <p className="text-slate-500 text-xs sm:text-sm mt-0.5">
-                  Free local classifieds posted by Kurnool residents. Meet in person — Kurnool One does not sell these items or handle any payments.
+                  Free community listings posted by Kurnool residents. Meet in person — Kurnool One does not sell these items or handle any payments.
                 </p>
               </div>
-              <Link
-                href="/offers?tab=bazaar"
-                className="hidden sm:flex items-center gap-1.5 text-xs font-bold text-emerald-700 hover:text-emerald-900 transition whitespace-nowrap"
-              >
-                <span>View All Classifieds</span>
-                <ChevronRight className="w-4 h-4" />
-              </Link>
+              <div className="flex items-center gap-2 shrink-0">
+                <Link
+                  href="/offers?tab=market"
+                  className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black transition whitespace-nowrap"
+                >
+                  + Post Item
+                </Link>
+                <Link
+                  href="/offers?tab=market"
+                  className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 hover:text-emerald-900 transition whitespace-nowrap"
+                >
+                  <span>View All</span>
+                  <ChevronRight className="w-4 h-4" />
+                </Link>
+              </div>
             </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
@@ -615,7 +807,7 @@ export default async function HomePage() {
                 return (
                   <Link
                     key={item.id}
-                    href="/offers?tab=bazaar"
+                    href={`/offers?tab=market&item=${item.id}`}
                     className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-xs hover:shadow-md hover:border-emerald-400 transition group flex flex-col"
                   >
                     <div className="relative h-36 sm:h-40 w-full bg-slate-100 overflow-hidden">

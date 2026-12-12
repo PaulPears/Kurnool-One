@@ -72,7 +72,7 @@ export default function DisclaimerScreen({ navigation }: any) {
           </View>
           <Text style={[styles.bodyText, { color: '#1E293B' }]}>
             {language === 'en'
-              ? 'Business profiles, service rates, working hours, rental listings, and classifieds are submitted by independent users and merchants. Kurnool One does not warrant the accuracy, quality, or availability of third-party goods or services.'
+              ? 'Business profiles, service rates, working hours, rental listings, and Local Market posts are submitted by independent users and merchants. Kurnool One does not warrant the accuracy, quality, or availability of third-party goods or services.'
               : 'వ్యాపార వివరాలు, ధరలు మరియు అద్దె ఇళ్ల సమాచారం సంబంధిత యజమానులు అందించినవి. లావాదేవీలకు ముందు వినియోగదారులు స్వయంగా ధృవీకరించుకోవాలి.'}
           </Text>
         </View>
@@ -97,13 +97,13 @@ export default function DisclaimerScreen({ navigation }: any) {
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 }}>
             <Ionicons name="pricetags" size={18} color="#059669" />
             <Text style={[styles.sectionHeading, { marginBottom: 0 }]}>
-              {language === 'en' ? '4. Free Local Classifieds & To-Let Board' : '4. ఉచిత స్థానిక క్లాసిఫైడ్స్ & టూ-లెట్ బోర్డ్'}
+              {language === 'en' ? '4. Free Local Market & To-Let Board' : '4. ఉచిత లోకల్ మార్కెట్ & టూ-లెట్ బోర్డ్'}
             </Text>
           </View>
           <Text style={styles.bodyText}>
             {language === 'en'
-              ? 'The Kurnool One Local Classifieds and To-Let Board are free boards for Kurnool residents. Kurnool One does not sell listed items, hold item prices or rent deposits, or charge brokerage. Always meet in person and verify directly.'
-              : 'స్థానిక క్లాసిఫైడ్స్ మరియు టూ-లెట్ బోర్డ్ ఉచిత కమ్యూనిటీ వేదికలు. కర్నూలు వన్ వస్తువులను విక్రయించదు, అద్దె/డిపాజిట్లు లేదా బ్రోకరేజ్ వసూలు చేయదు. కొనుగోలు లేదా అద్దెకు ముందు ప్రత్యక్షంగా పరిశీలించండి.'}
+              ? 'The Kurnool One Local Market and To-Let Board are free boards for Kurnool residents. Kurnool One does not sell listed items, hold item prices or rent deposits, or charge brokerage. Always meet in person and verify directly.'
+              : 'లోకల్ మార్కెట్ మరియు టూ-లెట్ బోర్డ్ ఉచిత కమ్యూనిటీ వేదికలు. కర్నూలు వన్ వస్తువులను విక్రయించదు, అద్దె/డిపాజిట్లు లేదా బ్రోకరేజ్ వసూలు చేయదు. కొనుగోలు లేదా అద్దెకు ముందు ప్రత్యక్షంగా పరిశీలించండి.'}
           </Text>
         </View>
 

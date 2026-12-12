@@ -21,7 +21,7 @@ interface ReportModalProps {
   onClose: () => void;
   targetId: string;
   targetTitle: string;
-  reportType: 'business' | 'professional' | 'deal' | 'news' | 'community_post' | 'marketplace';
+  reportType: 'business' | 'professional' | 'deal' | 'news' | 'community_post' | 'marketplace' | 'house_rental';
 }
 
 const REPORT_REASONS = [
@@ -80,7 +80,7 @@ export const ReportModal: React.FC<ReportModalProps> = ({
   };
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+    <Modal visible={visible} transparent statusBarTranslucent animationType="fade" onRequestClose={onClose}>
       <KeyboardAvoidingView
         style={styles.overlay}
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}

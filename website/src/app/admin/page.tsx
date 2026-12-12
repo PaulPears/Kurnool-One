@@ -4,6 +4,7 @@ export const dynamic = 'force-dynamic';
 
 import React, { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
+import RevenueLedgerPanel from '@/components/admin/RevenueLedgerPanel';
 import {
   ShieldCheck,
   Building2,
@@ -65,6 +66,7 @@ import {
   collection,
   getDocs,
   getDoc,
+  setDoc,
   doc,
   updateDoc,
   deleteDoc,
@@ -201,6 +203,9 @@ export default function DedicatedAdminConsole() {
   const ADMIN_PAGE_SIZE = 25;
   const [visibleCounts, setVisibleCounts] = useState<Record<string, number>>({});
   const [overviewCounts, setOverviewCounts] = useState<Record<string, number>>({});
+  const [expiryFilter, setExpiryFilter] = useState<'all' | 'expired' | 'expiring_7' | 'expiring_30' | 'paid' | 'free'>('all');
+  const [expirySort, setExpirySort] = useState<'default' | 'expiry_soonest' | 'expiry_latest' | 'expired_first'>('default');
+  const [dealsPushTab, setDealsPushTab] = useState<'pending' | 'sent'>('pending');
   const [hasMoreServer, setHasMoreServer] = useState<Record<string, boolean>>({});
   const [loadingMoreKey, setLoadingMoreKey] = useState<string | null>(null);
   const loadedTabsRef = React.useRef<Set<string>>(new Set());
@@ -467,6 +472,7 @@ export default function DedicatedAdminConsole() {
       usersC,
       delC,
       reportsC,
+      installsC,
     ] = await Promise.all([
       countOf('businesses'),
       countOf('professionals'),
@@ -482,6 +488,7 @@ export default function DedicatedAdminConsole() {
       countOf('users'),
       countOf('deletion_requests'),
       countOf('reports'),
+      countOf('app_installs'),
     ]);
     setOverviewCounts({
       businesses: bizC,
@@ -498,6 +505,7 @@ export default function DedicatedAdminConsole() {
       users: usersC,
       deletion_requests: delC,
       reported_content: reportsC,
+      app_installs: installsC,
     });
   };
 
@@ -554,14 +562,7 @@ export default function DedicatedAdminConsole() {
         setHasMoreServer((p) => ({ ...p, marketplace: snap.docs.length === ADMIN_PAGE_SIZE }));
         setMarketplaceList((prev) => (append ? [...prev, ...items.filter((i) => !prev.some((x) => x.id === i.id))] : items));
       } else if (tab === 'subscriptions') {
-        const q = cursor
-          ? query(collection(db, 'subscriptions'), orderBy('createdAt', 'desc'), startAfter(cursor), limit(ADMIN_PAGE_SIZE))
-          : query(collection(db, 'subscriptions'), orderBy('createdAt', 'desc'), limit(ADMIN_PAGE_SIZE));
-        const snap = await getDocs(q);
-        const items = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-        cursorsRef.current.subscriptions = snap.docs[snap.docs.length - 1] || null;
-        setHasMoreServer((p) => ({ ...p, subscriptions: snap.docs.length === ADMIN_PAGE_SIZE }));
-        setSubscriptionsList((prev) => (append ? [...prev, ...items.filter((i) => !prev.some((x) => x.id === i.id))] : items));
+        // Handled directly inside RevenueLedgerPanel with server limit(50) + Excel export
       } else if (tab === 'users') {
         const q = cursor
           ? query(collection(db, 'users'), startAfter(cursor), limit(ADMIN_PAGE_SIZE))
@@ -637,36 +638,87 @@ export default function DedicatedAdminConsole() {
           setCategoriesList(snap.docs.map((d) => ({ id: d.id, ...d.data() } as CategoryItem)));
         }
       } else if (tab === 'notifications') {
-        const notifData = await fetchBroadcastNotifications();
-        setNotificationsList(notifData);
+        const q = cursor
+          ? query(collection(db, 'broadcast_notifications'), orderBy('createdAt', 'desc'), startAfter(cursor), limit(ADMIN_PAGE_SIZE))
+          : query(collection(db, 'broadcast_notifications'), orderBy('createdAt', 'desc'), limit(ADMIN_PAGE_SIZE));
+        const snap = await getDocs(q);
+        const items = snap.docs.map((d) => {
+          const raw: any = d.data();
+          const sentAt =
+            raw.sentAt ||
+            (raw.createdAt?.toDate
+              ? raw.createdAt.toDate().toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })
+              : 'Recently');
+          return { id: d.id, ...raw, sentAt } as BroadcastNotificationItem;
+        });
+        cursorsRef.current.notifications = snap.docs[snap.docs.length - 1] || null;
+        setHasMoreServer((p) => ({ ...p, notifications: snap.docs.length === ADMIN_PAGE_SIZE }));
+        setNotificationsList((prev) => (append ? [...prev, ...items.filter((i) => !prev.some((x) => x.id === i.id))] : items));
       } else if (tab === 'news') {
-        const snap = await getDocs(query(collection(db, 'news'), limit(50)));
-        setNewsList(snap.docs.map((d) => ({ id: d.id, ...d.data() } as NewsItem)));
+        const q = cursor
+          ? query(collection(db, 'news'), orderBy('createdAt', 'desc'), startAfter(cursor), limit(ADMIN_PAGE_SIZE))
+          : query(collection(db, 'news'), orderBy('createdAt', 'desc'), limit(ADMIN_PAGE_SIZE));
+        const snap = await getDocs(q);
+        const items = snap.docs.map((d) => ({ id: d.id, ...d.data() } as NewsItem));
+        cursorsRef.current.news = snap.docs[snap.docs.length - 1] || null;
+        setHasMoreServer((p) => ({ ...p, news: snap.docs.length === ADMIN_PAGE_SIZE }));
+        setNewsList((prev) => (append ? [...prev, ...items.filter((i) => !prev.some((x) => x.id === i.id))] : items));
       } else if (tab === 'house_rentals') {
-        const snap = await getDocs(query(collection(db, 'house_rentals'), limit(50)));
-        setRentalsList(snap.docs.map((d) => ({ id: d.id, ...d.data() } as HouseRentalItem)));
+        const q = cursor
+          ? query(collection(db, 'house_rentals'), orderBy('createdAt', 'desc'), startAfter(cursor), limit(ADMIN_PAGE_SIZE))
+          : query(collection(db, 'house_rentals'), orderBy('createdAt', 'desc'), limit(ADMIN_PAGE_SIZE));
+        const snap = await getDocs(q);
+        const items = snap.docs.map((d) => ({ id: d.id, ...d.data() } as HouseRentalItem));
+        cursorsRef.current.house_rentals = snap.docs[snap.docs.length - 1] || null;
+        setHasMoreServer((p) => ({ ...p, house_rentals: snap.docs.length === ADMIN_PAGE_SIZE }));
+        setRentalsList((prev) => (append ? [...prev, ...items.filter((i) => !prev.some((x) => x.id === i.id))] : items));
       } else if (tab === 'deletion_requests') {
-        const snap = await getDocs(query(collection(db, 'deletion_requests'), limit(50)));
-        setDeletionRequestsList(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+        const q = cursor
+          ? query(collection(db, 'deletion_requests'), startAfter(cursor), limit(ADMIN_PAGE_SIZE))
+          : query(collection(db, 'deletion_requests'), limit(ADMIN_PAGE_SIZE));
+        const snap = await getDocs(q);
+        const items = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        cursorsRef.current.deletion_requests = snap.docs[snap.docs.length - 1] || null;
+        setHasMoreServer((p) => ({ ...p, deletion_requests: snap.docs.length === ADMIN_PAGE_SIZE }));
+        setDeletionRequestsList((prev) => (append ? [...prev, ...items.filter((i) => !prev.some((x) => x.id === i.id))] : items));
       } else if (tab === 'partners') {
-        const snap = await getDocs(query(collection(db, 'partners'), limit(100)));
-        setPartnersList(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+        const q = cursor
+          ? query(collection(db, 'partners'), startAfter(cursor), limit(ADMIN_PAGE_SIZE))
+          : query(collection(db, 'partners'), limit(ADMIN_PAGE_SIZE));
+        const snap = await getDocs(q);
+        const items = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        cursorsRef.current.partners = snap.docs[snap.docs.length - 1] || null;
+        setHasMoreServer((p) => ({ ...p, partners: snap.docs.length === ADMIN_PAGE_SIZE }));
+        setPartnersList((prev) => (append ? [...prev, ...items.filter((i) => !prev.some((x) => x.id === i.id))] : items));
       } else if (tab === 'hot_deals') {
-        const offersData = await fetchAllOffersAdmin(100);
-        setOffersList(offersData);
+        const q = cursor
+          ? query(collection(db, 'promotions'), orderBy('createdAt', 'desc'), startAfter(cursor), limit(ADMIN_PAGE_SIZE))
+          : query(collection(db, 'promotions'), orderBy('createdAt', 'desc'), limit(ADMIN_PAGE_SIZE));
+        const snap = await getDocs(q);
+        const items = snap.docs.map((d) => ({ id: d.id, ...d.data() } as OfferItem));
+        cursorsRef.current.hot_deals = snap.docs[snap.docs.length - 1] || null;
+        setHasMoreServer((p) => ({ ...p, hot_deals: snap.docs.length === ADMIN_PAGE_SIZE }));
+        setOffersList((prev) => (append ? [...prev, ...items.filter((i) => !prev.some((x) => x.id === i.id))] : items));
       } else if (tab === 'reported_content') {
+        const repQuery = cursor
+          ? query(collection(db, 'reports'), startAfter(cursor), limit(ADMIN_PAGE_SIZE))
+          : query(collection(db, 'reports'), limit(ADMIN_PAGE_SIZE));
         const [directRepSnap, postRepSnap] = await Promise.all([
-          getDocs(query(collection(db, 'reports'), limit(50))).catch(() => null),
-          getDocs(query(collection(db, 'posts'), where('reportCount', '>', 0), limit(50))).catch(() => null),
+          getDocs(repQuery).catch(() => null),
+          !append ? getDocs(query(collection(db, 'posts'), where('reportCount', '>', 0), limit(ADMIN_PAGE_SIZE))).catch(() => null) : Promise.resolve(null),
         ]);
         const aggregatedReports: any[] = [];
         if (directRepSnap && !directRepSnap.empty) {
-          directRepSnap.forEach((d) => aggregatedReports.push({ id: d.id, reportType: 'listing_or_general', ...d.data() }));
+          directRepSnap.forEach((d) => aggregatedReports.push({ id: d.id, sourceCollection: 'reports', reportType: 'listing_or_general', ...d.data() }));
+          cursorsRef.current.reported_content = directRepSnap.docs[directRepSnap.docs.length - 1] || null;
+          setHasMoreServer((p) => ({ ...p, reported_content: directRepSnap.docs.length === ADMIN_PAGE_SIZE }));
+        } else {
+          setHasMoreServer((p) => ({ ...p, reported_content: false }));
         }
         if (postRepSnap && !postRepSnap.empty) {
-          postRepSnap.forEach((d) => aggregatedReports.push({ id: d.id, reportType: 'community_post', ...d.data() }));
+          postRepSnap.forEach((d) => aggregatedReports.push({ id: d.id, sourceCollection: 'posts', reportType: 'community_post', ...d.data() }));
         }
-        setReportsList(aggregatedReports);
+        setReportsList((prev) => (append ? [...prev, ...aggregatedReports.filter((i) => !prev.some((x) => x.id === i.id))] : aggregatedReports));
       }
 
       loadedTabsRef.current.add(tab);
@@ -814,6 +866,10 @@ export default function DedicatedAdminConsole() {
   };
 
   const handleBroadcastDealPush = async (deal: any) => {
+    if (deal.pushSent) {
+      alert('Push notification was already sent for this deal. Duplicate broadcasts are locked.');
+      return;
+    }
     try {
       const discount = deal.discountText || 'Special Offer';
       const store = deal.businessName || 'Kurnool Merchant';
@@ -832,6 +888,7 @@ export default function DedicatedAdminConsole() {
       });
 
       let pushNote = '';
+      let sentCount = 0;
       try {
         const idToken = await auth.currentUser?.getIdToken();
         if (idToken) {
@@ -850,15 +907,27 @@ export default function DedicatedAdminConsole() {
           });
           const pushData = await pushRes.json();
           if (pushRes.ok && pushData.success) {
+            sentCount = Number(pushData.sentCount || 0);
             pushNote =
-              pushData.sentCount > 0
-                ? ` (Delivered push to ${pushData.sentCount} mobile devices!)`
+              sentCount > 0
+                ? ` (Delivered push to ${sentCount} mobile devices!)`
                 : ' (Saved in-app; 0 registered push tokens yet)';
           }
         }
       } catch (pushErr) {
         console.warn('Deal push delivery warning:', pushErr);
       }
+
+      // Lock deal so duplicate push notifications cannot be sent again
+      const sentAtIso = new Date().toISOString();
+      await updateDoc(doc(db, 'promotions', deal.id), {
+        pushSent: true,
+        pushSentAt: sentAtIso,
+        pushSentCount: sentCount,
+      });
+      setOffersList((prev) =>
+        prev.map((o: any) => (o.id === deal.id ? { ...o, pushSent: true, pushSentAt: sentAtIso, pushSentCount: sentCount } : o))
+      );
 
       await logAdminAction('broadcast_push', 'promotions', deal.id, `Broadcasted push notification for deal "${deal.title_en}"${pushNote}`);
       setToast(`Instant push sent for "${deal.title_en}"!${pushNote}`);
@@ -870,7 +939,7 @@ export default function DedicatedAdminConsole() {
   // ─── ACTIONS: REPORTED CONTENT MODERATION ──────────────────────────────────
   const handleDismissReport = async (reportItem: any) => {
     try {
-      if (reportItem.reportType === 'community_post') {
+      if (reportItem.sourceCollection === 'posts') {
         await updateDoc(doc(db, 'posts', reportItem.id), { reportCount: 0 });
       } else {
         await deleteDoc(doc(db, 'reports', reportItem.id));
@@ -886,10 +955,10 @@ export default function DedicatedAdminConsole() {
   const handleDeleteReportedItem = async (reportItem: any) => {
     if (!confirm('Are you sure you want to delete this reported item from the platform?')) return;
     try {
-      if (reportItem.reportType === 'community_post') {
+      if (reportItem.sourceCollection === 'posts') {
         await deleteDoc(doc(db, 'posts', reportItem.id));
       } else if (reportItem.targetCollection && reportItem.targetId) {
-        await deleteDoc(doc(db, reportItem.targetCollection, reportItem.targetId));
+        await deleteDoc(doc(db, reportItem.targetCollection, reportItem.targetId)).catch(() => {});
         await deleteDoc(doc(db, 'reports', reportItem.id));
       } else {
         await deleteDoc(doc(db, 'reports', reportItem.id));
@@ -1143,13 +1212,20 @@ export default function DedicatedAdminConsole() {
 
   const toggleBusinessTier = async (id: string, currentTier?: string) => {
     const newTier: 'free' | 'featured' = currentTier === 'featured' ? 'free' : 'featured';
+    const patch: Record<string, any> =
+      newTier === 'free'
+        ? { tier: 'free', planId: 'biz_free', verificationBadge: 'none', updatedAt: serverTimestamp() }
+        : { tier: 'featured', planId: 'biz_premium', verificationBadge: 'verified_business', updatedAt: serverTimestamp() };
     try {
-      await updateDoc(doc(db, 'businesses', id), {
-        tier: newTier,
-        updatedAt: serverTimestamp(),
-      });
+      await updateDoc(doc(db, 'businesses', id), patch);
       await logAdminAction('update_tier', 'businesses', id, `Set business tier to ${newTier}`);
-      setBusinesses((prev) => prev.map((b) => (b.id === id ? { ...b, tier: newTier } : b)));
+      setBusinesses((prev) =>
+        prev.map((b) =>
+          b.id === id
+            ? { ...b, tier: newTier, planId: patch.planId, verificationBadge: patch.verificationBadge }
+            : b
+        )
+      );
       setToast(`Business tier set to ${newTier.toUpperCase()}`);
     } catch (err) {
       alert('Error updating tier: ' + err);
@@ -1231,13 +1307,18 @@ export default function DedicatedAdminConsole() {
       const baseMs = Number.isFinite(existingExpMs) && existingExpMs > Date.now() ? existingExpMs : Date.now();
       const expiryDate = new Date(baseMs + subExpiryDays * 86400000).toISOString().split('T')[0];
 
+      const canonicalPlanId =
+        entityType === 'business'
+          ? isTopPlan ? 'biz_premium' : 'biz_standard'
+          : isTopPlan ? 'pro_premium' : 'pro_standard';
+
       await updateDoc(entityRef, {
         tier: isTopPlan ? 'featured' : 'standard',
-        planId: subPlanChoice,
+        planId: canonicalPlanId,
         paymentStatus: 'paid',
         status: entityType === 'business' ? 'published' : 'active',
         ...(entityType === 'business'
-          ? { verificationBadge: 'verified' }
+          ? { verificationBadge: 'verified_business' }
           : { verifiedProfessional: true }),
         planExpiresAt: expiryDate,
         updatedAt: serverTimestamp(),
@@ -1254,39 +1335,44 @@ export default function DedicatedAdminConsole() {
             const partnerDoc = partSnap.docs[0];
             const isRenewal = creditedOrders.length > 0 || !!entityData?.partnerCommissionCredited;
             const isStd = subPlanChoice === 'standard';
-            const commissionAmt = entityType === 'business'
-              ? (isRenewal ? (isStd ? 50 : 150) : (isStd ? 100 : 250))
-              : (isRenewal ? (isStd ? 25 : 75) : (isStd ? 50 : 150));
-            await updateDoc(doc(db, 'partners', partnerDoc.id), {
-              pendingCommission: increment(commissionAmt),
-              ...(isRenewal ? {} : { onboardedCount: increment(1) }),
-              updatedAt: new Date().toISOString(),
-            });
-            await addDoc(collection(db, 'partner_ledger'), {
-              partnerUid: partnerDoc.id,
-              partnerCode: pCode.toUpperCase(),
-              entityType,
-              entityId,
-              entityName,
-              commissionType: isRenewal ? 'renewal' : 'initial',
-              commissionAmount: commissionAmt,
-              orderId: subPaymentRef || 'ADMIN_MANUAL',
-              paymentId: grantPaymentId,
-              status: 'pending_payout',
-              createdAt: serverTimestamp(),
-            });
-            await updateDoc(entityRef, {
-              partnerCommissionCredited: true,
-              creditedOrderIds: [...creditedOrders, grantPaymentId],
-            });
+            // Strictly one-time initial onboarding commission only (matches Cashfree verify/webhook policy)
+            const commissionAmt = isRenewal
+              ? 0
+              : entityType === 'business'
+              ? (isStd ? 100 : 250)
+              : (isStd ? 50 : 150);
+            if (commissionAmt > 0) {
+              await updateDoc(doc(db, 'partners', partnerDoc.id), {
+                pendingCommission: increment(commissionAmt),
+                onboardedCount: increment(1),
+                updatedAt: new Date().toISOString(),
+              });
+              await setDoc(doc(db, 'partner_ledger', grantPaymentId), {
+                partnerUid: partnerDoc.id,
+                partnerCode: pCode.toUpperCase(),
+                entityType,
+                entityId,
+                entityName,
+                commissionType: 'initial',
+                commissionAmount: commissionAmt,
+                orderId: subPaymentRef || 'ADMIN_MANUAL',
+                paymentId: grantPaymentId,
+                status: 'pending_payout',
+                createdAt: serverTimestamp(),
+              });
+              await updateDoc(entityRef, {
+                partnerCommissionCredited: true,
+                creditedOrderIds: [...creditedOrders, grantPaymentId],
+              });
+            }
           }
         }
       } catch (partnerErr) {
         console.warn('Admin grant partner commission warning:', partnerErr);
       }
 
-      // 2. Add entry to subscriptions revenue ledger
-      await addDoc(collection(db, 'subscriptions'), {
+      // 2. Add idempotent entry to subscriptions revenue ledger
+      await setDoc(doc(db, 'subscriptions', grantPaymentId), {
         entityId,
         entityName,
         entityType,
@@ -1294,6 +1380,8 @@ export default function DedicatedAdminConsole() {
         planName: isTopPlan ? 'Premium Featured (1 Year)' : 'Standard Listing (6 Months)',
         amount,
         currency: 'INR',
+        gateway: 'manual',
+        isRenewal: Boolean(entityData?.partnerCommissionCredited || (Array.isArray(entityData?.creditedOrderIds) && entityData.creditedOrderIds.length > 0)),
         startDate: new Date().toISOString().split('T')[0],
         expiresAt: expiryDate,
         paymentId: grantPaymentId,
@@ -1500,9 +1588,16 @@ export default function DedicatedAdminConsole() {
   };
 
 
+  const getExpiryDaysLeft = (planExpiresAt?: string): number | null => {
+    if (!planExpiresAt) return null;
+    const ms = new Date(`${planExpiresAt}T23:59:59`).getTime();
+    if (!Number.isFinite(ms)) return null;
+    return Math.ceil((ms - Date.now()) / (1000 * 60 * 60 * 24));
+  };
+
   // ─── FILTERED BUSINESSES ───────────────────────────────────────────────────
   const filteredBusinesses = useMemo(() => {
-    return businesses.filter((b) => {
+    const list = businesses.filter((b) => {
       const matchesSearch =
         !searchQuery ||
         b.name_en?.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -1510,13 +1605,29 @@ export default function DedicatedAdminConsole() {
         b.address?.toLowerCase().includes(searchQuery.toLowerCase());
       const matchesStatus = statusFilter === 'all' || b.status === statusFilter;
       const matchesCategory = categoryFilter === 'all' || b.categoryId === categoryFilter;
-      return matchesSearch && matchesStatus && matchesCategory;
+      const days = getExpiryDaysLeft(b.planExpiresAt);
+      const isPaid = b.paymentStatus === 'paid' || b.tier === 'standard' || b.tier === 'featured' || b.tier === 'premium';
+      const matchesExpiry =
+        expiryFilter === 'all' ||
+        (expiryFilter === 'expired' && days !== null && days < 0) ||
+        (expiryFilter === 'expiring_7' && days !== null && days >= 0 && days <= 7) ||
+        (expiryFilter === 'expiring_30' && days !== null && days >= 0 && days <= 30) ||
+        (expiryFilter === 'paid' && isPaid && (days === null || days >= 0)) ||
+        (expiryFilter === 'free' && !isPaid);
+      return matchesSearch && matchesStatus && matchesCategory && matchesExpiry;
     });
-  }, [businesses, searchQuery, statusFilter, categoryFilter]);
+    if (expirySort === 'default') return list;
+    return [...list].sort((a, b) => {
+      if (expirySort === 'expiry_soonest') return (a.planExpiresAt || '9999-12-31').localeCompare(b.planExpiresAt || '9999-12-31');
+      if (expirySort === 'expiry_latest') return (b.planExpiresAt || '0000-01-01').localeCompare(a.planExpiresAt || '0000-01-01');
+      if (expirySort === 'expired_first') return (getExpiryDaysLeft(a.planExpiresAt) ?? 99999) - (getExpiryDaysLeft(b.planExpiresAt) ?? 99999);
+      return 0;
+    });
+  }, [businesses, searchQuery, statusFilter, categoryFilter, expiryFilter, expirySort]);
 
   // ─── FILTERED PROFESSIONALS ────────────────────────────────────────────────
   const filteredPros = useMemo(() => {
-    return professionals.filter((p) => {
+    const list = professionals.filter((p) => {
       const matchesSearch =
         !searchQuery ||
         p.fullName?.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -1524,9 +1635,25 @@ export default function DedicatedAdminConsole() {
         p.category?.toLowerCase().includes(searchQuery.toLowerCase());
       const matchesStatus = statusFilter === 'all' || p.status === statusFilter;
       const matchesCategory = categoryFilter === 'all' || p.category === categoryFilter;
-      return matchesSearch && matchesStatus && matchesCategory;
+      const days = getExpiryDaysLeft(p.planExpiresAt);
+      const isPaid = p.paymentStatus === 'paid' || p.tier === 'standard' || p.tier === 'featured' || p.tier === 'premium';
+      const matchesExpiry =
+        expiryFilter === 'all' ||
+        (expiryFilter === 'expired' && days !== null && days < 0) ||
+        (expiryFilter === 'expiring_7' && days !== null && days >= 0 && days <= 7) ||
+        (expiryFilter === 'expiring_30' && days !== null && days >= 0 && days <= 30) ||
+        (expiryFilter === 'paid' && isPaid && (days === null || days >= 0)) ||
+        (expiryFilter === 'free' && !isPaid);
+      return matchesSearch && matchesStatus && matchesCategory && matchesExpiry;
     });
-  }, [professionals, searchQuery, statusFilter, categoryFilter]);
+    if (expirySort === 'default') return list;
+    return [...list].sort((a, b) => {
+      if (expirySort === 'expiry_soonest') return (a.planExpiresAt || '9999-12-31').localeCompare(b.planExpiresAt || '9999-12-31');
+      if (expirySort === 'expiry_latest') return (b.planExpiresAt || '0000-01-01').localeCompare(a.planExpiresAt || '0000-01-01');
+      if (expirySort === 'expired_first') return (getExpiryDaysLeft(a.planExpiresAt) ?? 99999) - (getExpiryDaysLeft(b.planExpiresAt) ?? 99999);
+      return 0;
+    });
+  }, [professionals, searchQuery, statusFilter, categoryFilter, expiryFilter, expirySort]);
 
   const filteredUsers = useMemo(() => {
     if (!searchQuery.trim()) return registeredUsers;
@@ -1706,7 +1833,7 @@ export default function DedicatedAdminConsole() {
     <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col lg:flex-row">
       {/* ─── TOAST NOTIFICATION ────────────────────────────────────────────── */}
       {toastMessage && (
-        <div className="fixed top-5 right-5 z-50 bg-blue-600 text-white px-5 py-3 rounded-2xl shadow-2xl flex items-center gap-2 text-xs font-black animate-slide-in">
+        <div className="fixed top-5 right-5 z-[80] bg-blue-600 text-white px-5 py-3 rounded-2xl shadow-2xl flex items-center gap-2 text-xs font-black animate-slide-in">
           <Sparkles className="w-4 h-4 text-blue-200" />
           <span>{toastMessage}</span>
         </div>
@@ -1788,7 +1915,7 @@ export default function DedicatedAdminConsole() {
                 <span>Businesses</span>
               </div>
               <span className="px-2 py-0.5 rounded-full text-[10px] bg-slate-800 text-slate-300 font-mono">
-                {businesses.length}
+                {overviewCounts.businesses ?? businesses.length}
               </span>
             </button>
 
@@ -1810,25 +1937,7 @@ export default function DedicatedAdminConsole() {
                 <span>Professionals</span>
               </div>
               <span className="px-2 py-0.5 rounded-full text-[10px] bg-slate-800 text-slate-300 font-mono">
-                {professionals.length}
-              </span>
-            </button>
-
-            {/* Dynamic Categories */}
-            <button
-              onClick={() => selectTab('categories')}
-              className={`w-full flex items-center justify-between px-4 py-2.5 rounded-xl text-xs font-bold transition cursor-pointer ${
-                activeTab === 'categories'
-                  ? 'bg-blue-600 text-white shadow-md shadow-blue-600/20'
-                  : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
-              }`}
-            >
-              <div className="flex items-center gap-3">
-                <Layers className="w-4 h-4 text-indigo-400" />
-                <span>Categories</span>
-              </div>
-              <span className="px-2 py-0.5 rounded-full text-[10px] bg-slate-800 text-slate-300 font-mono">
-                {categoriesList.length}
+                {overviewCounts.professionals ?? professionals.length}
               </span>
             </button>
 
@@ -1849,7 +1958,7 @@ export default function DedicatedAdminConsole() {
                 <span>Customer Leads</span>
               </div>
               <span className="px-2 py-0.5 rounded-full text-[10px] bg-emerald-950 text-emerald-400 border border-emerald-800/60 font-mono font-bold">
-                {leads.length}
+                {overviewCounts.leads ?? leads.length}
               </span>
             </button>
           </div>
@@ -1857,7 +1966,7 @@ export default function DedicatedAdminConsole() {
           {/* ─── WORKSPACE 2: CLASSIFIEDS & SERVICES ─── */}
           <div className="space-y-1">
             <div className="px-3 py-1 text-[10px] font-black uppercase tracking-wider text-slate-500">
-              Classifieds & Services
+              Local Market
             </div>
 
             {/* Hot Deals & Offers */}
@@ -1877,7 +1986,7 @@ export default function DedicatedAdminConsole() {
                 <span>Hot Deals & Offers</span>
               </div>
               <span className="px-2 py-0.5 rounded-full text-[10px] bg-rose-500/20 text-rose-300 border border-rose-500/30 font-mono font-bold">
-                {offersList.length}
+                {overviewCounts.hot_deals ?? offersList.length}
               </span>
             </button>
 
@@ -1895,10 +2004,10 @@ export default function DedicatedAdminConsole() {
             >
               <div className="flex items-center gap-3">
                 <ShoppingBag className="w-4 h-4 text-amber-400" />
-                <span>Kurnool Bazaar</span>
+                <span>Local Market</span>
               </div>
               <span className="px-2 py-0.5 rounded-full text-[10px] bg-amber-500/20 text-amber-300 border border-amber-500/30 font-mono font-bold">
-                {marketplaceList.length}
+                {overviewCounts.marketplace ?? marketplaceList.length}
               </span>
             </button>
 
@@ -1919,7 +2028,7 @@ export default function DedicatedAdminConsole() {
                 <span>House Rentals (To-Let)</span>
               </div>
               <span className="px-2 py-0.5 rounded-full text-[10px] bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 font-mono font-bold">
-                {rentalsList.length}
+                {overviewCounts.house_rentals ?? rentalsList.length}
               </span>
             </button>
 
@@ -1990,7 +2099,7 @@ export default function DedicatedAdminConsole() {
                 <span>Tourist Attractions</span>
               </div>
               <span className="px-2 py-0.5 rounded-full text-[10px] bg-slate-800 text-slate-300 font-mono">
-                {places.length}
+                {overviewCounts.places ?? places.length}
               </span>
             </button>
 
@@ -2011,7 +2120,7 @@ export default function DedicatedAdminConsole() {
                 <span>Places of Worship</span>
               </div>
               <span className="px-2 py-0.5 rounded-full text-[10px] bg-slate-800 text-slate-300 font-mono">
-                {worshipPlaces.length}
+                {overviewCounts.worship ?? worshipPlaces.length}
               </span>
             </button>
 
@@ -2032,7 +2141,7 @@ export default function DedicatedAdminConsole() {
                 <span>Moderation Reports</span>
               </div>
               <span className="px-2 py-0.5 rounded-full text-[10px] bg-amber-500/20 text-amber-300 border border-amber-500/30 font-mono font-bold">
-                {reportsList.length}
+                {overviewCounts.reported_content ?? reportsList.length}
               </span>
             </button>
           </div>
@@ -2060,7 +2169,7 @@ export default function DedicatedAdminConsole() {
                 <span>Subscriptions & Ledger</span>
               </div>
               <span className="px-2 py-0.5 rounded-full text-[10px] bg-amber-500/20 text-amber-300 border border-amber-500/30 font-mono font-bold">
-                {subscriptionsList.length}
+                {overviewCounts.subscriptions ?? subscriptionsList.length}
               </span>
             </button>
 
@@ -2081,7 +2190,7 @@ export default function DedicatedAdminConsole() {
                 <span>Partner Payouts</span>
               </div>
               <span className="px-2 py-0.5 rounded-full text-[10px] bg-purple-500/20 text-purple-300 border border-purple-500/30 font-mono font-bold">
-                {partnersList.length}
+                {overviewCounts.partners ?? partnersList.length}
               </span>
             </button>
 
@@ -2192,7 +2301,7 @@ export default function DedicatedAdminConsole() {
               {activeTab === 'notifications' && 'In-App & Web Announcements'}
               {activeTab === 'news' && 'Kurnool City News & Local Updates'}
               {activeTab === 'house_rentals' && 'Rent Houses Listings'}
-              {activeTab === 'marketplace' && 'Kurnool Bazaar (Buy & Sell Listings)'}
+              {activeTab === 'marketplace' && 'Local Market Listings'}
               {activeTab === 'partners' && 'Field Partners & Commission Payouts'}
               {activeTab === 'subscriptions' && 'Subscriptions & Revenue Ledger'}
               {activeTab === 'deletion_requests' && 'Account Deletion Requests (DPDP & Play Compliance)'}
@@ -2226,6 +2335,48 @@ export default function DedicatedAdminConsole() {
           {/* ─── TAB 1: OVERVIEW & ANALYTICS ─────────────────────────────────── */}
           {activeTab === 'overview' && (
             <div className="space-y-6">
+              {/* User, App Install & Platform Statistics (getCountFromServer — ultra low Firebase cost) */}
+              <div>
+                <h3 className="text-xs font-black uppercase tracking-wider text-slate-400 mb-3">
+                  Users, App Installations &amp; Platform Overview
+                </h3>
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                  <div className="p-4 rounded-2xl bg-slate-900 border border-blue-500/30">
+                    <span className="block text-[11px] font-bold text-blue-400">App Installations</span>
+                    <span className="text-3xl font-black text-white mt-1 block">
+                      {overviewCounts.app_installs ?? 0}
+                    </span>
+                    <span className="text-[10px] text-slate-400 mt-1 block">Unique Android/iOS installs</span>
+                  </div>
+
+                  <div className="p-4 rounded-2xl bg-slate-900 border border-slate-800">
+                    <span className="block text-[11px] font-bold text-slate-400">Registered Users</span>
+                    <span className="text-3xl font-black text-white mt-1 block">
+                      {overviewCounts.users ?? 0}
+                    </span>
+                    <span className="text-[10px] text-emerald-400 mt-1 block">Signed-up accounts</span>
+                  </div>
+
+                  <div className="p-4 rounded-2xl bg-slate-900 border border-slate-800">
+                    <span className="block text-[11px] font-bold text-slate-400">Subscriptions</span>
+                    <span className="text-3xl font-black text-amber-400 mt-1 block">
+                      {overviewCounts.subscriptions ?? 0}
+                    </span>
+                    <span className="text-[10px] text-slate-400 mt-1 block">Partners: {overviewCounts.partners ?? 0}</span>
+                  </div>
+
+                  <div className="p-4 rounded-2xl bg-slate-900 border border-slate-800">
+                    <span className="block text-[11px] font-bold text-slate-400">Moderation Queue</span>
+                    <span className="text-3xl font-black text-rose-400 mt-1 block">
+                      {(overviewCounts.reported_content ?? 0) + (overviewCounts.deletion_requests ?? 0)}
+                    </span>
+                    <span className="text-[10px] text-slate-400 mt-1 block">
+                      {overviewCounts.reported_content ?? 0} reports • {overviewCounts.deletion_requests ?? 0} deletions
+                    </span>
+                  </div>
+                </div>
+              </div>
+
               {/* Stat Cards (Powered by lightweight getCountFromServer aggregations) */}
               <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
                 <div className="p-5 rounded-2xl bg-slate-900 border border-slate-800">
@@ -2509,136 +2660,8 @@ export default function DedicatedAdminConsole() {
             </div>
           )}
 
-          {/* ─── TAB: SUBSCRIPTIONS & REVENUE LEDGER ──────────────────────── */}
-          {activeTab === 'subscriptions' && (
-            <div className="space-y-6">
-              {/* Stat Cards */}
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                <div className="p-5 rounded-2xl bg-slate-900 border border-slate-800">
-                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Total Platform Revenue</span>
-                  <span className="text-2xl font-black text-emerald-400 mt-1 block">
-                    ₹{subscriptionsList.reduce((acc, s) => acc + (Number(s.amount) || 0), 0).toLocaleString()}
-                  </span>
-                </div>
-                <div className="p-5 rounded-2xl bg-slate-900 border border-slate-800">
-                  <span className="text-[10px] font-bold text-amber-400 uppercase tracking-wider block">Total Paid Transactions</span>
-                  <span className="text-2xl font-black text-white mt-1 block">
-                    {subscriptionsList.length}
-                  </span>
-                </div>
-                <div className="p-5 rounded-2xl bg-slate-900 border border-slate-800">
-                  <span className="text-[10px] font-bold text-blue-400 uppercase tracking-wider block">Business Subscriptions</span>
-                  <span className="text-2xl font-black text-blue-400 mt-1 block">
-                    {subscriptionsList.filter(s => s.entityType === 'business').length}
-                  </span>
-                </div>
-                <div className="p-5 rounded-2xl bg-slate-900 border border-slate-800">
-                  <span className="text-[10px] font-bold text-teal-400 uppercase tracking-wider block">Professional Plans</span>
-                  <span className="text-2xl font-black text-teal-400 mt-1 block">
-                    {subscriptionsList.filter(s => s.entityType === 'professional').length}
-                  </span>
-                </div>
-              </div>
-
-              {/* Ledger Table */}
-              <div className="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden">
-                <div className="p-4 border-b border-slate-800 flex items-center justify-between">
-                  <div>
-                    <h3 className="font-bold text-white text-sm">Razorpay Subscriptions & Invoicing Ledger</h3>
-                    <p className="text-[11px] text-slate-400 mt-0.5">Historical and active paid merchant and professional accounts</p>
-                  </div>
-                  <button
-                    onClick={loadData}
-                    className="p-1.5 rounded-lg bg-slate-800 text-slate-300 hover:text-white transition cursor-pointer"
-                    title="Refresh"
-                  >
-                    <RefreshCw className="w-4 h-4" />
-                  </button>
-                </div>
-
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs">
-                    <thead className="bg-slate-950/80 border-b border-slate-800 text-[11px] font-black text-slate-400 uppercase tracking-wider">
-                      <tr>
-                        <th className="py-3 px-4">Entity & Merchant</th>
-                        <th className="py-3 px-4">Plan & Amount</th>
-                        <th className="py-3 px-4">Razorpay Transaction ID</th>
-                        <th className="py-3 px-4">Validity (Start → Expiry)</th>
-                        <th className="py-3 px-4">Status</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-800/60">
-                      {filteredSubscriptions.length === 0 ? (
-                        <tr>
-                          <td colSpan={5} className="py-12 text-center text-slate-500">
-                            No subscription payments recorded yet. Paid merchant transactions will appear here live.
-                          </td>
-                        </tr>
-                      ) : (
-                        filteredSubscriptions.slice(0, getVisibleCount('subscriptions')).map((s) => (
-                            <tr key={s.id} className="hover:bg-slate-800/40 transition">
-                              <td className="py-3 px-4">
-                                <span className="font-bold text-white block">{s.entityName}</span>
-                                <span className="text-[11px] text-slate-400 font-mono">
-                                  {s.entityType === 'business' ? '🏪 Business' : '🛠️ Professional'} • {s.userEmail || s.userPhone || 'Member Account'}
-                                </span>
-                                {(() => {
-                                  const linkedEntity: any = s.entityType === 'business'
-                                    ? businesses.find((b) => b.id === s.entityId)
-                                    : professionals.find((p) => p.id === s.entityId);
-                                  const refCode = (s as any).partnerCode || linkedEntity?.partnerCode || linkedEntity?.referralCode;
-                                  if (!refCode) return null;
-                                  return (
-                                    <span className="inline-block mt-1 px-2 py-0.5 rounded bg-indigo-500/20 border border-indigo-500/30 text-indigo-300 font-mono text-[10px] font-bold">
-                                      🤝 Partner Ref: {String(refCode).toUpperCase()}
-                                    </span>
-                                  );
-                                })()}
-                              </td>
-                              <td className="py-3 px-4">
-                                <span className="font-bold text-emerald-400 block">₹{s.amount}</span>
-                                <span className="text-[10px] text-slate-400">{s.planName}</span>
-                              </td>
-                              <td className="py-3 px-4">
-                                <span className="px-2 py-0.5 rounded bg-slate-950 border border-slate-800 font-mono text-slate-300 text-[11px] block w-fit">
-                                  {s.transactionId}
-                                </span>
-                                {s.orderId && (
-                                  <span className="text-[10px] text-slate-500 font-mono block mt-0.5">{s.orderId}</span>
-                                )}
-                              </td>
-                              <td className="py-3 px-4">
-                                <span className="text-slate-300 block">{s.startDate || 'Active'} → <span className="font-bold text-white">{s.expiresAt || '1 Year'}</span></span>
-                              </td>
-                              <td className="py-3 px-4">
-                                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
-                                  ● {s.status || 'Active'}
-                                </span>
-                              </td>
-                            </tr>
-                          ))
-                      )}
-                    </tbody>
-                  </table>
-                </div>
-                {(filteredSubscriptions.length > getVisibleCount('subscriptions') || hasMoreServer.subscriptions) && (
-                  <div className="p-4 border-t border-slate-800 flex items-center justify-between bg-slate-950/50">
-                    <span className="text-xs text-slate-400">
-                      Showing {Math.min(getVisibleCount('subscriptions'), filteredSubscriptions.length)} loaded ({overviewCounts.subscriptions ?? filteredSubscriptions.length} total)
-                    </span>
-                    <button
-                      type="button"
-                      disabled={loadingMoreKey === 'subscriptions'}
-                      onClick={() => loadMoreRows('subscriptions')}
-                      className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-white text-xs font-bold transition"
-                    >
-                      {loadingMoreKey === 'subscriptions' ? 'Loading...' : `Load More (+${ADMIN_PAGE_SIZE})`}
-                    </button>
-                  </div>
-                )}
-              </div>
-            </div>
-          )}
+          {/* ─── TAB: SUBSCRIPTIONS & REVENUE LEDGER (CASHFREE + EXCEL EXPORT) ─── */}
+          {activeTab === 'subscriptions' && <RevenueLedgerPanel />}
 
           {/* ─── TAB 2: BUSINESSES ───────────────────────────────────────────── */}
           {activeTab === 'businesses' && (
@@ -2656,7 +2679,7 @@ export default function DedicatedAdminConsole() {
                   />
                 </div>
 
-                <div className="flex items-center gap-2 w-full sm:w-auto">
+                <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
                   <select
                     value={statusFilter}
                     onChange={(e) => setStatusFilter(e.target.value)}
@@ -2680,6 +2703,29 @@ export default function DedicatedAdminConsole() {
                       </option>
                     ))}
                   </select>
+                  <select
+                    value={expiryFilter}
+                    onChange={(e) => setExpiryFilter(e.target.value as any)}
+                    className="px-3 py-2.5 bg-slate-900 border border-slate-800 rounded-xl text-xs text-slate-300 outline-none"
+                  >
+                    <option value="all">All Plans / Expiry</option>
+                    <option value="expired">Expired Only</option>
+                    <option value="expiring_7">Expiring ≤ 7 Days</option>
+                    <option value="expiring_30">Expiring ≤ 30 Days</option>
+                    <option value="paid">Active Paid</option>
+                    <option value="free">Free Basic</option>
+                  </select>
+
+                  <select
+                    value={expirySort}
+                    onChange={(e) => setExpirySort(e.target.value as any)}
+                    className="px-3 py-2.5 bg-slate-900 border border-slate-800 rounded-xl text-xs text-slate-300 outline-none"
+                  >
+                    <option value="default">Sort: Default</option>
+                    <option value="expiry_soonest">Expiring Soonest</option>
+                    <option value="expiry_latest">Latest Expiry</option>
+                    <option value="expired_first">Expired First</option>
+                  </select>
                 </div>
               </div>
 
@@ -2692,7 +2738,7 @@ export default function DedicatedAdminConsole() {
                       <th className="p-4">Registered Account / Owner</th>
                       <th className="p-4">Category</th>
                       <th className="p-4">Contact</th>
-                      <th className="p-4">Plan & Subscription</th>
+                      <th className="p-4">Plan &amp; Expiry</th>
                       <th className="p-4">Status</th>
                       <th className="p-4 text-right">Actions</th>
                     </tr>
@@ -2754,9 +2800,25 @@ export default function DedicatedAdminConsole() {
                                   >
                                     {isFeat ? '👑 Featured' : isStd ? '☑️ Standard' : 'Free Basic'}
                                   </button>
-                                  <span className="text-[10px] text-slate-400 font-mono">
+                                  <span className="text-[10px] text-slate-400 font-mono block">
                                     Plan: {b.planId || (isFeat ? 'biz_premium' : isStd ? 'biz_standard' : 'biz_free')} • {(b as any).paid || b.paymentStatus === 'paid' ? '✅ Paid' : 'Free'}
                                   </span>
+                                  {b.planExpiresAt && (() => {
+                                    const dLeft = getExpiryDaysLeft(b.planExpiresAt);
+                                    return (
+                                      <span className={`inline-block mt-1 px-2 py-0.5 rounded text-[10px] font-bold ${
+                                        dLeft !== null && dLeft < 0
+                                          ? 'bg-rose-500/20 text-rose-300'
+                                          : dLeft !== null && dLeft <= 14
+                                          ? 'bg-amber-500/20 text-amber-300'
+                                          : 'bg-emerald-500/15 text-emerald-300'
+                                      }`}>
+                                        {dLeft !== null && dLeft < 0
+                                          ? `Expired ${Math.abs(dLeft)}d ago (${b.planExpiresAt})`
+                                          : `Exp: ${b.planExpiresAt}${dLeft !== null ? ` (${dLeft}d)` : ''}`}
+                                      </span>
+                                    );
+                                  })()}
                                 </>
                               );
                             })()}
@@ -2851,7 +2913,7 @@ export default function DedicatedAdminConsole() {
                   </div>
                   <h2 className="text-xl font-black text-white">Live Merchant & Professional Offers</h2>
                   <p className="text-xs text-slate-400 mt-1 max-w-xl leading-relaxed">
-                    Offers are published exclusively by registered Businesses and Skilled Professionals via the Kurnool One mobile app. Administrators can pin high-value deals to <strong className="text-amber-400">★ Featured</strong>, broadcast push notifications, or remove non-compliant deals.
+                    Offers are published by registered Businesses and Skilled Professionals via the Kurnool One mobile app and website. Administrators can pin high-value deals to <strong className="text-amber-400">★ Featured</strong>, broadcast one-time push notifications, or remove non-compliant deals.
                   </p>
                 </div>
                 <div className="flex items-center gap-3">
@@ -2866,14 +2928,56 @@ export default function DedicatedAdminConsole() {
                 </div>
               </div>
 
+              {/* Pending Push vs Push Sent Sub-Tabs */}
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="inline-flex p-1 rounded-xl bg-slate-900 border border-slate-800 gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setDealsPushTab('pending')}
+                    className={`px-4 py-2 rounded-lg text-xs font-black transition cursor-pointer ${
+                      dealsPushTab === 'pending'
+                        ? 'bg-rose-600 text-white shadow-sm'
+                        : 'text-slate-400 hover:text-white'
+                    }`}
+                  >
+                    Pending Push ({offersList.filter((o: any) => !o.pushSent).length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDealsPushTab('sent')}
+                    className={`px-4 py-2 rounded-lg text-xs font-black transition cursor-pointer ${
+                      dealsPushTab === 'sent'
+                        ? 'bg-emerald-600 text-white shadow-sm'
+                        : 'text-slate-400 hover:text-white'
+                    }`}
+                  >
+                    Push Sent ({offersList.filter((o: any) => Boolean(o.pushSent)).length})
+                  </button>
+                </div>
+                {hasMoreServer.hot_deals && (
+                  <button
+                    type="button"
+                    disabled={loadingMoreKey === 'hot_deals'}
+                    onClick={() => loadMoreRows('hot_deals')}
+                    className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-white text-xs font-bold transition cursor-pointer"
+                  >
+                    {loadingMoreKey === 'hot_deals' ? 'Loading...' : `Load More Deals (+${ADMIN_PAGE_SIZE})`}
+                  </button>
+                )}
+              </div>
+
               {/* Deals Grid */}
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                {offersList.length === 0 ? (
-                  <div className="col-span-3 p-12 text-center text-slate-500 bg-slate-900 border border-slate-800 rounded-2xl">
-                    No active deals found. Merchant and Professional offers published from the mobile app will appear here.
+                {offersList.filter((o: any) => (dealsPushTab === 'pending' ? !o.pushSent : Boolean(o.pushSent))).length === 0 ? (
+                  <div className="col-span-full p-12 text-center text-slate-500 bg-slate-900 border border-slate-800 rounded-2xl">
+                    {dealsPushTab === 'pending'
+                      ? 'All loaded deals have already been pushed! Click Load More if there are older deals.'
+                      : 'No deals have been broadcast as push notifications yet.'}
                   </div>
                 ) : (
-                  offersList.map((deal) => {
+                  offersList
+                    .filter((o: any) => (dealsPushTab === 'pending' ? !o.pushSent : Boolean(o.pushSent)))
+                    .map((deal) => {
                     const rawExp = (deal as any).expiresAt || deal.validUntil;
                     const expMs =
                       rawExp && typeof rawExp === 'string'
@@ -2954,14 +3058,20 @@ export default function DedicatedAdminConsole() {
                           </button>
 
                           <div className="flex items-center gap-2">
-                            <button
-                              onClick={() => handleBroadcastDealPush(deal)}
-                              className="px-2 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/30 text-amber-300 text-[11px] font-bold transition cursor-pointer flex items-center gap-1 border border-amber-500/30"
-                              title="Send Instant Push Alert to All Users"
-                            >
-                              <Bell className="w-3.5 h-3.5" />
-                              <span>Push</span>
-                            </button>
+                            {(deal as any).pushSent ? (
+                              <span className="px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-300 text-[10px] font-bold border border-emerald-500/30">
+                                ✓ Push Sent
+                              </span>
+                            ) : (
+                              <button
+                                onClick={() => handleBroadcastDealPush(deal)}
+                                className="px-2 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/30 text-amber-300 text-[11px] font-bold transition cursor-pointer flex items-center gap-1 border border-amber-500/30"
+                                title="Send Instant Push Alert to All Users (One-time only)"
+                              >
+                                <Bell className="w-3.5 h-3.5" />
+                                <span>Send Push</span>
+                              </button>
+                            )}
                             <button
                               onClick={() => handleDeleteDeal(deal.id)}
                               className="p-1.5 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-400 transition cursor-pointer"
@@ -3037,13 +3147,23 @@ export default function DedicatedAdminConsole() {
                                 {rep.title_en || rep.postTitle || rep.content || rep.targetTitle || 'Reported media'}
                               </span>
                               <span className="block text-[11px] text-slate-400 mt-0.5 truncate">
-                                ID: {rep.id}
+                                Target: {rep.targetCollection || 'item'} / {rep.targetId || rep.id}
                               </span>
+                              {rep.reporterPhone && (
+                                <span className="block text-[10px] text-blue-400 font-mono mt-0.5">
+                                  Reporter: {rep.reporterPhone}
+                                </span>
+                              )}
                             </td>
-                            <td className="p-4">
-                              <span className="text-amber-400 font-medium">
+                            <td className="p-4 max-w-xs">
+                              <span className="text-amber-400 font-medium block">
                                 {rep.reason || 'Flagged by users for review'}
                               </span>
+                              {rep.details && (
+                                <span className="block text-[11px] text-slate-400 mt-0.5 break-words">
+                                  {rep.details}
+                                </span>
+                              )}
                             </td>
                             <td className="p-4">
                               <span className="px-2.5 py-0.5 rounded-full bg-red-500/20 text-red-300 border border-red-500/30 font-bold text-[11px]">
@@ -3091,7 +3211,7 @@ export default function DedicatedAdminConsole() {
                   />
                 </div>
 
-                <div className="flex items-center gap-2 w-full sm:w-auto">
+                <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
                   <select
                     value={statusFilter}
                     onChange={(e) => setStatusFilter(e.target.value)}
@@ -3099,7 +3219,7 @@ export default function DedicatedAdminConsole() {
                   >
                     <option value="all">All Statuses</option>
                     <option value="active">Active</option>
-                    <option value="pending">Pending</option>
+                    <option value="pending_approval">Pending Approval</option>
                     <option value="suspended">Suspended</option>
                   </select>
 
@@ -3115,6 +3235,30 @@ export default function DedicatedAdminConsole() {
                       </option>
                     ))}
                   </select>
+
+                  <select
+                    value={expiryFilter}
+                    onChange={(e) => setExpiryFilter(e.target.value as any)}
+                    className="px-3 py-2.5 bg-slate-900 border border-slate-800 rounded-xl text-xs text-slate-300 outline-none"
+                  >
+                    <option value="all">All Plans / Expiry</option>
+                    <option value="expired">Expired Only</option>
+                    <option value="expiring_7">Expiring ≤ 7 Days</option>
+                    <option value="expiring_30">Expiring ≤ 30 Days</option>
+                    <option value="paid">Active Paid</option>
+                    <option value="free">Free Basic</option>
+                  </select>
+
+                  <select
+                    value={expirySort}
+                    onChange={(e) => setExpirySort(e.target.value as any)}
+                    className="px-3 py-2.5 bg-slate-900 border border-slate-800 rounded-xl text-xs text-slate-300 outline-none"
+                  >
+                    <option value="default">Sort: Default</option>
+                    <option value="expiry_soonest">Expiring Soonest</option>
+                    <option value="expiry_latest">Latest Expiry</option>
+                    <option value="expired_first">Expired First</option>
+                  </select>
                 </div>
               </div>
 
@@ -3126,7 +3270,7 @@ export default function DedicatedAdminConsole() {
                       <th className="p-4">Professional</th>
                       <th className="p-4">Skill Category</th>
                       <th className="p-4">Phone / WhatsApp</th>
-                      <th className="p-4">Rate</th>
+                      <th className="p-4">Plan &amp; Expiry</th>
                       <th className="p-4">Status</th>
                       <th className="p-4 text-right">Actions</th>
                     </tr>
@@ -3161,9 +3305,29 @@ export default function DedicatedAdminConsole() {
                             )}
                           </td>
                           <td className="p-4">
-                            <span className="text-slate-300">
-                              {p.hourlyRate || p.visitingCharges || p.startingPrice || 'On Quote'}
+                            <span className="text-slate-300 block font-semibold">
+                              {p.tier === 'featured' || p.tier === 'premium' ? '👑 Elite Pro' : p.tier === 'standard' || p.paymentStatus === 'paid' ? '☑️ Standard Pro' : 'Free Basic'}
                             </span>
+                            {p.planExpiresAt ? (() => {
+                              const dLeft = getExpiryDaysLeft(p.planExpiresAt);
+                              return (
+                                <span className={`inline-block mt-1 px-2 py-0.5 rounded text-[10px] font-bold ${
+                                  dLeft !== null && dLeft < 0
+                                    ? 'bg-rose-500/20 text-rose-300'
+                                    : dLeft !== null && dLeft <= 14
+                                    ? 'bg-amber-500/20 text-amber-300'
+                                    : 'bg-emerald-500/15 text-emerald-300'
+                                }`}>
+                                  {dLeft !== null && dLeft < 0
+                                    ? `Expired ${Math.abs(dLeft)}d ago (${p.planExpiresAt})`
+                                    : `Exp: ${p.planExpiresAt}${dLeft !== null ? ` (${dLeft}d)` : ''}`}
+                                </span>
+                              );
+                            })() : (
+                              <span className="text-[10px] text-slate-500 block">
+                                {p.hourlyRate || p.visitingCharges || p.startingPrice || 'On Quote'}
+                              </span>
+                            )}
                           </td>
                           <td className="p-4">
                             <select
@@ -3335,6 +3499,7 @@ export default function DedicatedAdminConsole() {
                             photos: place.photos?.join('\n') || '',
                             latitude: place.latitude || 15.8281,
                             longitude: place.longitude || 78.0373,
+                            mapUrl: (place as any).mapUrl || '',
                             isPromoted: Boolean(place.isPromoted),
                           });
                           setShowPlaceModal(true);
@@ -3454,6 +3619,7 @@ export default function DedicatedAdminConsole() {
                             photos: wp.photos?.join('\n') || '',
                             latitude: wp.latitude || 15.8281,
                             longitude: wp.longitude || 78.0373,
+                            mapUrl: (wp as any).mapUrl || '',
                             isPromoted: Boolean(wp.isPromoted),
                           });
                           setShowPlaceModal(true);
@@ -3913,10 +4079,8 @@ export default function DedicatedAdminConsole() {
                     Looking for Push Notifications in Firebase Console?
                   </h3>
                   <p className="text-xs text-slate-300 leading-relaxed">
-                    In your Firebase Console (see your screenshot), look at the left sidebar under{' '}
-                    <strong className="text-white">Product categories</strong> &rarr; click to expand{' '}
-                    <span className="text-amber-300 font-bold underline">DevOps &amp; Engagement</span> &rarr; select{' '}
-                    <strong className="text-white">Messaging</strong>. You can trigger lock-screen device push campaigns to Android phones anytime!
+                    In Firebase Console, open the left sidebar under{' '}
+                    <strong className="text-white">Engage / Messaging</strong> to trigger lock-screen device push campaigns to Android phones anytime.
                   </p>
                 </div>
                 <div className="flex flex-col sm:flex-row md:flex-col gap-2.5 shrink-0">
@@ -4446,7 +4610,7 @@ export default function DedicatedAdminConsole() {
                 <div>
                   <h3 className="text-lg font-bold text-white flex items-center gap-2">
                     <ShoppingBag className="w-5 h-5 text-amber-400" />
-                    <span>Kurnool Bazaar (Products &amp; Buy/Sell)</span>
+                    <span>Local Market (Products &amp; Listings)</span>
                   </h3>
                   <p className="text-xs text-slate-400 mt-1">
                     Manage items and store products listed by Citizens, Businesses, and Skilled Professionals across Kurnool.
@@ -4587,7 +4751,7 @@ export default function DedicatedAdminConsole() {
                   </div>
                   <h2 className="text-xl font-black text-white">Partner Commission & UPI Payouts</h2>
                   <p className="text-xs text-slate-400 mt-1">
-                    Initial Onboarding: ₹150 per paid listing • Renewals: ₹50 (Standard) / ₹150 (Premium 1-Year). Transfer via UPI & record UTR below.
+                    Tiered Commissions: ₹50–₹250 one-time initial onboarding commission per paid plan tier. Transfer via UPI &amp; record UTR below.
                   </p>
                 </div>
                 <div className="flex items-center gap-3 flex-wrap">
@@ -4895,7 +5059,7 @@ export default function DedicatedAdminConsole() {
                 </button>
                 <button
                   type="button"
-                  disabled={processingPayout || !payoutUtr.trim()}
+                  disabled={processingPayout || !payoutUtr.trim() || (payoutModalPartner?.pendingCommission || 0) <= 0}
                   onClick={async () => {
                     if (!payoutModalPartner) return;
                     setProcessingPayout(true);
@@ -5234,6 +5398,24 @@ export default function DedicatedAdminConsole() {
               </div>
             </div>
           )}
+
+          {/* Universal Server-Cursor Load More Footer for Paginated Admin Tabs */}
+          {['news', 'house_rentals', 'notifications', 'partners', 'deletion_requests', 'reported_content'].includes(activeTab) &&
+            hasMoreServer[activeTab] && (
+              <div className="p-4 rounded-2xl border border-slate-800 bg-slate-900/80 flex items-center justify-between">
+                <span className="text-xs text-slate-400">
+                  Loaded {ADMIN_PAGE_SIZE} per page to keep Firebase reads minimal ({overviewCounts[activeTab] ?? 'more'} total)
+                </span>
+                <button
+                  type="button"
+                  disabled={loadingMoreKey === activeTab}
+                  onClick={() => loadMoreRows(activeTab)}
+                  className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white text-xs font-bold transition cursor-pointer"
+                >
+                  {loadingMoreKey === activeTab ? 'Loading...' : `Load More (+${ADMIN_PAGE_SIZE})`}
+                </button>
+              </div>
+            )}
         </div>
       </main>
 
@@ -5258,12 +5440,18 @@ export default function DedicatedAdminConsole() {
                 }
                 setPostingAdminNews(true);
                 try {
+                  const bodyText = adminNewsForm.summary_en.trim();
+                  const todayStr = new Date().toISOString().split('T')[0];
                   const res = await addDoc(collection(db, 'news'), {
                     title_en: adminNewsForm.title_en.trim(),
                     title_te: adminNewsForm.title_te.trim() || adminNewsForm.title_en.trim(),
-                    summary_en: adminNewsForm.summary_en.trim(),
-                    summary_te: adminNewsForm.summary_en.trim(),
+                    content_en: bodyText,
+                    content_te: bodyText,
+                    summary_en: bodyText,
+                    summary_te: bodyText,
                     category: adminNewsForm.category,
+                    area: 'Kurnool',
+                    publishedAt: todayStr,
                     source: adminNewsForm.source.trim() || 'Kurnool One News Desk',
                     imageUrl: adminNewsForm.imageUrl.trim() || '',
                     status: 'published',
@@ -5272,9 +5460,9 @@ export default function DedicatedAdminConsole() {
                   });
                   await logAdminAction('publish_news', 'news', res.id, `Published news: ${adminNewsForm.title_en.trim()}`, adminNewsForm.title_en.trim());
                   setToast('Official news published live!');
-                  setAdminNewsForm({ title_en: '', title_te: '', summary_en: '', category: 'City Update', source: 'Kurnool One News Desk', imageUrl: '' });
+                  setAdminNewsForm({ title_en: '', title_te: '', summary_en: '', category: 'Civic', source: 'Kurnool One News Desk', imageUrl: '' });
                   setShowPostNewsModal(false);
-                  loadData();
+                  loadTabData('news', false);
                 } catch (err: any) {
                   alert('Failed to publish news: ' + (err?.message || err));
                 } finally {
@@ -5312,12 +5500,12 @@ export default function DedicatedAdminConsole() {
                     onChange={(e) => setAdminNewsForm({ ...adminNewsForm, category: e.target.value })}
                     className="w-full px-3 py-2.5 bg-slate-950 border border-slate-700 rounded-xl text-white outline-none"
                   >
-                    <option value="City Update">City Update</option>
+                    <option value="Civic">Civic</option>
                     <option value="Development">Development</option>
-                    <option value="Traffic & Civic">Traffic &amp; Civic</option>
-                    <option value="Business">Business</option>
-                    <option value="Education">Education</option>
-                    <option value="Culture">Culture</option>
+                    <option value="Traffic">Traffic</option>
+                    <option value="Culture & Tourism">Culture &amp; Tourism</option>
+                    <option value="Energy">Energy</option>
+                    <option value="General">General</option>
                   </select>
                 </div>
                 <div>
@@ -5903,7 +6091,7 @@ export default function DedicatedAdminConsole() {
                 <label className="block text-slate-400 font-bold mb-1">Reason / Payment Reference (UTR / Offline Note)</label>
                 <input
                   type="text"
-                  placeholder="e.g. Cash Paid at Office, Razorpay UTR 487291, Promotional Grant"
+                  placeholder="e.g. Cash Paid at Office, Cashfree UTR 487291, Promotional Grant"
                   value={subPaymentRef}
                   onChange={(e) => setSubPaymentRef(e.target.value)}
                   className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-white outline-none"

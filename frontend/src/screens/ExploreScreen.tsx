@@ -167,7 +167,7 @@ export default function ExploreScreen({ navigation }: any) {
 
       {/* Sub-Filters for Places of Worship */}
       {activeTab === 'worship' && (
-        <View style={styles.subFilterRow}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={styles.subFilterRow}>
           {[
             { id: 'all', label: language === 'en' ? 'All Places' : 'అన్నీ', icon: 'sparkles' },
             { id: 'temple', label: language === 'en' ? 'Temples' : 'ఆలయాలు', icon: 'flame' },
@@ -188,7 +188,7 @@ export default function ExploreScreen({ navigation }: any) {
               </TouchableOpacity>
             );
           })}
-        </View>
+        </ScrollView>
       )}
 
       {/* Main List */}
@@ -200,7 +200,11 @@ export default function ExploreScreen({ navigation }: any) {
         <FlatList
           data={displayedPlaces}
           keyExtractor={(item, index) => item?.id || String(index)}
-          contentContainerStyle={{ padding: 14, paddingBottom: 60 }}
+          removeClippedSubviews
+          windowSize={5}
+          maxToRenderPerBatch={6}
+          initialNumToRender={6}
+          contentContainerStyle={{ padding: 14, paddingBottom: 110 }}
           showsVerticalScrollIndicator={false}
           refreshControl={
             <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#2563EB']} />
@@ -272,7 +276,7 @@ export default function ExploreScreen({ navigation }: any) {
 
       {/* Place Full View Details Modal */}
       <Modal
-        visible={!!selectedPlace}
+        visible={!!selectedPlace && !fullScreenPhoto}
         animationType="slide"
         onRequestClose={() => setSelectedPlace(null)}
       >
@@ -412,8 +416,10 @@ export default function ExploreScreen({ navigation }: any) {
         )}
       </Modal>
 
-      {/* Bottom Banner Ad */}
-      <SafeBannerAd unitId={getAdUnitId('BANNER')} />
+      {/* Bottom Banner Ad (cleared above absolute bottom tab bar) */}
+      <View style={{ marginBottom: 64 }}>
+        <SafeBannerAd unitId={getAdUnitId('BANNER')} />
+      </View>
 
       {/* Full Screen Swipeable Image Gallery */}
       <SwipeableImageGallery

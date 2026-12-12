@@ -10,7 +10,7 @@ import {
   onAuthStateChanged,
   updateProfile,
 } from 'firebase/auth';
-import { doc, getDoc, setDoc, serverTimestamp, collection, query, where, getDocs, limit } from 'firebase/firestore';
+import { doc, getDoc, setDoc, serverTimestamp, collection, query, where, getDocs, limit, arrayUnion } from 'firebase/firestore';
 import { auth, googleProvider, db } from '@/config/firebase';
 
 export interface UserProfileData {
@@ -105,26 +105,34 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const userRef = doc(db, 'users', firebaseUser.uid);
       const snap = await getDoc(userRef);
 
+      const nowIso = new Date().toISOString();
       if (!snap.exists()) {
+        const resolvedName = firebaseUser.displayName || 'Kurnool User';
         const newProfile: UserProfileData = {
           uid: firebaseUser.uid,
           email: firebaseUser.email,
-          displayName: firebaseUser.displayName || 'Kurnool User',
+          displayName: resolvedName,
           photoURL: firebaseUser.photoURL || null,
           role: roleFallback,
         };
         await setDoc(userRef, {
           ...newProfile,
+          name: resolvedName,
+          signupPlatform: 'web',
+          lastPlatform: 'web',
+          platforms: ['web'],
+          lastActiveAt: nowIso,
           createdAt: serverTimestamp(),
         });
         setProfile(newProfile);
       } else {
         const data = snap.data();
         resolvedRole = (data.role as UserProfileData['role']) || roleFallback;
+        const resolvedName = data.displayName || data.name || firebaseUser.displayName || 'Kurnool User';
         const existingProfile: UserProfileData = {
           uid: firebaseUser.uid,
           email: firebaseUser.email,
-          displayName: data.displayName || firebaseUser.displayName || 'Kurnool User',
+          displayName: resolvedName,
           photoURL: data.photoURL || firebaseUser.photoURL || null,
           role: resolvedRole,
         };

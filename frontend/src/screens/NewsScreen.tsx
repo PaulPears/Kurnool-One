@@ -344,7 +344,7 @@ export default function NewsScreen({ navigation }: any) {
 
       {/* Article Detail Modal */}
       <Modal
-        visible={!!selectedArticle}
+        visible={!!selectedArticle && !fullScreenNewsImage}
         animationType="slide"
         onRequestClose={() => setSelectedArticle(null)}
       >
@@ -602,6 +602,7 @@ export default function NewsScreen({ navigation }: any) {
       <Modal
         visible={!!fullScreenNewsImage}
         transparent={true}
+        statusBarTranslucent
         animationType="fade"
         onRequestClose={() => setFullScreenNewsImage(null)}
       >

@@ -13,7 +13,7 @@ import { auth } from '../config/firebase';
 import { getAppUser } from '../services/authHelper';
 import { useLanguage } from '../context/LanguageContext';
 import { pickImageWithFreeStyleCrop } from '../utils/imageUploadHelper';
-import { playRewardedAdForPhotoUnlock, preloadRewardedPhotoAd } from '../services/adService';
+import { playRewardedAdForPhotoUnlock, preloadRewardedPhotoAd, showInterstitialAd, suppressNextAppOpenAd } from '../services/adService';
 import { ReportModal } from '../components/ReportModal';
 import {
   fetchHouseRentals,
@@ -24,7 +24,7 @@ import {
   HouseRentalItem,
 } from '../services/directoryService';
 
-const BHK_FILTERS = ['All', '1 RK', '1 BHK', '2 BHK', '3 BHK', 'Commercial'];
+const BHK_FILTERS = ['All', '1 RK', '1 BHK', '2 BHK', '3 BHK', '4+ BHK', 'Commercial'];
 
 export default function HouseRentScreen({ navigation }: any) {
   const { language } = useLanguage();
@@ -101,6 +101,7 @@ export default function HouseRentScreen({ navigation }: any) {
   const [furnishing, setFurnishing] = useState<'Unfurnished' | 'Semi-Furnished' | 'Fully Furnished'>('Semi-Furnished');
   const [area, setArea] = useState('');
   const [addressDetails, setAddressDetails] = useState('');
+  const [mapUrl, setMapUrl] = useState('');
   const [waterFacility, setWaterFacility] = useState('');
   const [parking, setParking] = useState('');
   const [phone, setPhone] = useState('');
@@ -272,6 +273,7 @@ export default function HouseRentScreen({ navigation }: any) {
         furnishing,
         area: area.trim(),
         addressDetails: addressDetails.trim() || undefined,
+        mapUrl: mapUrl.trim() || undefined,
         waterFacility: waterFacility.trim() || undefined,
         parking: parking.trim() || undefined,
         description: description.trim() || `${bhk} ${propertyType} available for rent in ${area.trim()}, Kurnool.`,
@@ -288,6 +290,7 @@ export default function HouseRentScreen({ navigation }: any) {
       setDeposit('');
       setArea('');
       setAddressDetails('');
+      setMapUrl('');
       setWaterFacility('');
       setParking('');
       setPhone('');
@@ -496,7 +499,7 @@ export default function HouseRentScreen({ navigation }: any) {
       )}
 
       {/* ─── RENTAL PROPERTY DETAIL MODAL WITH SWIPEABLE GALLERY ─────────── */}
-      <Modal visible={!!selectedRental} animationType="slide" onRequestClose={() => setSelectedRental(null)}>
+      <Modal visible={!!selectedRental && !viewerVisible && !reportTarget} animationType="slide" onRequestClose={() => setSelectedRental(null)}>
         <SafeAreaView style={styles.detailModalContainer}>
           <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" />
           {selectedRental && (
@@ -521,13 +524,6 @@ export default function HouseRentScreen({ navigation }: any) {
                   </TouchableOpacity>
                 </View>
               </View>
-              <ReportModal
-                visible={!!reportTarget}
-                onClose={() => setReportTarget(null)}
-                targetId={reportTarget?.id || ''}
-                targetTitle={reportTarget?.title || ''}
-                reportType="community_post"
-              />
 
               <ScrollView contentContainerStyle={{ paddingBottom: 100 }} showsVerticalScrollIndicator={false}>
                 {/* Swipeable Photo Gallery (Swipe Left / Right) */}
@@ -726,6 +722,25 @@ export default function HouseRentScreen({ navigation }: any) {
                     <Ionicons name="logo-whatsapp" size={18} color="#FFFFFF" />
                     <Text style={styles.detailWaBtnText}>WhatsApp</Text>
                   </TouchableOpacity>
+
+                  <TouchableOpacity
+                    onPress={() => {
+                      const targetUrl =
+                        selectedRental.mapUrl && /^https?:\/\//i.test(selectedRental.mapUrl)
+                          ? selectedRental.mapUrl
+                          : selectedRental.latitude && selectedRental.longitude
+                            ? `https://www.google.com/maps/search/?api=1&query=${selectedRental.latitude},${selectedRental.longitude}`
+                            : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${selectedRental.addressDetails ? selectedRental.addressDetails + ', ' : ''}${selectedRental.area}, Kurnool`)}`;
+                      showInterstitialAd(() => {
+                        suppressNextAppOpenAd(30_000);
+                        Linking.openURL(targetUrl).catch(() => {});
+                      }, false);
+                    }}
+                    style={[styles.detailCallBtn, { backgroundColor: '#0F172A', flex: 0, paddingHorizontal: 14 }]}
+                    accessibilityLabel="Open Directions"
+                  >
+                    <Ionicons name="navigate" size={18} color="#FFFFFF" />
+                  </TouchableOpacity>
                 </View>
               )}
             </>
@@ -757,7 +772,7 @@ export default function HouseRentScreen({ navigation }: any) {
             {/* BHK Selection */}
             <Text style={styles.label}>BHK Configuration *</Text>
             <View style={styles.optionRow}>
-              {(['1 RK', '1 BHK', '2 BHK', '3 BHK', 'Commercial'] as const).map(b => (
+              {(['1 RK', '1 BHK', '2 BHK', '3 BHK', '4+ BHK', 'Commercial'] as const).map(b => (
                 <TouchableOpacity
                   key={b}
                   onPress={() => setBhk(b)}
@@ -861,7 +876,7 @@ export default function HouseRentScreen({ navigation }: any) {
             />
 
             {/* Address Details & Landmark */}
-            <Text style={styles.label}>Address / Landmark</Text>
+            <Text style={styles.label}>Address / Landmark (Optional)</Text>
             <TextInput
               style={styles.input}
               placeholder="e.g. Near Venkateswara Swamy Temple, 2nd Cross"
@@ -869,6 +884,19 @@ export default function HouseRentScreen({ navigation }: any) {
               maxLength={150}
               value={addressDetails}
               onChangeText={setAddressDetails}
+            />
+
+            {/* Optional Google Maps Pin Link */}
+            <Text style={styles.label}>Google Maps Location Link (Optional)</Text>
+            <TextInput
+              style={styles.input}
+              placeholder="Paste Google Maps share link (optional)"
+              placeholderTextColor="#94A3B8"
+              autoCapitalize="none"
+              keyboardType="url"
+              maxLength={300}
+              value={mapUrl}
+              onChangeText={setMapUrl}
             />
 
             {/* Contact Phone & WhatsApp */}
@@ -988,7 +1016,7 @@ export default function HouseRentScreen({ navigation }: any) {
       </Modal>
 
       {/* Full-Screen Image Viewer */}
-      <Modal visible={viewerVisible} transparent animationType="fade" onRequestClose={() => setViewerVisible(false)}>
+      <Modal visible={viewerVisible} transparent statusBarTranslucent animationType="fade" onRequestClose={() => setViewerVisible(false)}>
         <SafeAreaView style={styles.viewerOverlay}>
           <StatusBar barStyle="light-content" backgroundColor="#000000" />
           <View style={styles.viewerHeader}>
@@ -1024,6 +1052,14 @@ export default function HouseRentScreen({ navigation }: any) {
           </View>
         </SafeAreaView>
       </Modal>
+
+      <ReportModal
+        visible={!!reportTarget}
+        onClose={() => setReportTarget(null)}
+        targetId={reportTarget?.id || ''}
+        targetTitle={reportTarget?.title || ''}
+        reportType="house_rental"
+      />
     </SafeAreaView>
   );
 }

@@ -98,7 +98,7 @@ export default function PrivacyPolicyScreen({ navigation }: any) {
             <Text style={styles.bulletText}>
               <Text style={{ fontWeight: '700' }}>{language === 'en' ? 'App Permissions & Push Notifications: ' : 'యాప్ అనుమతులు & పుష్ నోటిఫికేషన్లు: '}</Text>
               {language === 'en'
-                ? 'Optional Camera/Gallery (uploading listing & classifieds photos) and optional Push Notification token (Expo Push & Firebase Cloud Messaging for alerts). Kurnool One does NOT track background GPS location.'
+                ? 'Optional Camera/Gallery (uploading listing & Local Market photos) and optional Push Notification token (Expo Push & Firebase Cloud Messaging for alerts). Kurnool One does NOT track background GPS location.'
                 : 'ఫోటో అప్‌లోడ్ కోసం కెమెరా/గ్యాలరీ మరియు అలర్ట్‌ల కోసం పుష్ నోటిఫికేషన్ టోకెన్ మాత్రమే. కర్నూలు వన్ బ్యాక్‌గ్రౌండ్ GPS లొకేషన్‌ను ట్రాక్ చేయదు.'}
             </Text>
           </View>
@@ -136,7 +136,7 @@ export default function PrivacyPolicyScreen({ navigation }: any) {
           </Text>
           <Text style={styles.bodyText}>
             {language === 'en'
-              ? 'Kurnool One connects residents with independent local businesses, skilled professionals, and classifieds. Users are encouraged to independently verify merchant terms, service rates, and product conditions before transacting.'
+              ? 'Kurnool One connects residents with independent local businesses, skilled professionals, and Local Market listings. Users are encouraged to independently verify merchant terms, service rates, and product conditions before transacting.'
               : 'కర్నూలు వన్ స్థానిక వ్యాపారులు మరియు నిపుణులతో పౌరులను అనుసంధానించే స్వతంత్ర డైరెక్టరీ. లావాదేవీలకు ముందు వివరాలను స్వయంగా తనిఖీ చేసుకోండి.'}
           </Text>
         </View>

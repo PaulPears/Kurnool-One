@@ -8,11 +8,11 @@ import {
   Ticket,
   Sun,
   Sparkles,
-  Navigation,
   Landmark,
   ShieldAlert,
 } from 'lucide-react';
 import { fetchPlaces, fetchWorshipPlaces } from '@/services/directoryService';
+import ExploreNavigateButton from '@/components/ExploreNavigateButton';
 
 export const revalidate = 300;
 
@@ -31,22 +31,17 @@ export default async function ExplorePage({ searchParams }: PageProps) {
   const { tab = 'tourist', type = 'all' } = await searchParams;
   const isWorship = tab === 'worship';
 
-  const [touristPlaces, worshipPlaces] = await Promise.all([
-    fetchPlaces(),
-    fetchWorshipPlaces(),
-  ]);
+  const rawPlaces = isWorship ? await fetchWorshipPlaces() : await fetchPlaces();
 
-  const filteredWorship =
-    type && type !== 'all'
-      ? worshipPlaces.filter((p) => (p.type || '').toLowerCase() === type.toLowerCase())
-      : worshipPlaces;
-
-  const places = isWorship ? filteredWorship : touristPlaces;
+  const places =
+    isWorship && type && type !== 'all'
+      ? rawPlaces.filter((p) => (p.type || '').toLowerCase() === type.toLowerCase())
+      : rawPlaces;
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-8 py-10 space-y-10">
+    <div className="max-w-7xl mx-auto px-4 sm:px-8 py-6 sm:py-10 space-y-6 sm:space-y-8">
       {/* ─── Header Banner ─── */}
-      <div className="bg-gradient-to-r from-emerald-950 via-teal-900 to-slate-900 text-white rounded-3xl p-8 sm:p-12 shadow-xl relative overflow-hidden">
+      <div className="bg-gradient-to-r from-emerald-950 via-teal-900 to-slate-900 text-white rounded-3xl p-6 sm:p-10 shadow-xl relative overflow-hidden">
         <div className="relative z-10 max-w-3xl space-y-3">
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 text-emerald-300 text-xs font-bold uppercase tracking-wider">
             <Compass className="w-3.5 h-3.5" />
@@ -66,35 +61,35 @@ export default async function ExplorePage({ searchParams }: PageProps) {
       </div>
 
       {/* ─── Segment Tab Switcher ─── */}
-      <div className="flex items-center gap-3 p-1.5 bg-slate-100 rounded-2xl w-fit max-w-full overflow-x-auto border border-slate-200">
+      <div className="flex items-center gap-2 sm:gap-3 p-1.5 bg-slate-100 rounded-2xl w-fit max-w-full overflow-x-auto no-scrollbar border border-slate-200">
         <Link
           href="/explore?tab=tourist"
-          className={`inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition whitespace-nowrap ${
+          className={`inline-flex items-center gap-2 px-4 sm:px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition whitespace-nowrap ${
             !isWorship
               ? 'bg-white text-slate-900 shadow-sm border border-slate-200'
               : 'text-slate-600 hover:text-slate-900'
           }`}
         >
           <Landmark className={`w-4 h-4 ${!isWorship ? 'text-emerald-600' : 'text-slate-400'}`} />
-          <span>Heritage &amp; Tourism ({touristPlaces.length})</span>
+          <span>Heritage &amp; Tourism</span>
         </Link>
 
         <Link
           href="/explore?tab=worship"
-          className={`inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition whitespace-nowrap ${
+          className={`inline-flex items-center gap-2 px-4 sm:px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition whitespace-nowrap ${
             isWorship
               ? 'bg-white text-slate-900 shadow-sm border border-slate-200'
               : 'text-slate-600 hover:text-slate-900'
           }`}
         >
           <Sparkles className={`w-4 h-4 ${isWorship ? 'text-amber-500' : 'text-slate-400'}`} />
-          <span>Places of Worship ({worshipPlaces.length})</span>
+          <span>Places of Worship</span>
         </Link>
       </div>
 
       {/* Places of Worship Sub-Filters (Matches App: All / Temples / Masjids / Churches) */}
       {isWorship && (
-        <div className="flex items-center gap-2 overflow-x-auto pb-1">
+        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
           {[
             { id: 'all', label: 'All Places' },
             { id: 'temple', label: '🛕 Temples' },
@@ -124,7 +119,7 @@ export default async function ExplorePage({ searchParams }: PageProps) {
           <p className="text-xs text-slate-500">Try another filter or explore all Kurnool landmarks.</p>
         </div>
       ) : (
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-8">
         {places.map((place) => (
           <div
             key={place.id}
@@ -144,15 +139,17 @@ export default async function ExplorePage({ searchParams }: PageProps) {
                   </div>
                 )}
                 <div className="absolute top-4 right-4 bg-black/60 backdrop-blur-md text-white text-[11px] font-bold px-3 py-1 rounded-full uppercase tracking-wider">
-                  {place.type}
+                  {place.type || 'place'}
                 </div>
               </div>
 
-              <div className="p-6">
-                <h3 className="font-extrabold text-slate-900 text-xl mb-1 group-hover:text-emerald-700 transition">
+              <div className="p-5 sm:p-6">
+                <h3 className="font-extrabold text-slate-900 text-lg sm:text-xl mb-1 group-hover:text-emerald-700 transition">
                   {place.name_en}
                 </h3>
-                <p className="text-xs font-semibold text-emerald-700 mb-3">{place.name_te}</p>
+                {place.name_te ? (
+                  <p className="text-xs font-semibold text-emerald-700 mb-3">{place.name_te}</p>
+                ) : null}
                 <p className="text-xs text-slate-600 leading-relaxed mb-4 line-clamp-3">
                   {place.description_en}
                 </p>
@@ -195,21 +192,7 @@ export default async function ExplorePage({ searchParams }: PageProps) {
             </div>
 
             <div className="p-4 bg-slate-50 border-t border-slate-100">
-              <a
-                href={
-                  (place as any).googleMapsUrl ||
-                  (place as any).mapUrl ||
-                  (place.latitude && place.longitude
-                    ? `https://www.google.com/maps/dir/?api=1&destination=${place.latitude},${place.longitude}`
-                    : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place.name_en + ', Kurnool')}`)
-                }
-                target="_blank"
-                rel="noopener noreferrer"
-                className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs shadow-xs transition active:scale-95"
-              >
-                <Navigation className="w-3.5 h-3.5 text-emerald-400" />
-                <span>Navigate in Google Maps</span>
-              </a>
+              <ExploreNavigateButton placeName={place.name_en} />
             </div>
           </div>
         ))}

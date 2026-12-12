@@ -57,7 +57,7 @@ export default function ImageGalleryLightbox({ photos, title }: ImageGalleryLigh
       {/* Fullscreen Lightbox */}
       {activeIndex !== null && (
         <div
-          className="fixed inset-0 z-50 bg-slate-950/95 backdrop-blur-sm flex flex-col items-center justify-center p-4"
+          className="fixed inset-0 z-[70] bg-slate-950/95 backdrop-blur-sm flex flex-col items-center justify-center p-4"
           onClick={() => setActiveIndex(null)}
         >
           <div

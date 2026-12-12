@@ -321,20 +321,20 @@ export default function PartnerProgramPage() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-3 gap-3">
-                <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 text-center">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="p-3 sm:p-4 rounded-2xl bg-slate-50 border border-slate-200 text-center">
                   <Users className="w-5 h-5 text-blue-600 mx-auto mb-1" />
-                  <div className="text-2xl font-black text-slate-900">{partnerInfo.onboardedCount || 0}</div>
+                  <div className="text-xl sm:text-2xl font-black text-slate-900">{partnerInfo.onboardedCount || 0}</div>
                   <div className="text-[11px] font-bold text-slate-500">{t('Onboarded', 'నమోదైనవి')}</div>
                 </div>
-                <div className="p-4 rounded-2xl bg-emerald-50/70 border border-emerald-200 text-center">
+                <div className="p-3 sm:p-4 rounded-2xl bg-emerald-50/70 border border-emerald-200 text-center">
                   <IndianRupee className="w-5 h-5 text-emerald-600 mx-auto mb-1" />
-                  <div className="text-2xl font-black text-emerald-700">₹{partnerInfo.earnedCommission || 0}</div>
+                  <div className="text-xl sm:text-2xl font-black text-emerald-700">₹{partnerInfo.earnedCommission || 0}</div>
                   <div className="text-[11px] font-bold text-slate-600">{t('Total Paid', 'చెల్లించినవి')}</div>
                 </div>
-                <div className="p-4 rounded-2xl bg-amber-50/70 border border-amber-200 text-center">
+                <div className="p-3 sm:p-4 rounded-2xl bg-amber-50/70 border border-amber-200 text-center">
                   <Clock className="w-5 h-5 text-amber-600 mx-auto mb-1" />
-                  <div className="text-2xl font-black text-amber-700">₹{partnerInfo.pendingCommission || 0}</div>
+                  <div className="text-xl sm:text-2xl font-black text-amber-700">₹{partnerInfo.pendingCommission || 0}</div>
                   <div className="text-[11px] font-bold text-slate-600">{t('Pending Payout', 'రావలసినవి')}</div>
                 </div>
               </div>
@@ -414,14 +414,14 @@ export default function PartnerProgramPage() {
               ) : (
                 <div className="divide-y divide-slate-100">
                   {partnerLedger.map((entry: any) => (
-                    <div key={entry.id} className="py-3 flex items-center justify-between text-xs">
-                      <div>
+                    <div key={entry.id} className="py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <div className="min-w-0">
                         <span className="font-bold text-slate-900">{entry.entityName || 'Paid Listing'}</span>
                         <span className="ml-2 px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10px] font-bold uppercase">
                           {entry.commissionType || 'initial'}
                         </span>
                       </div>
-                      <div className="flex items-center gap-2.5">
+                      <div className="flex items-center gap-2.5 shrink-0">
                         <span className="font-black text-emerald-700">+₹{entry.commissionAmount || 0}</span>
                         <span
                           className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase ${
@@ -591,7 +591,7 @@ export default function PartnerProgramPage() {
           <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 flex items-start gap-2.5 text-xs text-rose-900">
             <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
             <p className="font-semibold">
-              <strong>Zero-Cash Policy:</strong> Never collect cash from merchants or professionals. All subscriptions must be paid directly inside Kurnool One via Razorpay online checkout.
+              <strong>Zero-Cash Policy:</strong> Never collect cash from merchants or professionals. All subscriptions must be paid directly inside Kurnool One via Cashfree online checkout.
             </p>
           </div>
         </div>

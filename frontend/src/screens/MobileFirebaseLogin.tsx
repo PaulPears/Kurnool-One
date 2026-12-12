@@ -22,7 +22,7 @@ import {
   signInWithPopup,
   signInWithEmailAndPassword,
 } from 'firebase/auth';
-import { collection, query, where, getDocs, doc, getDoc } from 'firebase/firestore';
+import { collection, query, where, getDocs, doc, getDoc, limit } from 'firebase/firestore';
 import type { User } from 'firebase/auth';
 import { createOrUpdateUser } from '../services/firestoreService';
 import { Ionicons } from '@expo/vector-icons';
@@ -109,8 +109,8 @@ export default function MobileFirebaseLogin({ navigation, route }: any) {
       if (detectedRole === 'user') {
         try {
           const [bizSnap, proSnap] = await Promise.all([
-            getDocs(query(collection(db, 'businesses'), where('ownerUid', '==', firebaseUser.uid))),
-            getDocs(query(collection(db, 'professionals'), where('userId', '==', firebaseUser.uid))),
+            getDocs(query(collection(db, 'businesses'), where('ownerUid', '==', firebaseUser.uid), limit(1))),
+            getDocs(query(collection(db, 'professionals'), where('userId', '==', firebaseUser.uid), limit(1))),
           ]);
           if (!bizSnap.empty) {
             detectedRole = 'business';

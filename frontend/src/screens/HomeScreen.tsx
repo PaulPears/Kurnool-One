@@ -2,9 +2,9 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   View, Text, ScrollView, TouchableOpacity,
   Image, TextInput, ActivityIndicator, StatusBar, Linking, StyleSheet, Modal,
-  Alert, BackHandler, ToastAndroid, Platform, RefreshControl,
+  Alert, BackHandler, ToastAndroid, Platform, RefreshControl, AppState,
 } from 'react-native';
-import { useFocusEffect } from '@react-navigation/native';
+import { useFocusEffect, useIsFocused } from '@react-navigation/native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { auth } from '../config/firebase';
@@ -23,6 +23,7 @@ const BANNER_AD_UNIT = getAdUnitId('BANNER_HOME');
 
 export default function HomeScreen({ navigation }: any) {
   const { language, toggleLanguage } = useLanguage();
+  const isFocused = useIsFocused();
 
   const [featuredBusinesses, setFeaturedBusinesses] = useState<BusinessItem[]>([]);
   const [topPros, setTopPros] = useState<ProfessionalItem[]>([]);
@@ -78,11 +79,11 @@ export default function HomeScreen({ navigation }: any) {
     };
   }, []);
 
-  // Auto-scroll Featured Businesses every 3.0s
+  // Auto-scroll Featured Businesses every 3.0s (paused on blur/background to save CPU & RAM)
   useEffect(() => {
-    if (!featuredBusinesses || featuredBusinesses.length <= 1) return;
+    if (!isFocused || !featuredBusinesses || featuredBusinesses.length <= 1) return;
     const interval = setInterval(() => {
-      if (isUserDraggingRef.current) return;
+      if (isUserDraggingRef.current || AppState.currentState !== 'active') return;
       featuredIndexRef.current = (featuredIndexRef.current + 1) % featuredBusinesses.length;
       featuredScrollRef.current?.scrollTo({
         x: featuredIndexRef.current * 212,
@@ -90,13 +91,13 @@ export default function HomeScreen({ navigation }: any) {
       });
     }, 3000);
     return () => clearInterval(interval);
-  }, [featuredBusinesses]);
+  }, [isFocused, featuredBusinesses]);
 
-  // Auto-scroll Skilled Professionals every 3.2s
+  // Auto-scroll Skilled Professionals every 3.2s (paused on blur/background to save CPU & RAM)
   useEffect(() => {
-    if (!topPros || topPros.length <= 1) return;
+    if (!isFocused || !topPros || topPros.length <= 1) return;
     const interval = setInterval(() => {
-      if (isProsDraggingRef.current) return;
+      if (isProsDraggingRef.current || AppState.currentState !== 'active') return;
       prosIndexRef.current = (prosIndexRef.current + 1) % topPros.length;
       prosScrollRef.current?.scrollTo({
         x: prosIndexRef.current * 152,
@@ -104,7 +105,7 @@ export default function HomeScreen({ navigation }: any) {
       });
     }, 3200);
     return () => clearInterval(interval);
-  }, [topPros]);
+  }, [isFocused, topPros]);
 
   const loadUserPhoto = async () => {
     try {
@@ -278,7 +279,7 @@ export default function HomeScreen({ navigation }: any) {
           </View>
         </TouchableOpacity>
 
-        {/* Quick Highlights Row (News, Rent Houses, Kurnool Bazaar) */}
+        {/* Quick Highlights Row (News, Rent Houses, Local Market) */}
         <View style={styles.quickHighlightsRow}>
           <TouchableOpacity
             style={[styles.highlightPill, { backgroundColor: '#EFF6FF', borderColor: '#BFDBFE' }]}
@@ -306,7 +307,7 @@ export default function HomeScreen({ navigation }: any) {
           >
             <Ionicons name="cart" size={15} color="#D97706" />
             <Text style={[styles.highlightPillText, { color: '#B45309' }]}>
-              {language === 'en' ? 'Classifieds' : 'క్లాసిఫైడ్స్'}
+              {language === 'en' ? 'Local Market' : 'లోకల్ మార్కెట్'}
             </Text>
           </TouchableOpacity>
         </View>
@@ -398,15 +399,13 @@ export default function HomeScreen({ navigation }: any) {
               </View>
               <Text style={styles.proName} numberOfLines={1}>{pro.fullName || 'Professional'}</Text>
               <Text style={styles.proCategory} numberOfLines={1}>{pro.category || 'Expert'}</Text>
-              <View style={styles.proRatingRow}>
-                <Ionicons name="star" size={12} color="#F59E0B" />
-                <Text style={styles.proRatingText}>
-                  {pro.ratingCount && pro.ratingCount > 0 ? Number(pro.ratingAvg || 0).toFixed(1) : 'New'}
-                </Text>
-                {pro.ratingCount && pro.ratingCount > 0 ? (
+              {pro.ratingCount && pro.ratingCount > 0 ? (
+                <View style={styles.proRatingRow}>
+                  <Ionicons name="star" size={12} color="#F59E0B" />
+                  <Text style={styles.proRatingText}>{Number(pro.ratingAvg || 0).toFixed(1)}</Text>
                   <Text style={{ fontSize: 10, color: '#9CA3AF' }}>({pro.ratingCount})</Text>
-                ) : null}
-              </View>
+                </View>
+              ) : null}
 
               <View style={styles.proCallBtn}>
                 <Text style={styles.proCallText}>
@@ -482,12 +481,14 @@ export default function HomeScreen({ navigation }: any) {
                 <Text style={styles.featuredAddr} numberOfLines={1}>{biz.address}</Text>
 
                 <View style={styles.featuredBtm}>
-                  <View style={styles.featuredRating}>
-                    <Ionicons name="star" size={12} color="#F59E0B" />
-                    <Text style={styles.featuredRatingScore}>
-                      {biz.ratingCount && biz.ratingCount > 0 ? Number(biz.ratingAvg || 0).toFixed(1) : 'New'}
-                    </Text>
-                  </View>
+                  {biz.ratingCount && biz.ratingCount > 0 ? (
+                    <View style={styles.featuredRating}>
+                      <Ionicons name="star" size={12} color="#F59E0B" />
+                      <Text style={styles.featuredRatingScore}>{Number(biz.ratingAvg || 0).toFixed(1)}</Text>
+                    </View>
+                  ) : (
+                    <View />
+                  )}
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3, backgroundColor: '#2563EB', paddingHorizontal: 8, paddingVertical: 5, borderRadius: 8 }}>
                       <Text style={{ color: '#FFFFFF', fontSize: 10, fontWeight: '800' }}>
@@ -522,14 +523,24 @@ export default function HomeScreen({ navigation }: any) {
                 {language === 'en' ? 'Fresh Deals & Discounts' : 'తాజా హాట్ ఆఫర్లు'}
               </Text>
             </View>
-            <TouchableOpacity
-              onPress={() => navigation.navigate('Offers', { initialTab: 'offers' })}
-              style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}
-            >
-              <Text style={{ fontSize: 12, fontWeight: '800', color: '#DC2626' }}>
-                {language === 'en' ? 'Explore All →' : 'అన్నీ చూడండి →'}
-              </Text>
-            </TouchableOpacity>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <TouchableOpacity
+                onPress={() => navigation.navigate('Offers', { initialTab: 'offers' })}
+                style={{ backgroundColor: '#DC2626', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8 }}
+              >
+                <Text style={{ fontSize: 11, fontWeight: '800', color: '#FFFFFF' }}>
+                  {language === 'en' ? '+ Post Offer' : '+ ఆఫర్'}
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => navigation.navigate('Offers', { initialTab: 'offers' })}
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}
+              >
+                <Text style={{ fontSize: 12, fontWeight: '800', color: '#DC2626' }}>
+                  {language === 'en' ? 'All →' : 'అన్నీ →'}
+                </Text>
+              </TouchableOpacity>
+            </View>
           </View>
 
           {loading && offers.length === 0 ? (
@@ -624,28 +635,33 @@ export default function HomeScreen({ navigation }: any) {
           )}
         </View>
 
-        {/* ─── NATIVE ADVANCED AD 1 ─── */}
-        <View style={{ marginHorizontal: 14, marginTop: 14 }}>
-          <SafeNativeAd />
-        </View>
-
-        {/* ─── KURNOOL BAZAAR FEED WITH NATIVE ADS AFTER EVERY 4 ITEMS ─── */}
+        {/* ─── KURNOOL BUY & SELL FEED (capped native ads for low memory usage) ─── */}
         <View style={{ marginTop: 18, marginHorizontal: 14 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
               <Ionicons name="cart" size={20} color="#059669" />
               <Text style={{ fontSize: 16, fontWeight: '900', color: '#111827' }}>
-                {language === 'en' ? 'Local Classifieds' : 'స్థానిక క్లాసిఫైడ్స్'}
+                {language === 'en' ? 'Local Market' : 'లోకల్ మార్కెట్'}
               </Text>
             </View>
-            <TouchableOpacity
-              onPress={() => navigation.navigate('Offers', { initialTab: 'marketplace' })}
-              style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}
-            >
-              <Text style={{ fontSize: 12, fontWeight: '800', color: '#059669' }}>
-                {language === 'en' ? 'View All →' : 'అన్నీ చూడండి →'}
-              </Text>
-            </TouchableOpacity>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <TouchableOpacity
+                onPress={() => navigation.navigate('Offers', { initialTab: 'marketplace' })}
+                style={{ backgroundColor: '#059669', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8 }}
+              >
+                <Text style={{ fontSize: 11, fontWeight: '800', color: '#FFFFFF' }}>
+                  {language === 'en' ? '+ Post Item' : '+ పోస్ట్'}
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => navigation.navigate('Offers', { initialTab: 'marketplace' })}
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}
+              >
+                <Text style={{ fontSize: 12, fontWeight: '800', color: '#059669' }}>
+                  {language === 'en' ? 'All →' : 'అన్నీ →'}
+                </Text>
+              </TouchableOpacity>
+            </View>
           </View>
 
           {loading && bazaarItems.length === 0 ? (
@@ -704,9 +720,11 @@ export default function HomeScreen({ navigation }: any) {
                       );
                     })}
                   </View>
-                  <View style={{ marginVertical: 8 }}>
-                    <SafeNativeAd />
-                  </View>
+                  {chunkIdx === 0 && (
+                    <View style={{ marginVertical: 8 }}>
+                      <SafeNativeAd />
+                    </View>
+                  )}
                 </View>
               );
             })}
@@ -728,7 +746,7 @@ export default function HomeScreen({ navigation }: any) {
               }}
             >
               <Text style={{ color: '#065F46', fontWeight: '800', fontSize: 13 }}>
-                {language === 'en' ? 'Explore Local Classifieds →' : 'స్థానిక క్లాసిఫైడ్స్ చూడండి →'}
+                {language === 'en' ? 'Explore Local Market →' : 'లోకల్ మార్కెట్ చూడండి →'}
               </Text>
             </TouchableOpacity>
             </>
@@ -751,7 +769,7 @@ export default function HomeScreen({ navigation }: any) {
             >
               <View style={{ flex: 1, paddingRight: 10 }}>
                 <Text style={{ fontSize: 13, fontWeight: '800', color: '#065F46' }}>
-                  {language === 'en' ? 'Local Classifieds' : 'స్థానిక క్లాసిఫైడ్స్'}
+                  {language === 'en' ? 'Local Market' : 'లోకల్ మార్కెట్'}
                 </Text>
                 <Text style={{ fontSize: 11, color: '#047857', marginTop: 2 }}>
                   {language === 'en'
@@ -881,7 +899,7 @@ export default function HomeScreen({ navigation }: any) {
       </Modal>
 
       {/* ─── HAMBURGER SIDE DRAWER MODAL ─── */}
-      <Modal visible={showMenuDrawer} transparent animationType="fade">
+      <Modal visible={showMenuDrawer} transparent animationType="fade" onRequestClose={() => setShowMenuDrawer(false)}>
         <TouchableOpacity
           activeOpacity={1}
           onPress={() => setShowMenuDrawer(false)}
@@ -909,17 +927,17 @@ export default function HomeScreen({ navigation }: any) {
             <ScrollView showsVerticalScrollIndicator={false}>
               {[
                 { icon: 'home-outline', label: language === 'en' ? 'Home' : 'హోమ్', screen: 'Main' },
-                { icon: 'storefront-outline', label: language === 'en' ? 'Business Directory' : 'దుకాణాల డైరెక్టరీ', screen: 'Directory', params: { initialTab: 'businesses' } },
-                { icon: 'construct-outline', label: language === 'en' ? 'Professionals' : 'వృత్తి నిపుణులు', screen: 'Directory', params: { initialTab: 'professionals' } },
+                { icon: 'storefront-outline', label: language === 'en' ? 'Businesses' : 'వ్యాపారాలు', screen: 'Directory', params: { initialTab: 'businesses' } },
+                { icon: 'briefcase-outline', label: language === 'en' ? 'Professionals' : 'వృత్తి నిపుణులు', screen: 'Directory', params: { initialTab: 'professionals' } },
+                { icon: 'key-outline', label: language === 'en' ? 'To-Let' : 'టూ-లెట్', screen: 'HouseRent' },
                 { icon: 'flame-outline', label: language === 'en' ? 'Hot Deals & Offers' : 'హాట్ డీల్స్ & ఆఫర్లు', screen: 'Offers', params: { initialTab: 'offers' } },
-                { icon: 'cart-outline', label: language === 'en' ? 'Local Classifieds' : 'స్థానిక క్లాసిఫైడ్స్', screen: 'Offers', params: { initialTab: 'marketplace' } },
-                { icon: 'key-outline', label: language === 'en' ? 'To-Let / Rent Houses' : 'టూ-లెట్ / అద్దె ఇళ్ళు', screen: 'HouseRent' },
-                { icon: 'compass-outline', label: language === 'en' ? 'Explore & Heritage Spots' : 'దర్శనీయ స్థలాలు', screen: 'Explore' },
-                { icon: 'newspaper-outline', label: language === 'en' ? 'City Updates & Events' : 'నగర విశేషాలు', screen: 'News' },
-                { icon: 'business-outline', label: language === 'en' ? 'Merchant Portal (My Shop)' : 'వ్యాపార పోర్టల్', screen: 'ManageBusiness' },
-                { icon: 'construct-outline', label: language === 'en' ? 'Professional Portal (My Services)' : 'వృత్తి నిపుణుల పోర్టల్', screen: 'ManageProfessional' },
-                { icon: 'settings-outline', label: language === 'en' ? 'Settings & Legal' : 'సెట్టింగులు & చట్టపరమైన', screen: 'Settings' },
+                { icon: 'cart-outline', label: language === 'en' ? 'Local Market' : 'లోకల్ మార్కెట్', screen: 'Offers', params: { initialTab: 'marketplace' } },
+                { icon: 'newspaper-outline', label: language === 'en' ? 'City Updates' : 'నగర విశేషాలు', screen: 'News' },
+                { icon: 'compass-outline', label: language === 'en' ? 'Explore Kurnool' : 'కర్నూలు దర్శనీయ స్థలాలు', screen: 'Explore' },
+                { icon: 'business-outline', label: language === 'en' ? 'My Business' : 'నా వ్యాపారం', screen: 'ManageBusiness' },
+                { icon: 'person-circle-outline', label: language === 'en' ? 'My Pro Profile' : 'నా ప్రో ప్రొఫైల్', screen: 'ManageProfessional' },
                 { icon: 'person-outline', label: language === 'en' ? 'My Profile' : 'నా ప్రొఫైల్', screen: 'Profile' },
+                { icon: 'settings-outline', label: language === 'en' ? 'Settings & Legal' : 'సెట్టింగులు & చట్టపరమైన', screen: 'Settings' },
               ].map((item, idx) => (
                 <TouchableOpacity
                   key={idx}

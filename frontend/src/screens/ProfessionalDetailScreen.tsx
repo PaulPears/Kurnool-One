@@ -128,12 +128,13 @@ export default function ProfessionalDetailScreen({ route, navigation }: any) {
   const logProLead = async (actionType: 'view' | 'call' | 'whatsapp', passedName?: string, passedPhone?: string) => {
     try {
       if (!pro) return;
+      const currentUser = auth.currentUser;
+      const resolvedOwnerUid = pro.userId || (pro as any).ownerUid;
+      if (resolvedOwnerUid && currentUser && resolvedOwnerUid === currentUser.uid) {
+        return;
+      }
       if (pro.id) {
         trackProfessionalInteraction(pro.id, actionType);
-      }
-      const currentUser = auth.currentUser;
-      if (pro.userId && currentUser && pro.userId === currentUser.uid) {
-        return;
       }
       let citizenName = passedName || currentUser?.displayName || 'Kurnool Resident';
       let citizenPhone = passedPhone || currentUser?.phoneNumber || '';
@@ -166,7 +167,7 @@ export default function ProfessionalDetailScreen({ route, navigation }: any) {
       await recordCustomerLead({
         targetId: pro.id,
         targetType: 'professional',
-        targetOwnerUid: pro.userId,
+        targetOwnerUid: resolvedOwnerUid,
         targetName: pro.fullName,
         actionType,
         citizenUid: currentUser?.uid,
@@ -328,15 +329,21 @@ export default function ProfessionalDetailScreen({ route, navigation }: any) {
           <Text style={styles.category}>{pro.category}</Text>
 
           <View style={styles.ratingRow}>
-            <Ionicons name="star" size={16} color="#F59E0B" />
-            <Text style={styles.ratingScore}>
-              {pro.ratingCount && pro.ratingCount > 0 ? Number(pro.ratingAvg || 0).toFixed(1) : 'New'}
-            </Text>
-            <Text style={styles.ratingCount}>
-              ({pro.ratingCount || 0} {(pro.ratingCount || 0) === 1 ? 'rating' : 'ratings'})
-            </Text>
-            <Text style={{ color: '#D1D5DB' }}>•</Text>
-            <Text style={styles.expText}>{pro.experienceYears != null ? pro.experienceYears : 0}+ Years Experience</Text>
+            {Number(pro.ratingCount || 0) > 0 && (
+              <>
+                <Ionicons name="star" size={16} color="#F59E0B" />
+                <Text style={styles.ratingScore}>
+                  {Number(pro.ratingAvg || 0).toFixed(1)}
+                </Text>
+                <Text style={styles.ratingCount}>
+                  ({pro.ratingCount} {pro.ratingCount === 1 ? 'rating' : 'ratings'})
+                </Text>
+                {Number(pro.experienceYears || 0) > 0 && <Text style={{ color: '#D1D5DB' }}>•</Text>}
+              </>
+            )}
+            {Number(pro.experienceYears || 0) > 0 && (
+              <Text style={styles.expText}>{pro.experienceYears}+ Years Experience</Text>
+            )}
           </View>
 
           {/* Owner Manage Banner */}

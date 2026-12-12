@@ -3,6 +3,8 @@
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { doc, updateDoc } from 'firebase/firestore';
+import { db } from '@/config/firebase';
 import {
   Briefcase,
   Eye,
@@ -87,10 +89,20 @@ function formatProDateLabel(dateStr: string): string {
   return `Valid till ${d.getDate()} ${months[d.getMonth()]}, ${d.getFullYear()}`;
 }
 
-function getProIsoDateDaysFromNow(days: number): string {
-  const d = new Date();
-  d.setDate(d.getDate() + days);
-  return d.toISOString().split('T')[0];
+function getProISTIsoDateDaysFromNow(days: number): string {
+  const istNow = new Date(Date.now() + 5.5 * 60 * 60 * 1000);
+  istNow.setUTCDate(istNow.getUTCDate() + days);
+  const y = istNow.getUTCFullYear();
+  const m = String(istNow.getUTCMonth() + 1).padStart(2, '0');
+  const day = String(istNow.getUTCDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function formatProPlanExpiryDisplay(raw?: string): string {
+  if (!raw) return '';
+  const d = new Date(/^\d{4}-\d{2}-\d{2}$/.test(raw.trim()) ? `${raw.trim()}T23:59:59+05:30` : raw);
+  if (Number.isNaN(d.getTime())) return raw;
+  return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
 export default function ProfessionalDashboardPage() {
@@ -105,7 +117,7 @@ export default function ProfessionalDashboardPage() {
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
   const [whatsapp, setWhatsapp] = useState('');
-  const [experienceYears, setExperienceYears] = useState(3);
+  const [experienceYears, setExperienceYears] = useState(0);
   const [serviceAreas, setServiceAreas] = useState('');
   const [visitingCharges, setVisitingCharges] = useState('');
   const [hourlyRate, setHourlyRate] = useState('');
@@ -121,7 +133,7 @@ export default function ProfessionalDashboardPage() {
   const [saveSuccess, setSaveSuccess] = useState(false);
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
 
-  // Paid plan state, Offers, Leads & Bazaar Products
+  // Paid plan state, Offers, Leads & Local Market Items
   const [myOffers, setMyOffers] = useState<OfferItem[]>([]);
   const [myLeads, setMyLeads] = useState<LeadItem[]>([]);
   const [leadsCursor, setLeadsCursor] = useState<any>(null);
@@ -150,8 +162,10 @@ export default function ProfessionalDashboardPage() {
     profile && !isProExpired && (
       profile.tier === 'featured' ||
       profile.tier === 'premium' ||
+      (profile.tier as any) === 'elite' ||
       profile.planId === 'pro_elite' ||
       profile.planId === 'pro_premium' ||
+      profile.planId === 'elite' ||
       profile.planId === 'yearly'
     )
   );
@@ -160,7 +174,8 @@ export default function ProfessionalDashboardPage() {
       isProElite ||
       profile.tier === 'standard' ||
       profile.paymentStatus === 'paid' ||
-      profile.planId === 'pro_standard'
+      profile.planId === 'pro_standard' ||
+      profile.planId === 'half_yearly'
     )
   );
   const proBazaarLimit = isProElite ? 50 : isProPaidActive ? 15 : 0;
@@ -203,6 +218,10 @@ export default function ProfessionalDashboardPage() {
       alert('Upgrade to Standard Pro (₹199) or Elite Pro (₹499) to post service offers.');
       return;
     }
+    if (!isProElite && myOffers.length >= 3) {
+      alert('Standard Pro allows up to 3 active offers. Delete an old offer or upgrade to Elite Pro for unlimited offers.');
+      return;
+    }
     if (!validUntilDateStr) {
       alert('Please select an Offer Expiry Date using the Calendar or quick presets.');
       return;
@@ -214,7 +233,7 @@ export default function ProfessionalDashboardPage() {
       if (offerBannerFile) {
         bannerUrl = await uploadMediaFile(offerBannerFile, 'offers');
       }
-      const expIso = new Date(`${validUntilDateStr}T23:59:59`).toISOString();
+      const expIso = new Date(`${validUntilDateStr}T23:59:59+05:30`).toISOString();
       await createBusinessOffer({
         businessId: profile.id,
         businessName: profile.fullName,
@@ -259,7 +278,7 @@ export default function ProfessionalDashboardPage() {
     e.preventDefault();
     if (!profile || !prodTitle.trim() || !prodPrice.trim()) return;
     if (!isProPaidActive) {
-      alert('Upgrade to Standard Pro or Elite Pro to list items in Local Classifieds.');
+      alert('Upgrade to Standard Pro or Elite Pro to list items in Local Market.');
       return;
     }
     if (myProducts.length >= proBazaarLimit) {
@@ -306,7 +325,7 @@ export default function ProfessionalDashboardPage() {
   };
 
   const handleDeleteProProduct = async (itemId: string) => {
-    if (!confirm('Remove this item from Local Classifieds?')) return;
+    if (!confirm('Remove this item from Local Market?')) return;
     try {
       await deleteMarketplaceItem(itemId);
       setMyProducts((prev) => prev.filter((p) => p.id !== itemId));
@@ -365,9 +384,9 @@ export default function ProfessionalDashboardPage() {
     setFullName(p.fullName || '');
     setPhone(p.phone || '');
     setWhatsapp(p.whatsapp || '');
-    setExperienceYears(p.experienceYears || 3);
+    setExperienceYears(p.experienceYears ?? 0);
     setServiceAreas(Array.isArray(p.serviceAreas) ? p.serviceAreas.join(', ') : 'All Kurnool');
-    setVisitingCharges(p.visitingCharges || '₹150');
+    setVisitingCharges(p.visitingCharges || '');
     setHourlyRate(p.hourlyRate || '');
     setAvatarUrl(p.avatarUrl || '');
     setInstagramUrl(p.instagramUrl || '');
@@ -416,7 +435,7 @@ export default function ProfessionalDashboardPage() {
         fullName: fullName.trim().slice(0, 100),
         phone: cleanPhone,
         whatsapp: cleanWa,
-        experienceYears: Math.max(0, Math.min(70, Number(experienceYears) || 1)),
+        experienceYears: Math.max(0, Math.min(70, Number(experienceYears) || 0)),
         serviceAreas: areas.length > 0 ? areas : ['All Kurnool'],
         visitingCharges: visitingCharges.trim().slice(0, 50),
         hourlyRate: hourlyRate.trim().slice(0, 50),
@@ -481,91 +500,107 @@ export default function ProfessionalDashboardPage() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-100 py-8 px-4 sm:px-6">
-      <div className="max-w-7xl mx-auto space-y-6">
+    <div className="min-h-screen bg-slate-100 py-5 sm:py-8 px-3 sm:px-6">
+      <div className="max-w-7xl mx-auto space-y-4 sm:space-y-6">
 
-        {/* Multi-Professional Switcher Bar (App Parity) */}
-        <div className="bg-teal-700 text-white rounded-3xl p-4 sm:p-5 shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-[11px] font-black uppercase tracking-wider text-teal-200 mr-1 whitespace-nowrap">
-              My Pro Profiles ({profiles.length}):
-            </span>
-            {profiles.map((p) => {
-              const isSelected = profile?.id === p.id;
-              return (
-                <button
-                  key={p.id}
-                  type="button"
-                  onClick={() => applyProfileToForm(p)}
-                  className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer whitespace-nowrap ${
-                    isSelected
-                      ? 'bg-white text-teal-800 shadow-sm'
-                      : 'bg-teal-600/70 hover:bg-teal-600 text-teal-100 border border-teal-400/40'
-                  }`}
-                >
-                  {p.fullName} ({p.category})
-                </button>
-              );
-            })}
+        {/* Multi-Professional Switcher Bar (Only shown when > 1 profile — App Parity) */}
+        {profiles.length > 1 && (
+          <div className="bg-teal-700 text-white rounded-3xl p-3.5 sm:p-5 shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2 min-w-0">
+              <span className="text-[11px] font-black uppercase tracking-wider text-teal-200 mr-1 whitespace-nowrap">
+                My Pro Profiles ({profiles.length}):
+              </span>
+              {profiles.map((p) => {
+                const isSelected = profile?.id === p.id;
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => applyProfileToForm(p)}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer max-w-full truncate ${
+                      isSelected
+                        ? 'bg-white text-teal-800 shadow-sm'
+                        : 'bg-teal-600/70 hover:bg-teal-600 text-teal-100 border border-teal-400/40'
+                    }`}
+                  >
+                    {p.fullName} ({p.category})
+                  </button>
+                );
+              })}
+            </div>
+            <Link
+              href="/register-professional"
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs transition shrink-0 whitespace-nowrap self-start sm:self-auto"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>Add Another Pro Profile</span>
+            </Link>
           </div>
-          <Link
-            href="/register-professional"
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs transition shrink-0 whitespace-nowrap self-start sm:self-auto"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span>Add Another Pro Profile</span>
-          </Link>
-        </div>
+        )}
         
         {/* Top Profile Header Card */}
-        <div className="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="flex items-center gap-4">
-            <div className="w-14 h-14 rounded-2xl bg-teal-600 text-white flex items-center justify-center font-black text-xl shadow-md shadow-teal-600/20 shrink-0">
-              <Briefcase className="w-7 h-7" />
+        <div className="bg-white rounded-3xl p-4 sm:p-6 border border-slate-200/80 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="flex items-center gap-3.5 min-w-0">
+            <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-teal-600 text-white flex items-center justify-center font-black text-xl shadow-md shadow-teal-600/20 shrink-0 overflow-hidden">
+              {avatarUrl ? (
+                <img src={avatarUrl} alt={profile?.fullName || 'Pro'} className="w-full h-full object-cover" />
+              ) : (
+                <Briefcase className="w-6 h-6 sm:w-7 sm:h-7" />
+              )}
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="text-[11px] font-black uppercase tracking-wider text-teal-700 bg-teal-50 px-2.5 py-0.5 rounded-full border border-teal-100">
-                  Manage Professional
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className={`text-[10px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full border shrink-0 ${
+                  isProExpired
+                    ? 'text-rose-700 bg-rose-50 border-rose-200'
+                    : isProElite
+                    ? 'text-amber-800 bg-amber-50 border-amber-200'
+                    : isProPaidActive
+                    ? 'text-teal-700 bg-teal-50 border-teal-200'
+                    : 'text-slate-600 bg-slate-100 border-slate-200'
+                }`}>
+                  {isProExpired ? 'PLAN EXPIRED' : isProElite ? 'ELITE PRO' : isProPaidActive ? 'STANDARD PRO' : 'FREE BASIC'}
                 </span>
-                <span className="text-xs text-slate-400 font-medium">• {user?.email}</span>
+                <span className="text-[11px] text-slate-400 font-medium truncate max-w-[180px] sm:max-w-xs">{user?.email}</span>
               </div>
-              <h1 className="text-2xl font-black text-slate-900 tracking-tight mt-1">
+              <h1 className="text-lg sm:text-2xl font-black text-slate-900 tracking-tight mt-1 break-words">
                 {profile?.fullName || user?.displayName || 'Professional Dashboard'}
               </h1>
-              <p className="text-xs text-slate-500 font-medium mt-0.5">
+              <p className="text-[11px] sm:text-xs text-slate-500 font-medium mt-0.5 truncate">
                 {profile?.category || 'Expert Professional'} • Kurnool, AP
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-3 flex-wrap">
+          <div className="flex items-center gap-2 flex-wrap">
             {profile?.planExpiresAt && (
               <span className={`px-3 py-1.5 rounded-xl text-xs font-bold border whitespace-nowrap ${
                 isProExpired
                   ? 'bg-rose-50 text-rose-700 border-rose-200'
                   : 'bg-emerald-50 text-emerald-700 border-emerald-200'
               }`}>
-                {isProExpired ? `Expired: ${profile.planExpiresAt}` : `Valid till: ${profile.planExpiresAt}`}
+                {isProExpired ? `Expired: ${formatProPlanExpiryDisplay(profile.planExpiresAt)}` : `Valid till: ${formatProPlanExpiryDisplay(profile.planExpiresAt)}`}
               </span>
+            )}
+            {profiles.length <= 1 && (
+              <Link
+                href="/register-professional"
+                className="inline-flex items-center gap-1.5 py-2 px-3 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-bold transition whitespace-nowrap"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Add Skill</span>
+              </Link>
             )}
             {profile && (
               <Link
                 href={`/professional/${profile.id}`}
                 target="_blank"
-                className="inline-flex items-center gap-2 py-2 px-3.5 rounded-xl bg-teal-50 hover:bg-teal-100 text-teal-800 text-xs font-bold transition-all whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 py-2 px-3.5 rounded-xl bg-teal-50 hover:bg-teal-100 text-teal-800 text-xs font-bold transition-all whitespace-nowrap"
               >
                 <ExternalLink className="w-3.5 h-3.5" />
-                View Public Profile
+                <span>View Public</span>
               </Link>
             )}
-            <button
-              onClick={logout}
-              className="inline-flex items-center gap-2 py-2 px-3.5 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 text-xs font-bold transition-all cursor-pointer whitespace-nowrap"
-            >
-              <LogOut className="w-3.5 h-3.5" />
-              Sign Out
-            </button>
           </div>
         </div>
 
@@ -585,91 +620,108 @@ export default function ProfessionalDashboardPage() {
           </div>
         )}
 
-        {/* Navigation Tabs */}
-        <div className="flex bg-white p-1.5 rounded-2xl border border-slate-200 shadow-sm gap-1 overflow-x-auto">
+        {/* Mobile-First Wrapping Navigation Tabs (All 5 Tabs Visible Without Hidden Scroll) */}
+        {profile && (
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap bg-white p-1.5 rounded-2xl border border-slate-200 shadow-sm gap-1.5">
           {[
-            { id: 'overview', label: 'Leads & Performance', icon: Eye },
-            { id: 'rates', label: 'Profile, Rates & Links', icon: Edit3 },
+            { id: 'overview', label: 'Overview & Leads', icon: Eye },
+            { id: 'rates', label: 'Profile, Rates & Hours', icon: Edit3 },
             { id: 'offers', label: `Offers (${myOffers.length})`, icon: Tag },
-            { id: 'products', label: `Local Classifieds (${myProducts.length})`, icon: ShoppingBag },
-            { id: 'plan', label: 'Subscription Plan', icon: Award },
-          ].map((tab) => (
+            { id: 'products', label: `Local Market (${myProducts.length})`, icon: ShoppingBag },
+            { id: 'plan', label: 'Plan & Verification', icon: Award },
+          ].map((tab, idx) => (
             <button
               key={tab.id}
               onClick={() => setActiveTab(tab.id as any)}
-              className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition-all shrink-0 ${
+              className={`flex items-center justify-center sm:justify-start gap-1.5 sm:gap-2 px-3 sm:px-4 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                idx === 4 ? 'col-span-2 sm:col-span-1' : ''
+              } ${
                 activeTab === tab.id
                   ? 'bg-teal-600 text-white shadow-sm'
                   : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
               }`}
             >
-              <tab.icon className="w-4 h-4" />
-              {tab.label}
+              <tab.icon className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+              <span className="truncate">{tab.label}</span>
             </button>
           ))}
         </div>
+        )}
 
         {/* Tab 1: Leads & Performance */}
-        {activeTab === 'overview' && (
-          <div className="space-y-6">
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
-                <div className="flex items-center justify-between text-slate-500 mb-2">
-                  <span className="text-xs font-bold uppercase tracking-wider">Profile Views</span>
-                  <Eye className="w-4 h-4 text-teal-600" />
+        {profile && activeTab === 'overview' && (
+          <div className="space-y-4 sm:space-y-6">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+              <div className="bg-white p-3.5 sm:p-5 rounded-2xl border border-slate-200/80 shadow-sm">
+                <div className="flex items-center justify-between text-slate-500 mb-1.5">
+                  <span className="text-[10px] sm:text-xs font-bold uppercase tracking-wider truncate">Views</span>
+                  <Eye className="w-4 h-4 text-teal-600 shrink-0" />
                 </div>
-                <div className="text-2xl font-black text-slate-900">{(profile as any)?.viewCount || 0}</div>
-                <p className="text-[11px] text-teal-600 font-semibold mt-1">Direct search appearances</p>
+                <div className="text-xl sm:text-2xl font-black text-slate-900">{(profile as any)?.viewCount || 0}</div>
+                <p className="text-[10px] sm:text-[11px] text-teal-600 font-semibold mt-0.5">Profile views</p>
               </div>
 
-              <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
-                <div className="flex items-center justify-between text-slate-500 mb-2">
-                  <span className="text-xs font-bold uppercase tracking-wider">Phone Inquiries</span>
-                  <Phone className="w-4 h-4 text-emerald-600" />
+              <div className="bg-white p-3.5 sm:p-5 rounded-2xl border border-slate-200/80 shadow-sm">
+                <div className="flex items-center justify-between text-slate-500 mb-1.5">
+                  <span className="text-[10px] sm:text-xs font-bold uppercase tracking-wider truncate">Calls</span>
+                  <Phone className="w-4 h-4 text-emerald-600 shrink-0" />
                 </div>
-                <div className="text-2xl font-black text-slate-900">{(profile as any)?.callCount || 0}</div>
-                <p className="text-[11px] text-slate-500 font-medium mt-1">Client phone taps</p>
+                <div className="text-xl sm:text-2xl font-black text-slate-900">{(profile as any)?.callCount || 0}</div>
+                <p className="text-[10px] sm:text-[11px] text-slate-500 font-medium mt-0.5">Phone taps</p>
               </div>
 
-              <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
-                <div className="flex items-center justify-between text-slate-500 mb-2">
-                  <span className="text-xs font-bold uppercase tracking-wider">WhatsApp Consults</span>
-                  <MessageCircle className="w-4 h-4 text-teal-600" />
+              <div className="bg-white p-3.5 sm:p-5 rounded-2xl border border-slate-200/80 shadow-sm">
+                <div className="flex items-center justify-between text-slate-500 mb-1.5">
+                  <span className="text-[10px] sm:text-xs font-bold uppercase tracking-wider truncate">WhatsApp</span>
+                  <MessageCircle className="w-4 h-4 text-teal-600 shrink-0" />
                 </div>
-                <div className="text-2xl font-black text-slate-900">{(profile as any)?.whatsappCount || 0}</div>
-                <p className="text-[11px] text-slate-500 font-medium mt-1">Bookings initiated</p>
+                <div className="text-xl sm:text-2xl font-black text-slate-900">{(profile as any)?.whatsappCount || 0}</div>
+                <p className="text-[10px] sm:text-[11px] text-slate-500 font-medium mt-0.5">Chats started</p>
               </div>
 
-              <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
-                <div className="flex items-center justify-between text-slate-500 mb-2">
-                  <span className="text-xs font-bold uppercase tracking-wider">Client Rating</span>
-                  <Star className="w-4 h-4 text-amber-500 fill-amber-500" />
+              <div className="bg-white p-3.5 sm:p-5 rounded-2xl border border-slate-200/80 shadow-sm">
+                <div className="flex items-center justify-between text-slate-500 mb-1.5">
+                  <span className="text-[10px] sm:text-xs font-bold uppercase tracking-wider truncate">Rating</span>
+                  <Star className="w-4 h-4 text-amber-500 fill-amber-500 shrink-0" />
                 </div>
-                <div className="text-2xl font-black text-slate-900 flex items-center gap-1.5">
+                <div className="text-xl sm:text-2xl font-black text-slate-900 flex items-baseline gap-1">
                   {profile?.ratingCount ? Number(profile.ratingAvg || 0).toFixed(1) : '—'}
-                  <span className="text-xs font-medium text-slate-400">({profile?.ratingCount || 0} reviews)</span>
+                  <span className="text-[10px] sm:text-xs font-medium text-slate-400">({profile?.ratingCount || 0})</span>
                 </div>
-                <p className="text-[11px] text-emerald-600 font-semibold mt-1">Top rated expert</p>
+                <p className={`text-[10px] sm:text-[11px] font-semibold mt-0.5 ${(profile?.ratingCount || 0) > 0 ? 'text-emerald-600' : 'text-slate-400'}`}>
+                  {(profile?.ratingCount || 0) > 0 ? 'Client reviews' : 'No reviews yet'}
+                </p>
               </div>
             </div>
 
             {/* Client Leads (Gated to Paid Plans) */}
-            <div className="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm space-y-4">
-              <div className="flex items-center justify-between">
+            <div className="bg-white rounded-3xl border border-slate-200 p-4 sm:p-6 shadow-sm space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="text-base font-black text-slate-900">Inquiries ({myLeads.length})</h3>
-                <span className={`text-[11px] font-black px-2.5 py-1 rounded-full ${isProPaidActive ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-amber-50 text-amber-700 border border-amber-200'}`}>
-                  {isProPaidActive ? 'ACTIVE PAID' : 'LOCKED (FREE PLAN)'}
-                </span>
+                <div className="flex items-center gap-2">
+                  {isProPaidActive && profile && (
+                    <button
+                      type="button"
+                      onClick={() => applyProfileToForm(profile)}
+                      className="px-2.5 py-1 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold transition cursor-pointer"
+                    >
+                      Refresh
+                    </button>
+                  )}
+                  <span className={`text-[11px] font-black px-2.5 py-1 rounded-full whitespace-nowrap shrink-0 ${isProPaidActive ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-amber-50 text-amber-700 border border-amber-200'}`}>
+                    {isProPaidActive ? 'ACTIVE PAID' : 'LOCKED (FREE PLAN)'}
+                  </span>
+                </div>
               </div>
               {!isProPaidActive ? (
-                <div className="p-5 rounded-2xl bg-amber-50/70 border border-amber-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                <div className="p-4 sm:p-5 rounded-2xl bg-amber-50/70 border border-amber-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                   <div className="flex items-start gap-3">
                     <Lock className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
                     <p className="text-xs text-amber-900 font-semibold">
                       Upgrade to Standard Pro (₹199 / 6mo) or Elite Pro (₹499 / 1yr) to unlock your Call &amp; WhatsApp Inquiry Log.
                     </p>
                   </div>
-                  <button onClick={() => setActiveTab('plan')} className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs shrink-0 cursor-pointer">
+                  <button onClick={() => setActiveTab('plan')} className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs shrink-0 cursor-pointer">
                     View Plans →
                   </button>
                 </div>
@@ -681,34 +733,46 @@ export default function ProfessionalDashboardPage() {
                       const leadName = lead.citizenName || lead.userName || 'Kurnool Client';
                       const leadPhone = lead.citizenPhone || lead.userPhone || '';
                       const cleanDigits = String(leadPhone).replace(/\D/g, '').slice(-10);
+                      const isCall = lead.actionType === 'call';
+                      const isWa = lead.actionType === 'whatsapp';
                       return (
-                        <div key={lead.id} className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
-                          <div>
+                        <div key={lead.id} className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs">
+                          <div className="flex flex-wrap items-center gap-1.5 min-w-0">
                             <span className="font-bold text-slate-900">{leadName}</span>
-                            <span className="ml-2 px-2 py-0.5 rounded-full bg-teal-50 text-teal-700 font-bold uppercase text-[10px]">
+                            <span className={`px-2 py-0.5 rounded-full font-bold uppercase text-[10px] ${
+                              isCall
+                                ? 'bg-green-50 text-green-700 border border-green-200'
+                                : isWa
+                                ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                : 'bg-teal-50 text-teal-700 border border-teal-200'
+                            }`}>
                               {lead.actionType || 'inquiry'}
                             </span>
-                            {lead.citizenArea && (
-                              <span className="ml-2 text-slate-400">• {lead.citizenArea}</span>
+                            {(lead.citizenArea || (lead as any).citizenGender) && (
+                              <span className="text-slate-500 text-[11px]">
+                                • {[lead.citizenArea, (lead as any).citizenGender].filter(Boolean).join(' • ')}
+                              </span>
                             )}
                           </div>
-                          <div className="flex items-center gap-2">
+                          <div className="flex flex-wrap items-center gap-2">
                             {leadPhone ? (
                               <>
                                 <a
                                   href={`tel:${leadPhone}`}
-                                  className="px-2.5 py-1 rounded-lg bg-teal-600 hover:bg-teal-700 text-white font-bold text-[11px] whitespace-nowrap"
+                                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs whitespace-nowrap"
                                 >
-                                  Call {leadPhone}
+                                  <Phone className="w-3.5 h-3.5" />
+                                  <span>{leadPhone}</span>
                                 </a>
                                 {cleanDigits.length === 10 && (
                                   <a
                                     href={`https://wa.me/91${cleanDigits}?text=${encodeURIComponent(`Hi ${leadName}, thank you for contacting ${profile?.fullName || 'me'} on Kurnool One!`)}`}
                                     target="_blank"
                                     rel="noopener noreferrer"
-                                    className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] whitespace-nowrap"
+                                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs whitespace-nowrap"
                                   >
-                                    WhatsApp
+                                    <MessageCircle className="w-3.5 h-3.5" />
+                                    <span>WhatsApp</span>
                                   </a>
                                 )}
                               </>
@@ -859,7 +923,7 @@ export default function ProfessionalDashboardPage() {
 
               {/* Profile Photo / Headshot Upload */}
               <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
                     Profile Photo / Headshot
                   </label>
@@ -867,7 +931,7 @@ export default function ProfessionalDashboardPage() {
                     Displayed on your profile
                   </span>
                 </div>
-                <div className="flex items-center gap-4">
+                <div className="flex flex-wrap items-center gap-3.5">
                   {avatarUrl ? (
                     <div className="relative w-16 h-16 rounded-2xl overflow-hidden border-2 border-teal-500 shadow-sm shrink-0">
                       <img
@@ -909,8 +973,16 @@ export default function ProfessionalDashboardPage() {
                   {avatarUrl && (
                     <button
                       type="button"
-                      onClick={() => setAvatarUrl('')}
-                      className="text-xs text-red-500 hover:text-red-700 font-semibold px-2 py-1"
+                      onClick={async () => {
+                        setAvatarUrl('');
+                        if (profile) {
+                          try {
+                            await updateProfessionalProfile(profile.id, { avatarUrl: '' });
+                            setProfile({ ...profile, avatarUrl: '' });
+                          } catch {}
+                        }
+                      }}
+                      className="text-xs text-red-500 hover:text-red-700 font-semibold px-2 py-1 cursor-pointer"
                     >
                       Remove
                     </button>
@@ -986,6 +1058,34 @@ export default function ProfessionalDashboardPage() {
                       placeholder="https://yourwebsite.com"
                     />
                   </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1 flex items-center gap-1.5">
+                      <Globe className="w-3.5 h-3.5 text-blue-600" />
+                      LinkedIn Profile <span className="text-slate-400 font-normal">(Optional)</span>
+                    </label>
+                    <input
+                      type="text"
+                      value={linkedinUrl}
+                      onChange={(e) => setLinkedinUrl(e.target.value)}
+                      className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-sm focus:ring-2 focus:ring-teal-600 focus:outline-none"
+                      placeholder="https://linkedin.com/in/yourprofile"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1 flex items-center gap-1.5">
+                      <Share2 className="w-3.5 h-3.5 text-slate-700" />
+                      X (Twitter) Handle / URL <span className="text-slate-400 font-normal">(Optional)</span>
+                    </label>
+                    <input
+                      type="text"
+                      value={twitterUrl}
+                      onChange={(e) => setTwitterUrl(e.target.value)}
+                      className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-sm focus:ring-2 focus:ring-teal-600 focus:outline-none"
+                      placeholder="https://x.com/yourhandle"
+                    />
+                  </div>
                 </div>
               </div>
 
@@ -1004,7 +1104,7 @@ export default function ProfessionalDashboardPage() {
 
               {/* Multi-Photo Work Portfolio Uploader (Paid Plan Gate + 4-Photo Cap — App Parity) */}
               <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <div>
                     <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider">
                       Work &amp; Portfolio Photos ({profile?.portfolioPhotos?.length || 0}/4)
@@ -1016,7 +1116,8 @@ export default function ProfessionalDashboardPage() {
                     </p>
                   </div>
                   {isProPaidActive ? (
-                    <label className="inline-flex items-center gap-1.5 py-2 px-3.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold cursor-pointer transition whitespace-nowrap">
+                    (profile?.portfolioPhotos?.length || 0) < 4 && (
+                    <label className="inline-flex items-center justify-center gap-1.5 py-2 px-3.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold cursor-pointer transition whitespace-nowrap self-start sm:self-auto">
                       {uploadingPortfolio ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Plus className="w-3.5 h-3.5" />}
                       <span>{uploadingPortfolio ? 'Uploading...' : '+ Add Work Photo'}</span>
                       <input
@@ -1046,11 +1147,12 @@ export default function ProfessionalDashboardPage() {
                         }}
                       />
                     </label>
+                    )
                   ) : (
                     <button
                       type="button"
                       onClick={() => setActiveTab('plan')}
-                      className="inline-flex items-center gap-1.5 py-2 px-3.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold cursor-pointer transition whitespace-nowrap"
+                      className="inline-flex items-center justify-center gap-1.5 py-2 px-3.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold cursor-pointer transition whitespace-nowrap self-start sm:self-auto"
                     >
                       <Lock className="w-3.5 h-3.5" />
                       <span>Unlock Portfolio</span>
@@ -1084,8 +1186,8 @@ export default function ProfessionalDashboardPage() {
                 )}
               </div>
 
-              {/* Mon-Sun Working Hours Editor (Unified 12-Hour Dropdown + 24/7 — Matches App 1:1) */}
-              <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+              {/* Mon-Sun Working Hours Editor (Saved together with Save & Publish Updates) */}
+              <div className="p-3.5 sm:p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
                 <WorkingHoursSelector
                   value={operatingHours}
                   onChange={(sched) => setOperatingHours(sched)}
@@ -1093,33 +1195,12 @@ export default function ProfessionalDashboardPage() {
                   subtitle="Choose 12-hour AM/PM timings or enable Open 24/7"
                   accent="teal"
                 />
-                <div className="flex justify-end pt-1">
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      if (!profile) return;
-                      try {
-                        const summary = generateWorkingHoursSummary(operatingHours);
-                        await updateProfessionalProfile(profile.id, {
-                          operatingHours,
-                          timing: summary,
-                        } as any);
-                        alert('Working hours saved!');
-                      } catch (err: any) {
-                        alert(err?.message || 'Could not save working hours');
-                      }
-                    }}
-                    className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer"
-                  >
-                    Save Hours Now
-                  </button>
-                </div>
               </div>
 
               <button
                 type="submit"
                 disabled={saving}
-                className="py-3 px-6 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-sm shadow-md transition-all active:scale-[0.99] disabled:opacity-50"
+                className="w-full sm:w-auto py-3 px-6 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-sm shadow-md transition-all active:scale-[0.99] disabled:opacity-50 cursor-pointer"
               >
                 {saving ? 'Saving Changes...' : 'Save & Publish Updates'}
               </button>
@@ -1142,23 +1223,27 @@ export default function ProfessionalDashboardPage() {
                   {offerSuccess && (
                     <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-bold text-emerald-800">Offer published live!</div>
                   )}
-                  <input
-                    type="text"
-                    required
-                    maxLength={100}
-                    value={offerTitle}
-                    onChange={(e) => setOfferTitle(e.target.value)}
-                    placeholder="Offer Headline * (e.g. Free AC Inspection)"
-                    className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm outline-none focus:border-teal-600"
-                  />
                   <div>
+                    <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Offer Headline *</label>
+                    <input
+                      type="text"
+                      required
+                      maxLength={100}
+                      value={offerTitle}
+                      onChange={(e) => setOfferTitle(e.target.value)}
+                      placeholder="e.g. Free AC Inspection"
+                      className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm outline-none focus:border-teal-600"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Discount Tag *</label>
                     <input
                       type="text"
                       required
                       maxLength={40}
                       value={discountTag}
                       onChange={(e) => setDiscountTag(e.target.value)}
-                      placeholder="Discount Tag *"
+                      placeholder="e.g. FREE VISIT or 20% OFF"
                       className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm outline-none focus:border-teal-600"
                     />
                     <div className="flex flex-wrap gap-1.5 mt-2">
@@ -1176,41 +1261,52 @@ export default function ProfessionalDashboardPage() {
                       ))}
                     </div>
                   </div>
-                  <input
-                    type="text"
-                    maxLength={30}
-                    value={offerPrice}
-                    onChange={(e) => setOfferPrice(e.target.value)}
-                    placeholder="Offer Price (Optional, e.g. ₹299)"
-                    className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm outline-none focus:border-teal-600"
-                  />
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Offer Price (Optional)</label>
+                    <input
+                      type="text"
+                      maxLength={30}
+                      value={offerPrice}
+                      onChange={(e) => setOfferPrice(e.target.value)}
+                      placeholder="e.g. ₹299 (leave blank if not applicable)"
+                      className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm outline-none focus:border-teal-600"
+                    />
+                  </div>
                   <div>
                     <label className="block text-xs font-bold text-slate-700 mb-1">Offer Expiry Date (Calendar) *</label>
                     <div className="flex gap-2 mb-2">
-                      {[7, 15, 30].map((d) => (
-                        <button
-                          key={d}
-                          type="button"
-                          onClick={() => setValidUntilDateStr(getProIsoDateDaysFromNow(d))}
-                          className="flex-1 py-1.5 rounded-lg bg-slate-100 hover:bg-teal-50 text-slate-700 hover:text-teal-700 border border-slate-200 text-xs font-bold cursor-pointer"
-                        >
-                          {d} Days
-                        </button>
-                      ))}
+                      {[7, 15, 30].map((d) => {
+                        const targetDate = getProISTIsoDateDaysFromNow(d);
+                        const isSelected = validUntilDateStr === targetDate;
+                        return (
+                          <button
+                            key={d}
+                            type="button"
+                            onClick={() => setValidUntilDateStr(targetDate)}
+                            className={`flex-1 py-1.5 rounded-lg border text-xs font-bold cursor-pointer transition ${
+                              isSelected
+                                ? 'bg-teal-600 text-white border-teal-600 shadow-xs'
+                                : 'bg-slate-100 hover:bg-teal-50 text-slate-700 hover:text-teal-700 border-slate-200'
+                            }`}
+                          >
+                            {d} Days
+                          </button>
+                        );
+                      })}
                     </div>
                     <input
                       type="date"
                       required
-                      min={new Date().toISOString().split('T')[0]}
+                      min={getProISTIsoDateDaysFromNow(0)}
                       value={validUntilDateStr}
                       onChange={(e) => setValidUntilDateStr(e.target.value)}
-                      className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm outline-none focus:border-teal-600"
+                      className="w-full min-w-0 max-w-full appearance-none px-4 py-2.5 rounded-xl border border-slate-200 text-sm outline-none focus:border-teal-600"
                     />
                     {validUntilDateStr && <p className="text-[11px] font-bold text-teal-700 mt-1">{formatProDateLabel(validUntilDateStr)}</p>}
                   </div>
-                  <label className="flex items-center justify-center gap-2 w-full py-2.5 px-4 rounded-xl border-2 border-dashed border-slate-200 text-xs font-bold text-slate-600 cursor-pointer">
-                    <Upload className="w-4 h-4 text-teal-600" />
-                    <span>{offerBannerFile ? offerBannerFile.name : 'Upload Offer Photo (Optional)'}</span>
+                  <label className="flex items-center justify-center gap-2 w-full py-2.5 px-4 rounded-xl border-2 border-dashed border-slate-200 text-xs font-bold text-slate-600 cursor-pointer overflow-hidden">
+                    <Upload className="w-4 h-4 text-teal-600 shrink-0" />
+                    <span className="truncate min-w-0">{offerBannerFile ? offerBannerFile.name : 'Upload Offer Photo (Optional)'}</span>
                     <input type="file" accept="image/*" onChange={(e) => setOfferBannerFile(e.target.files?.[0] || null)} className="hidden" />
                   </label>
                   <button type="submit" disabled={savingOffer} className="w-full py-3 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-sm cursor-pointer disabled:opacity-50">
@@ -1227,13 +1323,15 @@ export default function ProfessionalDashboardPage() {
                 <div className="space-y-3">
                   {myOffers.map((o) => (
                     <div key={o.id} className="p-4 rounded-2xl border border-slate-200 flex items-start justify-between gap-3">
-                      <div>
-                        <span className="px-2 py-0.5 rounded-full bg-teal-100 text-teal-800 text-[10px] font-black">{o.discountText}</span>
-                        {o.offerPrice && <span className="ml-2 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-black">{o.offerPrice}</span>}
-                        <p className="font-bold text-sm text-slate-900 mt-1">{o.title_en}</p>
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="px-2 py-0.5 rounded-full bg-teal-100 text-teal-800 text-[10px] font-black">{o.discountText}</span>
+                          {o.offerPrice && <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-black">{o.offerPrice}</span>}
+                        </div>
+                        <p className="font-bold text-sm text-slate-900 break-words">{o.title_en}</p>
                         <p className="text-[11px] text-slate-500">{o.validUntil}</p>
                       </div>
-                      <button onClick={() => handleDeleteProOffer(o.id)} className="p-2 rounded-xl bg-rose-50 text-rose-600 cursor-pointer">
+                      <button onClick={() => handleDeleteProOffer(o.id)} className="p-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 cursor-pointer shrink-0" title="Delete Offer">
                         <Trash2 className="w-4 h-4" />
                       </button>
                     </div>
@@ -1244,55 +1342,82 @@ export default function ProfessionalDashboardPage() {
           </div>
         )}
 
-        {/* Tab 4: Kurnool Bazaar Items (15 Standard Pro / 50 Elite Pro) */}
+        {/* Tab 4: Local Market Items (15 Standard Pro / 50 Elite Pro) */}
         {activeTab === 'products' && (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
             <div className="lg:col-span-5 bg-white rounded-3xl border border-slate-200 p-6 shadow-sm space-y-4">
               <div className="flex items-center justify-between">
-                <h2 className="text-lg font-black text-slate-900">Post in Local Classifieds</h2>
+                <h2 className="text-lg font-black text-slate-900">Post in Local Market</h2>
                 <span className="text-xs font-bold text-teal-700 bg-teal-50 px-2.5 py-1 rounded-full">{myProducts.length} / {proBazaarLimit}</span>
               </div>
               {!isProPaidActive ? (
                 <div className="p-5 rounded-2xl bg-amber-50 border border-amber-200 space-y-3">
-                  <p className="text-xs font-bold text-amber-900">Upgrade to Standard Pro (15 items) or Elite Pro (50 items) to post items in Local Classifieds.</p>
+                  <p className="text-xs font-bold text-amber-900">Upgrade to Standard Pro (15 items) or Elite Pro (50 items) to post items in Local Market.</p>
                   <button onClick={() => setActiveTab('plan')} className="px-4 py-2 rounded-xl bg-amber-600 text-white font-bold text-xs cursor-pointer">View Plans →</button>
                 </div>
               ) : (
                 <form onSubmit={handleCreateProProduct} className="space-y-3">
                   <input type="text" required maxLength={80} value={prodTitle} onChange={(e) => setProdTitle(e.target.value)} placeholder="Item Name *" className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm" />
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     <input type="text" required maxLength={20} value={prodPrice} onChange={(e) => setProdPrice(e.target.value)} placeholder="Price (₹) *" className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm" />
                     <input type="text" required maxLength={50} value={prodCategory} onChange={(e) => setProdCategory(e.target.value)} placeholder="Category (e.g. AC Service, Photography) *" className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm outline-none focus:border-teal-600" />
                   </div>
-                  <label className="flex items-center justify-center gap-2 w-full py-2.5 px-4 rounded-xl border-2 border-dashed border-teal-200 text-xs font-bold text-teal-700 cursor-pointer">
-                    <Upload className="w-4 h-4" />
-                    <span>{prodFile ? prodFile.name : 'Upload Photo'}</span>
+                  <label className="flex items-center justify-center gap-2 w-full py-2.5 px-4 rounded-xl border-2 border-dashed border-teal-200 text-xs font-bold text-teal-700 cursor-pointer overflow-hidden">
+                    <Upload className="w-4 h-4 shrink-0" />
+                    <span className="truncate min-w-0">{prodFile ? prodFile.name : 'Upload Photo'}</span>
                     <input type="file" accept="image/*" onChange={(e) => setProdFile(e.target.files?.[0] || null)} className="hidden" />
                   </label>
                   <textarea rows={2} maxLength={300} value={prodDesc} onChange={(e) => setProdDesc(e.target.value)} placeholder="Short item details..." className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm" />
                   <button type="submit" disabled={savingProd} className="w-full py-3 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-sm cursor-pointer disabled:opacity-50">
-                    {savingProd ? 'Posting...' : '+ Post to Local Classifieds'}
+                    {savingProd ? 'Posting...' : '+ Post to Local Market'}
                   </button>
                 </form>
               )}
             </div>
-            <div className="lg:col-span-7 bg-white rounded-3xl border border-slate-200 p-6 shadow-sm space-y-4">
-              <h3 className="text-base font-black text-slate-900">Your Local Classifieds ({myProducts.length})</h3>
+            <div className="lg:col-span-7 bg-white rounded-3xl border border-slate-200 p-4 sm:p-6 shadow-sm space-y-4">
+              <h3 className="text-base font-black text-slate-900">Your Local Market ({myProducts.length})</h3>
               {myProducts.length === 0 ? (
                 <p className="text-xs text-slate-500 py-8 text-center">No items listed yet.</p>
               ) : (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {myProducts.map((p) => (
-                    <div key={p.id} className="p-3.5 rounded-2xl border border-slate-200 flex items-center justify-between gap-3">
+                  {myProducts.map((p) => {
+                    const isSold = p.status === 'sold';
+                    return (
+                    <div key={p.id} className="p-3.5 rounded-2xl border border-slate-200 flex flex-col justify-between gap-3">
                       <div className="min-w-0">
-                        <p className="font-bold text-sm text-slate-900 truncate">{p.title_en}</p>
-                        <p className="text-xs font-black text-teal-700">{p.price}</p>
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="font-bold text-sm text-slate-900 truncate">{p.title_en}</p>
+                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${isSold ? 'bg-slate-100 text-slate-500' : 'bg-emerald-50 text-emerald-700'}`}>
+                            {isSold ? 'SOLD' : 'ACTIVE'}
+                          </span>
+                        </div>
+                        <p className="text-xs font-black text-teal-700 mt-0.5">{p.price}</p>
                       </div>
-                      <button onClick={() => handleDeleteProProduct(p.id)} className="p-2 rounded-xl bg-rose-50 text-rose-600 shrink-0 cursor-pointer">
-                        <Trash2 className="w-4 h-4" />
-                      </button>
+                      <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            try {
+                              const nextStatus = isSold ? 'active' : 'sold';
+                              await updateDoc(doc(db, 'marketplace', p.id), { status: nextStatus });
+                              setMyProducts((prev) => prev.map((x) => (x.id === p.id ? { ...x, status: nextStatus } : x)));
+                            } catch {
+                              alert('Failed to update item status.');
+                            }
+                          }}
+                          className={`flex-1 sm:flex-none px-3 py-2 rounded-xl text-xs font-bold cursor-pointer ${
+                            isSold ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100' : 'bg-amber-50 text-amber-700 hover:bg-amber-100'
+                          }`}
+                        >
+                          {isSold ? 'Activate' : 'Mark Sold'}
+                        </button>
+                        <button onClick={() => handleDeleteProProduct(p.id)} className="p-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 cursor-pointer" title="Delete Item">
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
                     </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </div>
@@ -1300,9 +1425,30 @@ export default function ProfessionalDashboardPage() {
         )}
 
         {/* Tab 5: Subscription Plan */}
-        {activeTab === 'plan' && (
-          <div className="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-sm space-y-6">
-            <h2 className="text-lg font-black text-slate-900">Personal Profile Plan</h2>
+        {profile && activeTab === 'plan' && (
+          <div className="bg-white rounded-3xl border border-slate-200 p-4 sm:p-8 shadow-sm space-y-5 sm:space-y-6">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-lg font-black text-slate-900">Personal Profile Plan</h2>
+              {profile?.planExpiresAt && (
+                <span className={`px-3 py-1 rounded-xl text-xs font-bold border ${
+                  isProExpired ? 'bg-rose-50 text-rose-700 border-rose-200' : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                }`}>
+                  {isProExpired ? `Expired on ${formatProPlanExpiryDisplay(profile.planExpiresAt)}` : `Valid till ${formatProPlanExpiryDisplay(profile.planExpiresAt)}`}
+                </span>
+              )}
+            </div>
+
+            {isProExpired && (
+              <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-xs text-rose-900">
+                <strong className="font-black">Plan Expired:</strong> Your previous paid plan has expired. Renew below to restore your Verified Pro badge, WhatsApp button, and Inquiry log.
+              </div>
+            )}
+
+            {profile?.paymentStatus === 'unpaid' && (
+              <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-900">
+                <strong className="font-black">Profile Pending Activation:</strong> Complete your plan checkout below or contact Kurnool One support to activate your paid tier.
+              </div>
+            )}
             
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               {[
@@ -1311,20 +1457,20 @@ export default function ProfessionalDashboardPage() {
                   name: 'Free Basic',
                   price: '₹0',
                   desc: 'Basic professional listing in Kurnool directory (Call-only)',
-                  active: !isProPaidActive,
+                  active: !isProPaidActive && !isProExpired,
                 },
                 {
                   id: 'pro_standard' as const,
                   name: 'Standard Pro',
                   price: '₹199 / 6mo',
-                  desc: 'Standard Pro badge, WhatsApp, live leads, Offers & 15 Local Classifieds',
+                  desc: 'Standard Pro badge, WhatsApp, live leads, 3 Offers & 15 Local Market items',
                   active: isProPaidActive && !isProElite,
                 },
                 {
                   id: 'pro_elite' as const,
                   name: 'Elite Pro',
                   price: '₹499 / yr',
-                  desc: 'Gold Crown, Homepage spotlight, Unlimited Offers & 50 Local Classifieds',
+                  desc: 'Gold Crown, Homepage spotlight, Unlimited Offers & 50 Local Market items',
                   active: isProElite,
                 },
               ].map((tier) => (
@@ -1388,13 +1534,15 @@ export default function ProfessionalDashboardPage() {
               ))}
             </div>
 
-            <div className="p-4 rounded-2xl bg-teal-50 border border-teal-200 flex items-center gap-3">
-              <ShieldCheck className="w-5 h-5 text-teal-600 shrink-0" />
-              <div className="text-xs text-teal-900">
-                <span className="font-bold">Pro Priority Badge: </span>
-                Your profile displays the verified pro badge, giving Kurnool clients confidence in your credentials.
+            {isProPaidActive && (
+              <div className="p-4 rounded-2xl bg-teal-50 border border-teal-200 flex items-start gap-3">
+                <ShieldCheck className="w-5 h-5 text-teal-600 shrink-0 mt-0.5" />
+                <div className="text-xs text-teal-900">
+                  <span className="font-bold">Pro Priority Badge Active: </span>
+                  Your profile displays the verified pro badge, giving Kurnool clients confidence in your credentials.
+                </div>
               </div>
-            </div>
+            )}
             {profile && (
               <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
                 <div className="text-xs text-rose-900">
@@ -1403,7 +1551,7 @@ export default function ProfessionalDashboardPage() {
                 </div>
                 <button
                   onClick={handleDeleteProListing}
-                  className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs shrink-0 cursor-pointer flex items-center gap-1.5"
+                  className="w-full sm:w-auto justify-center px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs shrink-0 cursor-pointer flex items-center gap-1.5"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                   <span>Delete Profile</span>

@@ -1,6 +1,8 @@
 import { MetadataRoute } from 'next';
 import { fetchBusinesses, fetchProfessionals } from '@/services/directoryService';
 
+export const revalidate = 3600; // Cache sitemap for 1 hour to minimize bot Firestore reads
+
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const baseUrl = 'https://kurnoolone.com';
 

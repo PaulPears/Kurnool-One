@@ -316,7 +316,7 @@ export default function WorkingHoursSelector({
                       aria-label={`${label} opening time`}
                       value={openVal}
                       onChange={(e) => updateDay(key, 'open', e.target.value)}
-                      className={`flex-1 sm:flex-none min-w-[105px] px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-800 outline-none focus:ring-2 ${accentRing} cursor-pointer`}
+                      className={`flex-1 sm:flex-none min-w-0 sm:min-w-[105px] px-2 sm:px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-800 outline-none focus:ring-2 ${accentRing} cursor-pointer`}
                     >
                       {openOptions.map((t) => (
                         <option key={t} value={t}>
@@ -329,7 +329,7 @@ export default function WorkingHoursSelector({
                       aria-label={`${label} closing time`}
                       value={closeVal}
                       onChange={(e) => updateDay(key, 'close', e.target.value)}
-                      className={`flex-1 sm:flex-none min-w-[105px] px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-800 outline-none focus:ring-2 ${accentRing} cursor-pointer`}
+                      className={`flex-1 sm:flex-none min-w-0 sm:min-w-[105px] px-2 sm:px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-800 outline-none focus:ring-2 ${accentRing} cursor-pointer`}
                     >
                       {closeOptions.map((t) => (
                         <option key={t} value={t}>

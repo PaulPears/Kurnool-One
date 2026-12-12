@@ -295,6 +295,10 @@ export default function DirectoryScreen({ route, navigation }: any) {
         <FlatList
           data={businesses}
           keyExtractor={item => item.id}
+          removeClippedSubviews
+          windowSize={5}
+          maxToRenderPerBatch={8}
+          initialNumToRender={8}
           refreshControl={<RefreshControl refreshing={loading} onRefresh={() => loadData(true)} colors={['#2563EB']} />}
           contentContainerStyle={{ padding: 16, paddingBottom: 100 }}
           showsVerticalScrollIndicator={false}
@@ -356,12 +360,12 @@ export default function DirectoryScreen({ route, navigation }: any) {
                       </Text>
                     </View>
 
-                    <View style={styles.compactRatingRow}>
-                      <Ionicons name="star" size={11} color="#F59E0B" />
-                      <Text style={styles.compactRatingScore}>
-                        {item.ratingCount && item.ratingCount > 0 ? Number(item.ratingAvg || 0).toFixed(1) : 'New'}
-                      </Text>
-                    </View>
+                    {item.ratingCount && item.ratingCount > 0 ? (
+                      <View style={styles.compactRatingRow}>
+                        <Ionicons name="star" size={11} color="#F59E0B" />
+                        <Text style={styles.compactRatingScore}>{Number(item.ratingAvg || 0).toFixed(1)}</Text>
+                      </View>
+                    ) : null}
                   </View>
 
                   {/* Location Landmark */}
@@ -416,6 +420,10 @@ export default function DirectoryScreen({ route, navigation }: any) {
         <FlatList
           data={professionals}
           keyExtractor={item => item.id}
+          removeClippedSubviews
+          windowSize={5}
+          maxToRenderPerBatch={8}
+          initialNumToRender={8}
           refreshControl={<RefreshControl refreshing={loading} onRefresh={() => loadData(true)} colors={['#0D9488']} />}
           contentContainerStyle={{ padding: 16, paddingBottom: 100 }}
           showsVerticalScrollIndicator={false}
@@ -476,12 +484,12 @@ export default function DirectoryScreen({ route, navigation }: any) {
                       </Text>
                     </View>
 
-                    <View style={styles.compactRatingRow}>
-                      <Ionicons name="star" size={11} color="#F59E0B" />
-                      <Text style={styles.compactRatingScore}>
-                        {item.ratingCount && item.ratingCount > 0 ? Number(item.ratingAvg || 0).toFixed(1) : 'New'}
-                      </Text>
-                    </View>
+                    {item.ratingCount && item.ratingCount > 0 ? (
+                      <View style={styles.compactRatingRow}>
+                        <Ionicons name="star" size={11} color="#F59E0B" />
+                        <Text style={styles.compactRatingScore}>{Number(item.ratingAvg || 0).toFixed(1)}</Text>
+                      </View>
+                    ) : null}
                   </View>
 
                   {/* Experience & Charges */}

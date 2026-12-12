@@ -35,6 +35,7 @@ import {
   MASTER_CATEGORIES,
   BUSINESS_PRICING_PLANS,
   registerBusiness,
+  updateBusinessProfile,
   uploadBusinessImage,
   checkPhoneRoleExclusivity,
   registerPhoneRole,
@@ -197,24 +198,11 @@ export default function RegisterBusinessPage() {
 
   // ─── FEATURES & AMENITIES ─────────────────────────────────────────────────
   const [selectedAmenities, setSelectedAmenities] = useState<string[]>(['Parking', 'UPI']);
-  const [customFeatures, setCustomFeatures] = useState<string[]>([]);
-  const [customFeatureInput, setCustomFeatureInput] = useState('');
 
   const toggleAmenity = (label: string) => {
     setSelectedAmenities((prev) =>
       prev.includes(label) ? prev.filter((a) => a !== label) : [...prev, label]
     );
-  };
-
-  const addCustomFeature = () => {
-    if (customFeatureInput.trim() && !customFeatures.includes(customFeatureInput.trim())) {
-      setCustomFeatures((prev) => [...prev, customFeatureInput.trim()]);
-      setCustomFeatureInput('');
-    }
-  };
-
-  const removeCustomFeature = (feat: string) => {
-    setCustomFeatures((prev) => prev.filter((f) => f !== feat));
   };
 
   // ─── SUBMISSION & PAYMENT ─────────────────────────────────────────────────
@@ -323,8 +311,7 @@ export default function RegisterBusinessPage() {
           seoDescription: metaDescription.trim() || `Visit ${nameEn.trim()} in Kurnool. Phone: ${cleanPhone}. Listed on Kurnool One.`,
           images: uploadedImages,
           coverImage: thumbUrl || uploadedImages[0] || '',
-          amenities: [...selectedAmenities, ...customFeatures],
-          customFeatures,
+          amenities: selectedAmenities,
           planId: 'free',
           paymentStatus: selectedPlanId === 'biz_free' ? 'free' : 'unpaid',
           status: selectedPlanId === 'biz_free' ? 'published' : 'pending_approval',
@@ -347,6 +334,14 @@ export default function RegisterBusinessPage() {
 
       // Free plan completes immediately without payment gateway
       if (selectedPlanId === 'biz_free') {
+        if (docId) {
+          await updateBusinessProfile(docId, {
+            status: 'published',
+            paymentStatus: 'free',
+            planId: 'free',
+            tier: 'free',
+          } as any);
+        }
         setPaymentDetails({
           planName: activePlan.name,
           amount: 0,
@@ -991,53 +986,6 @@ export default function RegisterBusinessPage() {
               })}
             </div>
           </div>
-
-          {/* Property Features / Custom Tags */}
-          <div className="pt-4 border-t border-slate-100 space-y-3">
-            <h3 className="font-extrabold text-slate-900 text-sm">Property Features (Add Custom)</h3>
-            <div className="flex items-center gap-2 max-w-md">
-              <input
-                type="text"
-                placeholder="e.g. Valet Parking, Rooftop Seating, Garden Area..."
-                value={customFeatureInput}
-                onChange={(e) => setCustomFeatureInput(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    e.preventDefault();
-                    addCustomFeature();
-                  }
-                }}
-                className="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs font-medium focus:ring-2 focus:ring-blue-500 outline-none"
-              />
-              <button
-                type="button"
-                onClick={addCustomFeature}
-                className="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs"
-              >
-                Add
-              </button>
-            </div>
-
-            {customFeatures.length > 0 && (
-              <div className="flex flex-wrap gap-2 pt-2">
-                {customFeatures.map((feat) => (
-                  <span
-                    key={feat}
-                    className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100 border border-slate-200 text-slate-800 text-xs font-bold"
-                  >
-                    <span>{feat}</span>
-                    <button
-                      type="button"
-                      onClick={() => removeCustomFeature(feat)}
-                      className="text-slate-400 hover:text-rose-600 ml-1"
-                    >
-                      ✕
-                    </button>
-                  </span>
-                ))}
-              </div>
-            )}
-          </div>
         </div>
 
         {/* ─── ERROR MESSAGE & SUBMISSION BAR ────────────────────────────── */}
@@ -1067,7 +1015,7 @@ export default function RegisterBusinessPage() {
           <button
             type="submit"
             disabled={loading}
-            className="w-full sm:w-auto px-10 py-4 bg-gradient-to-r from-blue-700 via-indigo-700 to-blue-600 hover:from-blue-600 hover:to-indigo-600 text-white font-bold text-sm rounded-2xl shadow-md transition transform hover:scale-[1.02] flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 whitespace-nowrap"
+            className="w-full sm:w-auto px-5 sm:px-10 py-4 bg-gradient-to-r from-blue-700 via-indigo-700 to-blue-600 hover:from-blue-600 hover:to-indigo-600 text-white font-bold text-sm rounded-2xl shadow-md transition transform hover:scale-[1.02] flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
           >
             {loading ? (
               <>

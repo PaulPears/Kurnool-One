@@ -2,7 +2,7 @@ import {
   collection, doc, getDoc, getDocs, addDoc, setDoc,
   updateDoc, deleteDoc, query, where, orderBy, limit,
   serverTimestamp, writeBatch, increment, getCountFromServer,
-  collectionGroup,
+  collectionGroup, arrayUnion,
 } from 'firebase/firestore';
 import { ref, uploadBytesResumable, getDownloadURL } from 'firebase/storage';
 import { deleteUser, signInAnonymously } from 'firebase/auth';
@@ -38,28 +38,50 @@ export const mapPost = (id: string, data: any): any => ({
 export const createOrUpdateUser = async (firebaseUser: any, extraName?: string) => {
   const userRef = doc(db, 'users', firebaseUser.uid);
   const snap = await getDoc(userRef);
+  const nowIso = new Date().toISOString();
 
   if (!snap.exists()) {
-    await setDoc(userRef, {
-      name:          firebaseUser.displayName || '',
-      email:         firebaseUser.email || '',
-      photoURL:      firebaseUser.photoURL || '',
-      role:          'user',
-      followerCount: 0,
-      followingCount:0,
-      location:      extraName || '',
-      bio:           '',
-      createdAt:     serverTimestamp(),
-    });
+    const newUser = {
+      uid:            firebaseUser.uid,
+      name:           firebaseUser.displayName || '',
+      displayName:    firebaseUser.displayName || '',
+      email:          firebaseUser.email || '',
+      photoURL:       firebaseUser.photoURL || '',
+      role:           'user',
+      signupPlatform: 'android',
+      lastPlatform:   'android',
+      platforms:      ['android'],
+      lastActiveAt:   nowIso,
+      followerCount:  0,
+      followingCount: 0,
+      location:       extraName || '',
+      bio:            '',
+      createdAt:      serverTimestamp(),
+    };
+    await setDoc(userRef, newUser);
+    return { id: firebaseUser.uid, ...newUser };
   } else {
+    const existing = snap.data();
+    const mergedName = existing.name || existing.displayName || firebaseUser.displayName || '';
+    const mergedPhoto = existing.photoURL || firebaseUser.photoURL || '';
     await updateDoc(userRef, {
-      name:     snap.data().name || firebaseUser.displayName,
-      photoURL: snap.data().photoURL || firebaseUser.photoURL,
+      name:         mergedName,
+      displayName:  mergedName,
+      photoURL:     mergedPhoto,
+      lastPlatform: 'android',
+      lastActiveAt: nowIso,
+      platforms:    arrayUnion('android'),
     });
+    return {
+      id: snap.id,
+      ...existing,
+      name: mergedName,
+      displayName: mergedName,
+      photoURL: mergedPhoto,
+      lastPlatform: 'android',
+      lastActiveAt: nowIso,
+    };
   }
-
-  const updated = await getDoc(userRef);
-  return { id: updated.id, ...updated.data() };
 };
 
 export const getUser = async (uid: string) => {
@@ -223,7 +245,7 @@ const DEFAULT_CATEGORIES = [
 ];
 
 export const getCategories = async () => {
-  const snap = await getDocs(collection(db, 'categories'));
+  const snap = await getDocs(query(collection(db, 'categories'), limit(100)));
   if (snap.empty) {
     const batch = writeBatch(db);
     DEFAULT_CATEGORIES.forEach(cat => {
@@ -517,7 +539,7 @@ export const fetchSavedPosts = async (uid: string) => {
 };
 
 export const fetchSavedPostIds = async (uid: string): Promise<string[]> => {
-  const snap = await getDocs(collection(db, 'users', uid, 'savedPosts'));
+  const snap = await getDocs(query(collection(db, 'users', uid, 'savedPosts'), limit(100)));
   return snap.docs.map(d => d.id);
 };
 
@@ -615,16 +637,12 @@ export const sendBroadcastNotification = async (notif: {
 // ─── ADMIN ───────────────────────────────────────────────────────────────────
 
 export const getAdminStats = async () => {
-  const [usersCount, postsCount, pendingSnap] = await Promise.all([
+  const [usersCount, postsCount, pendingSnap, reportsSnap] = await Promise.all([
     getCountFromServer(collection(db, 'users')),
     getCountFromServer(query(collection(db, 'posts'), where('status', '==', 'approved'))),
-    getCountFromServer(query(
-      collection(db, 'posts'),
-      where('isPromotion', '==', true),
-      where('status', '==', 'pending'),
-    )),
+    getCountFromServer(query(collection(db, 'promotions'), where('status', '==', 'pending_approval'))),
+    getCountFromServer(collection(db, 'reports')),
   ]);
-  const reportsSnap = await getCountFromServer(collectionGroup(db, 'reports'));
   return {
     total_users:         usersCount.data().count,
     total_posts:         postsCount.data().count,

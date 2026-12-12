@@ -11,6 +11,7 @@ interface AppInstallModalProps {
   title?: string;
   description?: string;
   actionName?: string;
+  strict?: boolean;
 }
 
 export const PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=com.kurnoolone';
@@ -21,15 +22,25 @@ export default function AppInstallModal({
   title,
   description,
   actionName,
+  strict = true,
 }: AppInstallModalProps) {
   const { language } = useLanguage();
+
+  React.useEffect(() => {
+    if (!isOpen) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
   return (
     <div
       onClick={onClose}
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm animate-fade-in"
+      className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm animate-fade-in"
     >
       <div
         className="relative bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 shadow-2xl border border-slate-100 overflow-hidden transform transition-all"
@@ -106,15 +117,17 @@ export default function AppInstallModal({
             </div>
           </a>
 
-          {/* Secondary CTA: Continue on Web */}
-          <div className="flex items-center justify-center w-full pt-1 text-xs">
-            <button
-              onClick={onClose}
-              className="text-slate-400 hover:text-slate-600 font-medium cursor-pointer"
-            >
-              {language === 'te' ? 'వెబ్‌లో కొనసాగండి' : 'Continue on Website'}
-            </button>
-          </div>
+          {/* Secondary CTA (only when not strict App-Only) */}
+          {!strict && (
+            <div className="flex items-center justify-center w-full pt-1 text-xs">
+              <button
+                onClick={onClose}
+                className="text-slate-400 hover:text-slate-600 font-medium cursor-pointer"
+              >
+                {language === 'te' ? 'వెబ్‌లో కొనసాగండి' : 'Continue on Website'}
+              </button>
+            </div>
+          )}
         </div>
       </div>
     </div>

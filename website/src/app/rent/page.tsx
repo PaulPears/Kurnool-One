@@ -46,7 +46,8 @@ export default function HouseRentPage() {
 
   // Image Viewer Lightbox
   const [lightboxOpen, setLightboxOpen] = useState(false);
-  const [activeImage, setActiveImage] = useState('');
+  const [lightboxImages, setLightboxImages] = useState<string[]>([]);
+  const [lightboxIndex, setLightboxIndex] = useState(0);
 
   // Post Rental Modal State
   const [postModalOpen, setPostModalOpen] = useState(false);
@@ -200,15 +201,12 @@ export default function HouseRentPage() {
             <button
               type="button"
               onClick={() => {
-                if (!user) {
-                  window.location.href = '/login?returnUrl=/rent';
-                  return;
-                }
-                setPostModalOpen(true);
+                setAppModalAction('post a To-Let property for free with photos & map pin');
+                setAppModalOpen(true);
               }}
-              className="inline-flex items-center gap-2 px-6 py-3 rounded-2xl bg-white text-teal-800 hover:bg-emerald-50 font-bold text-sm shadow-lg transition cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center justify-center gap-2 px-4 sm:px-6 py-3 rounded-2xl bg-white text-teal-800 hover:bg-emerald-50 font-bold text-xs sm:text-sm shadow-lg transition cursor-pointer text-center"
             >
-              <PlusCircle className="w-4 h-4 text-teal-700" />
+              <PlusCircle className="w-4 h-4 text-teal-700 shrink-0" />
               <span>{t('Post To-Let Property (Landlords)', 'ఇంటి యజమానులు: టు-లెట్ పోస్ట్ చేయండి')}</span>
             </button>
 
@@ -240,7 +238,7 @@ export default function HouseRentPage() {
               placeholder={t('Search area, e.g. Gayatri Estate...', 'ప్రాంతాన్ని శోధించండి, ఉదా: గాయత్రి ఎస్టేట్...')}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-10 pr-4 py-2 text-xs rounded-xl border border-slate-200 focus:outline-hidden focus:border-teal-500"
+              className="w-full pl-10 pr-4 py-2 text-base sm:text-sm rounded-xl border border-slate-200 focus:outline-hidden focus:border-teal-500"
             />
           </div>
         </div>
@@ -287,11 +285,8 @@ export default function HouseRentPage() {
           <button
             type="button"
             onClick={() => {
-              if (!user) {
-                window.location.href = '/login?returnUrl=/rent';
-                return;
-              }
-              setPostModalOpen(true);
+              setAppModalAction('post a To-Let property for free with photos & map pin');
+              setAppModalOpen(true);
             }}
             className="px-6 py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-bold text-xs transition cursor-pointer shadow-md shadow-teal-100 whitespace-nowrap"
           >
@@ -310,11 +305,12 @@ export default function HouseRentPage() {
                 <div
                   onClick={() => {
                     if (rental.images && rental.images.length > 0) {
-                      setActiveImage(rental.images[0]);
+                      setLightboxImages(rental.images);
+                      setLightboxIndex(0);
                       setLightboxOpen(true);
                     }
                   }}
-                  className="relative h-48 bg-slate-100 overflow-hidden group cursor-pointer"
+                  className={`relative h-48 bg-slate-100 overflow-hidden group ${rental.images && rental.images.length > 0 ? 'cursor-pointer' : ''}`}
                 >
                   <img
                     src={rental.images?.[0] || 'https://images.unsplash.com/photo-1502672260266-1c1ef2d93688?w=800'}
@@ -328,10 +324,12 @@ export default function HouseRentPage() {
                     <IndianRupee className="w-3 h-3" />
                     <span>{rental.monthlyRent.toLocaleString('en-IN')}/mo</span>
                   </div>
-                  <div className="absolute bottom-2 right-2 bg-black/60 text-white text-[10px] px-2 py-0.5 rounded-md flex items-center gap-1">
-                    <Eye className="w-3 h-3" />
-                    <span>{t('View Photos', 'ఫోటోలు')}</span>
-                  </div>
+                  {rental.images && rental.images.length > 0 && (
+                    <div className="absolute bottom-2 right-2 bg-black/60 text-white text-[10px] px-2 py-0.5 rounded-md flex items-center gap-1">
+                      <Eye className="w-3 h-3" />
+                      <span>{rental.images.length > 1 ? `${rental.images.length} Photos` : t('View Photo', 'ఫోటో')}</span>
+                    </div>
+                  )}
                 </div>
 
                 <div className="p-6 space-y-3">
@@ -348,18 +346,28 @@ export default function HouseRentPage() {
                   {/* Highlights Grid */}
                   <div className="grid grid-cols-2 gap-2 text-[11px] text-slate-600 pt-2 border-t border-slate-100">
                     <div className="flex items-center gap-1.5 bg-slate-50 p-2 rounded-xl">
-                      <Users className="w-3.5 h-3.5 text-teal-600" />
+                      <Users className="w-3.5 h-3.5 text-teal-600 shrink-0" />
                       <span className="truncate">{rental.tenantPreference}</span>
                     </div>
                     <div className="flex items-center gap-1.5 bg-slate-50 p-2 rounded-xl">
-                      <Building2 className="w-3.5 h-3.5 text-emerald-600" />
+                      <Building2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
                       <span className="truncate">{rental.furnishing}</span>
                     </div>
+                    {rental.waterFacility && (
+                      <div className="flex items-center gap-1.5 bg-slate-50 p-2 rounded-xl">
+                        <span className="truncate">💧 {rental.waterFacility}</span>
+                      </div>
+                    )}
+                    {rental.parking && (
+                      <div className="flex items-center gap-1.5 bg-slate-50 p-2 rounded-xl">
+                        <span className="truncate">🅿️ {rental.parking}</span>
+                      </div>
+                    )}
                   </div>
 
-                  {rental.depositAmount && rental.depositAmount > 0 && (
+                  {Number(rental.depositAmount || 0) > 0 && (
                     <div className="text-[11px] text-slate-500 font-medium">
-                      {t('Deposit / Advance:', 'అడ్వాన్స్:')} <span className="font-bold text-slate-800">₹{rental.depositAmount.toLocaleString('en-IN')}</span>
+                      {t('Deposit / Advance:', 'అడ్వాన్స్:')} <span className="font-bold text-slate-800">₹{Number(rental.depositAmount).toLocaleString('en-IN')}</span>
                     </div>
                   )}
 
@@ -406,23 +414,29 @@ export default function HouseRentPage() {
                 </div>
               ) : (
                 <div className="p-4 bg-slate-50 border-t border-slate-100 grid grid-cols-2 gap-2">
-                  <a
-                    href={`tel:${rental.ownerPhone}`}
-                    className="flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-bold text-xs transition shadow-sm whitespace-nowrap"
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAppModalAction('call landlords directly on To-Let listings');
+                      setAppModalOpen(true);
+                    }}
+                    className="flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-bold text-xs transition shadow-sm whitespace-nowrap cursor-pointer"
                   >
                     <Phone className="w-3.5 h-3.5 shrink-0" />
                     <span>{t('Call Owner', 'కాల్ చేయండి')}</span>
-                  </a>
+                  </button>
 
-                  <a
-                    href={`https://wa.me/91${String(rental.ownerWhatsapp || rental.ownerPhone || '').replace(/\D/g, '').slice(-10)}?text=${encodeURIComponent(`Hi, I saw your house for rent (${rental.title_en}) on Kurnool One.`)}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition shadow-sm whitespace-nowrap"
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAppModalAction('chat with landlords on WhatsApp');
+                      setAppModalOpen(true);
+                    }}
+                    className="flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition shadow-sm whitespace-nowrap cursor-pointer"
                   >
                     <MessageCircle className="w-3.5 h-3.5 shrink-0" />
                     <span>WhatsApp</span>
-                  </a>
+                  </button>
                 </div>
               )}
             </div>
@@ -431,22 +445,45 @@ export default function HouseRentPage() {
       )}
 
       {/* Lightbox Photo Viewer Modal */}
-      {lightboxOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-xs">
-          <div className="relative max-w-4xl w-full">
-            <button
-              type="button"
-              aria-label="Close photo viewer"
-              onClick={() => setLightboxOpen(false)}
-              className="absolute -top-12 right-0 p-2 text-white hover:text-slate-300 transition cursor-pointer"
-            >
-              <X className="w-6 h-6" />
-            </button>
+      {lightboxOpen && lightboxImages.length > 0 && (
+        <div className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/85 backdrop-blur-xs">
+          <div className="relative max-w-4xl w-full flex flex-col items-center">
+            <div className="w-full flex items-center justify-between mb-3 text-white text-xs font-bold">
+              <span>{lightboxImages.length > 1 ? `Photo ${lightboxIndex + 1} / ${lightboxImages.length}` : 'Property Photo'}</span>
+              <button
+                type="button"
+                aria-label="Close photo viewer"
+                onClick={() => setLightboxOpen(false)}
+                className="p-2 text-white hover:text-slate-300 transition cursor-pointer"
+              >
+                <X className="w-6 h-6" />
+              </button>
+            </div>
             <img
-              src={activeImage}
-              alt="Rental House"
-              className="w-full max-h-[80vh] object-contain rounded-2xl shadow-2xl"
+              src={lightboxImages[lightboxIndex] || lightboxImages[0]}
+              alt={`Rental House ${lightboxIndex + 1}`}
+              className="w-full max-h-[75vh] object-contain rounded-2xl shadow-2xl"
             />
+            {lightboxImages.length > 1 && (
+              <div className="flex items-center gap-3 mt-4">
+                <button
+                  type="button"
+                  disabled={lightboxIndex === 0}
+                  onClick={() => setLightboxIndex((i) => Math.max(0, i - 1))}
+                  className="px-4 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold disabled:opacity-30 cursor-pointer"
+                >
+                  ← Prev
+                </button>
+                <button
+                  type="button"
+                  disabled={lightboxIndex >= lightboxImages.length - 1}
+                  onClick={() => setLightboxIndex((i) => Math.min(lightboxImages.length - 1, i + 1))}
+                  className="px-4 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold disabled:opacity-30 cursor-pointer"
+                >
+                  Next →
+                </button>
+              </div>
+            )}
           </div>
         </div>
       )}

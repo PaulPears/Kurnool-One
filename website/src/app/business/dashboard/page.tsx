@@ -3,6 +3,8 @@
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { doc, updateDoc } from 'firebase/firestore';
+import { db } from '@/config/firebase';
 import {
   Building2,
   Eye,
@@ -99,10 +101,20 @@ function formatDateLabel(dateStr: string): string {
   return `Valid till ${d.getDate()} ${months[d.getMonth()]}, ${d.getFullYear()}`;
 }
 
-function getIsoDateDaysFromNow(days: number): string {
-  const d = new Date();
-  d.setDate(d.getDate() + days);
-  return d.toISOString().split('T')[0];
+function getISTIsoDateDaysFromNow(days: number): string {
+  const istNow = new Date(Date.now() + 5.5 * 60 * 60 * 1000);
+  istNow.setUTCDate(istNow.getUTCDate() + days);
+  const y = istNow.getUTCFullYear();
+  const m = String(istNow.getUTCMonth() + 1).padStart(2, '0');
+  const day = String(istNow.getUTCDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function formatPlanExpiryDisplay(raw?: string): string {
+  if (!raw) return '';
+  const d = new Date(/^\d{4}-\d{2}-\d{2}$/.test(raw.trim()) ? `${raw.trim()}T23:59:59+05:30` : raw);
+  if (Number.isNaN(d.getTime())) return raw;
+  return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
 export default function BusinessDashboardPage() {
@@ -316,7 +328,7 @@ export default function BusinessDashboardPage() {
       const cleanWa = whatsapp.trim() ? whatsapp.replace(/\D/g, '').slice(-10) : cleanPhone;
 
       const computedTiming = generateWorkingHoursSummary(operatingHours);
-      await updateBusinessProfile(selectedBiz.id, {
+      const updatedPatch: Partial<BusinessItem> = {
         phone: cleanPhone,
         whatsapp: cleanWa,
         timing: computedTiming,
@@ -334,7 +346,11 @@ export default function BusinessDashboardPage() {
           youtube: youtube.trim(),
           linkedin: linkedin.trim(),
         },
-      });
+      };
+      await updateBusinessProfile(selectedBiz.id, updatedPatch);
+      const nextBiz = { ...selectedBiz, ...updatedPatch } as BusinessItem;
+      setSelectedBiz(nextBiz);
+      setBusinesses((prev) => prev.map((b) => (b.id === nextBiz.id ? nextBiz : b)));
       setTiming(computedTiming);
       setProfileSuccess(true);
       setTimeout(() => setProfileSuccess(false), 4000);
@@ -353,6 +369,10 @@ export default function BusinessDashboardPage() {
       alert('Upgrade to Standard or Featured plan to publish City Offers.');
       return;
     }
+    if (!isBizFeatured && myOffers.length >= 3) {
+      alert('Standard plan allows up to 3 active offers. Delete an old offer or upgrade to Featured for unlimited offers.');
+      return;
+    }
     if (!validUntilDateStr) {
       alert('Please select an Offer Expiry Date using the Calendar or quick presets.');
       return;
@@ -364,7 +384,7 @@ export default function BusinessDashboardPage() {
       if (offerBannerFile) {
         bannerUrl = await uploadMediaFile(offerBannerFile, 'offers');
       }
-      const expIso = new Date(`${validUntilDateStr}T23:59:59`).toISOString();
+      const expIso = new Date(`${validUntilDateStr}T23:59:59+05:30`).toISOString();
       await createBusinessOffer({
         businessId: selectedBiz.id,
         businessName: selectedBiz.name_en,
@@ -410,7 +430,7 @@ export default function BusinessDashboardPage() {
     e.preventDefault();
     if (!selectedBiz || !prodTitle.trim() || !prodPrice.trim()) return;
     if (!isBizPaidActive) {
-      alert('Upgrade to Standard or Featured plan to list items in Local Classifieds.');
+      alert('Upgrade to Standard or Featured plan to list items in Local Market.');
       return;
     }
     if (myProducts.length >= bazaarProductLimit) {
@@ -457,7 +477,7 @@ export default function BusinessDashboardPage() {
   };
 
   const handleDeleteBazaarProduct = async (itemId: string) => {
-    if (!confirm('Remove this item from Local Classifieds?')) return;
+    if (!confirm('Remove this item from Local Market?')) return;
     try {
       await deleteMarketplaceItem(itemId);
       setMyProducts((prev) => prev.filter((p) => p.id !== itemId));
@@ -540,13 +560,6 @@ export default function BusinessDashboardPage() {
               <Plus className="w-4 h-4" />
               Register Your Business Now
             </Link>
-            <button
-              onClick={logout}
-              className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition-all"
-            >
-              <LogOut className="w-4 h-4" />
-              Sign Out
-            </button>
           </div>
         </div>
       </div>
@@ -554,179 +567,209 @@ export default function BusinessDashboardPage() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-100 py-8 px-4 sm:px-6">
-      <div className="max-w-7xl mx-auto space-y-6">
+    <div className="min-h-screen bg-slate-100 py-5 sm:py-8 px-3 sm:px-6">
+      <div className="max-w-7xl mx-auto space-y-4 sm:space-y-6">
 
-        {/* Multi-Business Switcher Bar (App Parity) */}
-        <div className="bg-blue-700 text-white rounded-3xl p-4 sm:p-5 shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-[11px] font-black uppercase tracking-wider text-blue-200 mr-1 whitespace-nowrap">
-              My Businesses ({businesses.length}):
-            </span>
-            {businesses.map((b) => {
-              const isSelected = selectedBiz?.id === b.id;
-              return (
-                <button
-                  key={b.id}
-                  type="button"
-                  onClick={() => selectBusiness(b)}
-                  className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer whitespace-nowrap ${
-                    isSelected
-                      ? 'bg-white text-blue-800 shadow-sm'
-                      : 'bg-blue-600/70 hover:bg-blue-600 text-blue-100 border border-blue-400/40'
-                  }`}
-                >
-                  {b.name_en}
-                </button>
-              );
-            })}
+        {/* Multi-Business Switcher Bar (Only shown when merchant owns > 1 business — App Parity) */}
+        {businesses.length > 1 && (
+          <div className="bg-blue-700 text-white rounded-3xl p-3.5 sm:p-5 shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2 min-w-0">
+              <span className="text-[11px] font-black uppercase tracking-wider text-blue-200 mr-1 whitespace-nowrap">
+                My Businesses ({businesses.length}):
+              </span>
+              {businesses.map((b) => {
+                const isSelected = selectedBiz?.id === b.id;
+                return (
+                  <button
+                    key={b.id}
+                    type="button"
+                    onClick={() => selectBusiness(b)}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer max-w-full truncate ${
+                      isSelected
+                        ? 'bg-white text-blue-800 shadow-sm'
+                        : 'bg-blue-600/70 hover:bg-blue-600 text-blue-100 border border-blue-400/40'
+                    }`}
+                  >
+                    {b.name_en}
+                  </button>
+                );
+              })}
+            </div>
+            <Link
+              href="/register-business"
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs transition shrink-0 whitespace-nowrap self-start sm:self-auto"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>Add Another Business</span>
+            </Link>
           </div>
-          <Link
-            href="/register-business"
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs transition shrink-0 whitespace-nowrap self-start sm:self-auto"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span>Add Another Business</span>
-          </Link>
-        </div>
+        )}
 
         {/* Top Header Card */}
-        <div className="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="flex items-center gap-4">
-            <div className="w-14 h-14 rounded-2xl bg-blue-600 text-white flex items-center justify-center font-black text-xl shadow-md shadow-blue-600/20 shrink-0">
-              <Building2 className="w-7 h-7" />
+        <div className="bg-white rounded-3xl p-4 sm:p-6 border border-slate-200/80 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="flex items-center gap-3.5 min-w-0">
+            <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-blue-600 text-white flex items-center justify-center font-black text-xl shadow-md shadow-blue-600/20 shrink-0">
+              <Building2 className="w-6 h-6 sm:w-7 sm:h-7" />
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="text-[11px] font-black uppercase tracking-wider text-blue-600 bg-blue-50 px-2.5 py-0.5 rounded-full border border-blue-100">
-                  Manage Business
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className={`text-[10px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full border shrink-0 ${
+                  isBizExpired
+                    ? 'text-rose-700 bg-rose-50 border-rose-200'
+                    : isBizFeatured
+                    ? 'text-amber-800 bg-amber-50 border-amber-200'
+                    : isBizPaidActive
+                    ? 'text-blue-700 bg-blue-50 border-blue-200'
+                    : 'text-slate-600 bg-slate-100 border-slate-200'
+                }`}>
+                  {isBizExpired ? 'PLAN EXPIRED' : isBizFeatured ? 'FEATURED PLAN' : isBizPaidActive ? 'STANDARD PLAN' : 'FREE BASIC'}
                 </span>
-                <span className="text-xs text-slate-400 font-medium">• {user?.email}</span>
+                <span className="text-[11px] text-slate-400 font-medium truncate max-w-[180px] sm:max-w-xs">{user?.email}</span>
               </div>
-              <h1 className="text-2xl font-black text-slate-900 tracking-tight mt-1">
+              <h1 className="text-lg sm:text-2xl font-black text-slate-900 tracking-tight mt-1 break-words">
                 {selectedBiz?.name_en || 'Business Dashboard'}
               </h1>
+              {selectedBiz?.address && (
+                <p className="text-[11px] text-slate-500 truncate mt-0.5">{selectedBiz.address}</p>
+              )}
             </div>
           </div>
 
-          <div className="flex items-center gap-3 flex-wrap">
+          <div className="flex items-center gap-2 flex-wrap">
             {selectedBiz?.planExpiresAt && (
               <span className={`px-3 py-1.5 rounded-xl text-xs font-bold border whitespace-nowrap ${
                 isBizExpired
                   ? 'bg-rose-50 text-rose-700 border-rose-200'
                   : 'bg-emerald-50 text-emerald-700 border-emerald-200'
               }`}>
-                {isBizExpired ? `Expired: ${selectedBiz.planExpiresAt}` : `Valid till: ${selectedBiz.planExpiresAt}`}
+                {isBizExpired ? `Expired: ${formatPlanExpiryDisplay(selectedBiz.planExpiresAt)}` : `Valid till: ${formatPlanExpiryDisplay(selectedBiz.planExpiresAt)}`}
               </span>
+            )}
+            {businesses.length <= 1 && (
+              <Link
+                href="/register-business"
+                className="inline-flex items-center gap-1.5 py-2 px-3 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-bold transition whitespace-nowrap"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Add Branch</span>
+              </Link>
             )}
             {selectedBiz && (
               <Link
                 href={`/business/${selectedBiz.id}`}
                 target="_blank"
-                className="inline-flex items-center gap-2 py-2 px-3.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-bold transition-all whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 py-2 px-3.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-bold transition-all whitespace-nowrap"
               >
                 <ExternalLink className="w-3.5 h-3.5" />
-                View Public Listing
+                <span>View Public</span>
               </Link>
             )}
-            <button
-              onClick={logout}
-              className="inline-flex items-center gap-2 py-2 px-3.5 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 text-xs font-bold transition-all cursor-pointer whitespace-nowrap"
-            >
-              <LogOut className="w-3.5 h-3.5" />
-              Sign Out
-            </button>
           </div>
         </div>
 
-        {/* Navigation Tabs */}
-        <div className="flex bg-white p-1.5 rounded-2xl border border-slate-200 shadow-sm gap-1 overflow-x-auto">
+        {/* Mobile-First Wrapping Navigation Tabs (All 5 Tabs Visible Without Hidden Scroll) */}
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap bg-white p-1.5 rounded-2xl border border-slate-200 shadow-sm gap-1.5">
           {[
             { id: 'analytics', label: 'Overview & Leads', icon: Eye },
             { id: 'edit', label: 'Storefront & Hours', icon: Edit3 },
-            { id: 'offers', label: 'Offers & Deals', icon: Tag },
-            { id: 'products', label: `Local Classifieds (${myProducts.length})`, icon: ShoppingBag },
+            { id: 'offers', label: `Offers (${myOffers.length})`, icon: Tag },
+            { id: 'products', label: `Local Market (${myProducts.length})`, icon: ShoppingBag },
             { id: 'plan', label: 'Plan & Verification', icon: Crown },
-          ].map((tab) => (
+          ].map((tab, idx) => (
             <button
               key={tab.id}
               onClick={() => setActiveTab(tab.id as any)}
-              className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition-all shrink-0 ${activeTab === tab.id
+              className={`flex items-center justify-center sm:justify-start gap-1.5 sm:gap-2 px-3 sm:px-4 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                idx === 4 ? 'col-span-2 sm:col-span-1' : ''
+              } ${activeTab === tab.id
                 ? 'bg-blue-600 text-white shadow-sm'
                 : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
                 }`}
             >
-              <tab.icon className="w-4 h-4" />
-              {tab.label}
+              <tab.icon className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+              <span className="truncate">{tab.label}</span>
             </button>
           ))}
         </div>
 
         {/* Tab 1: Analytics & Overview */}
         {activeTab === 'analytics' && (
-          <div className="space-y-6">
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
-                <div className="flex items-center justify-between text-slate-500 mb-2">
-                  <span className="text-xs font-bold uppercase tracking-wider">Total Impressions</span>
-                  <Eye className="w-4 h-4 text-blue-600" />
+          <div className="space-y-4 sm:space-y-6">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+              <div className="bg-white p-3.5 sm:p-5 rounded-2xl border border-slate-200/80 shadow-sm">
+                <div className="flex items-center justify-between text-slate-500 mb-1.5">
+                  <span className="text-[10px] sm:text-xs font-bold uppercase tracking-wider truncate">Impressions</span>
+                  <Eye className="w-4 h-4 text-blue-600 shrink-0" />
                 </div>
-                <div className="text-2xl font-black text-slate-900">{selectedBiz?.viewCount || 0}</div>
-                <p className="text-[11px] text-slate-500 font-medium mt-1">Live directory views</p>
+                <div className="text-xl sm:text-2xl font-black text-slate-900">{selectedBiz?.viewCount || 0}</div>
+                <p className="text-[10px] sm:text-[11px] text-slate-500 font-medium mt-0.5">Directory views</p>
               </div>
 
-              <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
-                <div className="flex items-center justify-between text-slate-500 mb-2">
-                  <span className="text-xs font-bold uppercase tracking-wider">Customer Calls</span>
-                  <Phone className="w-4 h-4 text-emerald-600" />
+              <div className="bg-white p-3.5 sm:p-5 rounded-2xl border border-slate-200/80 shadow-sm">
+                <div className="flex items-center justify-between text-slate-500 mb-1.5">
+                  <span className="text-[10px] sm:text-xs font-bold uppercase tracking-wider truncate">Calls</span>
+                  <Phone className="w-4 h-4 text-emerald-600 shrink-0" />
                 </div>
-                <div className="text-2xl font-black text-slate-900">{selectedBiz?.callCount || 0}</div>
-                <p className="text-[11px] text-slate-500 font-medium mt-1">Direct click-to-call taps</p>
+                <div className="text-xl sm:text-2xl font-black text-slate-900">{selectedBiz?.callCount || 0}</div>
+                <p className="text-[10px] sm:text-[11px] text-slate-500 font-medium mt-0.5">Direct call taps</p>
               </div>
 
-              <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
-                <div className="flex items-center justify-between text-slate-500 mb-2">
-                  <span className="text-xs font-bold uppercase tracking-wider">WhatsApp Inquiries</span>
-                  <MessageCircle className="w-4 h-4 text-teal-600" />
+              <div className="bg-white p-3.5 sm:p-5 rounded-2xl border border-slate-200/80 shadow-sm">
+                <div className="flex items-center justify-between text-slate-500 mb-1.5">
+                  <span className="text-[10px] sm:text-xs font-bold uppercase tracking-wider truncate">WhatsApp</span>
+                  <MessageCircle className="w-4 h-4 text-teal-600 shrink-0" />
                 </div>
-                <div className="text-2xl font-black text-slate-900">{selectedBiz?.whatsappCount || 0}</div>
-                <p className="text-[11px] text-slate-500 font-medium mt-1">Customer chats started</p>
+                <div className="text-xl sm:text-2xl font-black text-slate-900">{selectedBiz?.whatsappCount || 0}</div>
+                <p className="text-[10px] sm:text-[11px] text-slate-500 font-medium mt-0.5">Chats started</p>
               </div>
 
-              <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
-                <div className="flex items-center justify-between text-slate-500 mb-2">
-                  <span className="text-xs font-bold uppercase tracking-wider">Customer Rating</span>
-                  <Star className="w-4 h-4 text-amber-500 fill-amber-500" />
+              <div className="bg-white p-3.5 sm:p-5 rounded-2xl border border-slate-200/80 shadow-sm">
+                <div className="flex items-center justify-between text-slate-500 mb-1.5">
+                  <span className="text-[10px] sm:text-xs font-bold uppercase tracking-wider truncate">Rating</span>
+                  <Star className="w-4 h-4 text-amber-500 fill-amber-500 shrink-0" />
                 </div>
-                <div className="text-2xl font-black text-slate-900 flex items-center gap-1.5">
+                <div className="text-xl sm:text-2xl font-black text-slate-900 flex items-baseline gap-1">
                   {selectedBiz?.ratingCount ? Number(selectedBiz.ratingAvg || 0).toFixed(1) : '—'}
-                  <span className="text-xs font-medium text-slate-400">({selectedBiz?.ratingCount || 0} reviews)</span>
+                  <span className="text-[10px] sm:text-xs font-medium text-slate-400">({selectedBiz?.ratingCount || 0})</span>
                 </div>
-                <p className="text-[11px] text-emerald-600 font-semibold mt-1">Excellent reputation</p>
+                <p className={`text-[10px] sm:text-[11px] font-semibold mt-0.5 ${(selectedBiz?.ratingCount || 0) > 0 ? 'text-emerald-600' : 'text-slate-400'}`}>
+                  {(selectedBiz?.ratingCount || 0) > 0 ? 'Customer reviews' : 'No reviews yet'}
+                </p>
               </div>
             </div>
 
             {/* Customer Leads (Strictly Gated to Active Paid Plans) */}
-            <div className="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm space-y-4">
-              <div className="flex items-center justify-between">
+            <div className="bg-white rounded-3xl border border-slate-200 p-4 sm:p-6 shadow-sm space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="text-base font-black text-slate-900">Inquiries ({myLeads.length})</h3>
-                <span className={`text-[11px] font-black px-2.5 py-1 rounded-full ${isBizPaidActive ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-amber-50 text-amber-700 border border-amber-200'}`}>
-                  {isBizPaidActive ? 'ACTIVE PAID' : 'LOCKED (FREE PLAN)'}
-                </span>
+                <div className="flex items-center gap-2">
+                  {isBizPaidActive && selectedBiz && (
+                    <button
+                      type="button"
+                      onClick={() => selectBusiness(selectedBiz)}
+                      className="px-2.5 py-1 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold transition cursor-pointer"
+                    >
+                      Refresh
+                    </button>
+                  )}
+                  <span className={`text-[11px] font-black px-2.5 py-1 rounded-full whitespace-nowrap shrink-0 ${isBizPaidActive ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-amber-50 text-amber-700 border border-amber-200'}`}>
+                    {isBizPaidActive ? 'ACTIVE PAID' : 'LOCKED (FREE PLAN)'}
+                  </span>
+                </div>
               </div>
 
               {!isBizPaidActive ? (
-                <div className="p-5 rounded-2xl bg-amber-50/70 border border-amber-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                <div className="p-4 sm:p-5 rounded-2xl bg-amber-50/70 border border-amber-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                   <div className="flex items-start gap-3">
                     <Lock className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
                     <div className="text-xs text-amber-900">
                       <p className="font-bold">Upgrade to Standard (₹399) or Featured (₹999) to unlock your Call &amp; WhatsApp Inquiry Log</p>
-                      <p className="text-amber-800 mt-0.5">See real-time Call & WhatsApp inquiries from Kurnool customers.</p>
+                      <p className="text-amber-800 mt-0.5">See real-time Call &amp; WhatsApp inquiries from Kurnool customers.</p>
                     </div>
                   </div>
                   <button
                     onClick={() => setActiveTab('plan')}
-                    className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs shrink-0 cursor-pointer"
+                    className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs shrink-0 cursor-pointer"
                   >
                     View Plans →
                   </button>
@@ -739,34 +782,46 @@ export default function BusinessDashboardPage() {
                       const leadName = lead.citizenName || lead.userName || 'Kurnool Citizen';
                       const leadPhone = lead.citizenPhone || lead.userPhone || '';
                       const cleanDigits = String(leadPhone).replace(/\D/g, '').slice(-10);
+                      const isCall = lead.actionType === 'call';
+                      const isWa = lead.actionType === 'whatsapp';
                       return (
-                        <div key={lead.id} className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
-                          <div>
+                        <div key={lead.id} className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs">
+                          <div className="flex flex-wrap items-center gap-1.5 min-w-0">
                             <span className="font-bold text-slate-900">{leadName}</span>
-                            <span className="ml-2 px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 font-bold uppercase text-[10px]">
+                            <span className={`px-2 py-0.5 rounded-full font-bold uppercase text-[10px] ${
+                              isCall
+                                ? 'bg-green-50 text-green-700 border border-green-200'
+                                : isWa
+                                ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                : 'bg-blue-50 text-blue-700 border border-blue-200'
+                            }`}>
                               {lead.actionType || 'inquiry'}
                             </span>
-                            {lead.citizenArea && (
-                              <span className="ml-2 text-slate-400">• {lead.citizenArea}</span>
+                            {(lead.citizenArea || (lead as any).citizenGender) && (
+                              <span className="text-slate-500 text-[11px]">
+                                • {[lead.citizenArea, (lead as any).citizenGender].filter(Boolean).join(' • ')}
+                              </span>
                             )}
                           </div>
-                          <div className="flex items-center gap-2">
+                          <div className="flex flex-wrap items-center gap-2">
                             {leadPhone ? (
                               <>
                                 <a
                                   href={`tel:${leadPhone}`}
-                                  className="px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold text-[11px] whitespace-nowrap"
+                                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs whitespace-nowrap"
                                 >
-                                  Call {leadPhone}
+                                  <Phone className="w-3.5 h-3.5" />
+                                  <span>{leadPhone}</span>
                                 </a>
                                 {cleanDigits.length === 10 && (
                                   <a
                                     href={`https://wa.me/91${cleanDigits}?text=${encodeURIComponent(`Hi ${leadName}, thank you for contacting ${selectedBiz?.name_en || 'us'} on Kurnool One!`)}`}
                                     target="_blank"
                                     rel="noopener noreferrer"
-                                    className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] whitespace-nowrap"
+                                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs whitespace-nowrap"
                                   >
-                                    WhatsApp
+                                    <MessageCircle className="w-3.5 h-3.5" />
+                                    <span>WhatsApp</span>
                                   </a>
                                 )}
                               </>
@@ -885,10 +940,10 @@ export default function BusinessDashboardPage() {
 
               {/* Multi-Photo Store Gallery Uploader (Paid Plan Gate + 10-Photo Cap — App Parity) */}
               <div className="pt-4 border-t border-slate-100 space-y-3">
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <div>
                     <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider">
-                      Store Photo Gallery ({selectedBiz?.images?.length || 0}/10)
+                      Store Photo Gallery ({(selectedBiz?.images || selectedBiz?.galleryUrls || []).length}/10)
                     </h4>
                     <p className="text-[11px] text-slate-500">
                       {isBizPaidActive
@@ -897,7 +952,8 @@ export default function BusinessDashboardPage() {
                     </p>
                   </div>
                   {isBizPaidActive ? (
-                    <label className="inline-flex items-center gap-1.5 py-2 px-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer transition whitespace-nowrap">
+                    (selectedBiz?.images || selectedBiz?.galleryUrls || []).length < 10 && (
+                    <label className="inline-flex items-center justify-center gap-1.5 py-2 px-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer transition whitespace-nowrap self-start sm:self-auto">
                       {uploadingGallery ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Plus className="w-3.5 h-3.5" />}
                       <span>{uploadingGallery ? 'Uploading...' : '+ Add Photo'}</span>
                       <input
@@ -908,16 +964,19 @@ export default function BusinessDashboardPage() {
                         onChange={async (e) => {
                           const file = e.target.files?.[0];
                           if (!file || !selectedBiz) return;
-                          if ((selectedBiz.images || []).length >= 10) {
+                          const existingImgs = selectedBiz.images || selectedBiz.galleryUrls || [];
+                          if (existingImgs.length >= 10) {
                             alert('Maximum 10 store gallery photos allowed.');
                             return;
                           }
                           setUploadingGallery(true);
                           try {
                             const url = await uploadBusinessCover(file);
-                            const nextImages = Array.from(new Set([...(selectedBiz.images || []), url]));
+                            const nextImages = Array.from(new Set([...existingImgs, url]));
                             await updateBusinessProfile(selectedBiz.id, { images: nextImages, galleryUrls: nextImages });
-                            setSelectedBiz({ ...selectedBiz, images: nextImages, galleryUrls: nextImages });
+                            const nextBiz = { ...selectedBiz, images: nextImages, galleryUrls: nextImages };
+                            setSelectedBiz(nextBiz);
+                            setBusinesses((prev) => prev.map((b) => (b.id === nextBiz.id ? nextBiz : b)));
                           } catch (err: any) {
                             alert(err?.message || 'Failed to upload gallery photo');
                           } finally {
@@ -927,11 +986,12 @@ export default function BusinessDashboardPage() {
                         }}
                       />
                     </label>
+                    )
                   ) : (
                     <button
                       type="button"
                       onClick={() => setActiveTab('plan')}
-                      className="inline-flex items-center gap-1.5 py-2 px-3.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold cursor-pointer transition whitespace-nowrap"
+                      className="inline-flex items-center justify-center gap-1.5 py-2 px-3.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold cursor-pointer transition whitespace-nowrap self-start sm:self-auto"
                     >
                       <Lock className="w-3.5 h-3.5" />
                       <span>Unlock Gallery</span>
@@ -939,18 +999,21 @@ export default function BusinessDashboardPage() {
                   )}
                 </div>
 
-                {selectedBiz?.images && selectedBiz.images.length > 0 ? (
+                {(selectedBiz?.images || selectedBiz?.galleryUrls || []).length > 0 ? (
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                    {selectedBiz.images.map((imgUrl, idx) => (
+                    {(selectedBiz?.images || selectedBiz?.galleryUrls || []).map((imgUrl, idx) => (
                       <div key={idx} className="relative group aspect-[4/3] rounded-xl overflow-hidden border border-slate-200 bg-slate-100">
                         <img src={imgUrl} alt={`Gallery ${idx + 1}`} className="w-full h-full object-cover" />
                         <button
                           type="button"
                           onClick={async () => {
                             if (!selectedBiz) return;
-                            const nextImages = (selectedBiz.images || []).filter((_, i) => i !== idx);
+                            const existingImgs = selectedBiz.images || selectedBiz.galleryUrls || [];
+                            const nextImages = existingImgs.filter((_, i) => i !== idx);
                             await updateBusinessProfile(selectedBiz.id, { images: nextImages, galleryUrls: nextImages });
-                            setSelectedBiz({ ...selectedBiz, images: nextImages, galleryUrls: nextImages });
+                            const nextBiz = { ...selectedBiz, images: nextImages, galleryUrls: nextImages };
+                            setSelectedBiz(nextBiz);
+                            setBusinesses((prev) => prev.map((b) => (b.id === nextBiz.id ? nextBiz : b)));
                           }}
                           className="absolute top-1.5 right-1.5 p-1 rounded-lg bg-rose-600 text-white opacity-90 hover:opacity-100 cursor-pointer"
                           title="Remove photo"
@@ -1097,27 +1160,27 @@ export default function BusinessDashboardPage() {
               </div>
 
               {/* Social Media & Channels (All Optional) */}
-              <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200 space-y-4">
-                <div className="flex items-center justify-between">
+              <div className="p-4 sm:p-5 rounded-2xl bg-slate-50 border border-slate-200 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <h3 className="text-xs font-black uppercase tracking-wider text-slate-800 flex items-center gap-2">
                     <Globe className="w-4 h-4 text-blue-600" />
-                    Social Media & Links
+                    Social Media &amp; Links
                   </h3>
                   <span className="text-[11px] font-semibold text-slate-500 bg-white px-2.5 py-0.5 rounded-full border border-slate-200">
                     All Optional
                   </span>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4">
                   <div>
                     <label className="block text-xs font-bold text-slate-700 mb-1">
                       Facebook Page <span className="text-slate-400 font-normal">(Optional)</span>
                     </label>
                     <input
-                      type="url"
+                      type="text"
                       value={facebook}
                       onChange={(e) => setFacebook(e.target.value)}
-                      className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-sm focus:ring-2 focus:ring-blue-600 focus:outline-none"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm focus:ring-2 focus:ring-blue-600 focus:outline-none"
                       placeholder="https://facebook.com/yourbusiness"
                     />
                   </div>
@@ -1130,7 +1193,7 @@ export default function BusinessDashboardPage() {
                       type="text"
                       value={instagram}
                       onChange={(e) => setInstagram(e.target.value)}
-                      className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-sm focus:ring-2 focus:ring-blue-600 focus:outline-none"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm focus:ring-2 focus:ring-blue-600 focus:outline-none"
                       placeholder="https://instagram.com/yourbusiness"
                     />
                   </div>
@@ -1140,11 +1203,37 @@ export default function BusinessDashboardPage() {
                       YouTube Channel <span className="text-slate-400 font-normal">(Optional)</span>
                     </label>
                     <input
-                      type="url"
+                      type="text"
                       value={youtube}
                       onChange={(e) => setYoutube(e.target.value)}
-                      className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-sm focus:ring-2 focus:ring-blue-600 focus:outline-none"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm focus:ring-2 focus:ring-blue-600 focus:outline-none"
                       placeholder="https://youtube.com/@yourbusiness"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                      LinkedIn Page <span className="text-slate-400 font-normal">(Optional)</span>
+                    </label>
+                    <input
+                      type="text"
+                      value={linkedin}
+                      onChange={(e) => setLinkedin(e.target.value)}
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm focus:ring-2 focus:ring-blue-600 focus:outline-none"
+                      placeholder="https://linkedin.com/company/yourbusiness"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                      X (Twitter) Handle / URL <span className="text-slate-400 font-normal">(Optional)</span>
+                    </label>
+                    <input
+                      type="text"
+                      value={twitter}
+                      onChange={(e) => setTwitter(e.target.value)}
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm focus:ring-2 focus:ring-blue-600 focus:outline-none"
+                      placeholder="https://x.com/yourbusiness"
                     />
                   </div>
                 </div>
@@ -1166,7 +1255,7 @@ export default function BusinessDashboardPage() {
               <button
                 type="submit"
                 disabled={savingProfile}
-                className="py-3 px-6 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm shadow-md transition-all active:scale-[0.99] disabled:opacity-50"
+                className="w-full sm:w-auto py-3 px-6 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm shadow-md transition-all active:scale-[0.99] disabled:opacity-50 cursor-pointer"
               >
                 {savingProfile ? 'Saving Changes...' : 'Save & Publish Updates'}
               </button>
@@ -1275,24 +1364,32 @@ export default function BusinessDashboardPage() {
                         Offer Expiry Date (Calendar) *
                       </label>
                       <div className="flex gap-2 mb-2">
-                        {[7, 15, 30].map((d) => (
-                          <button
-                            key={d}
-                            type="button"
-                            onClick={() => setValidUntilDateStr(getIsoDateDaysFromNow(d))}
-                            className="flex-1 py-1.5 rounded-lg bg-slate-100 hover:bg-blue-50 text-slate-700 hover:text-blue-700 border border-slate-200 text-xs font-bold cursor-pointer"
-                          >
-                            {d} Days
-                          </button>
-                        ))}
+                        {[7, 15, 30].map((d) => {
+                          const targetDate = getISTIsoDateDaysFromNow(d);
+                          const isSelected = validUntilDateStr === targetDate;
+                          return (
+                            <button
+                              key={d}
+                              type="button"
+                              onClick={() => setValidUntilDateStr(targetDate)}
+                              className={`flex-1 py-1.5 rounded-lg border text-xs font-bold cursor-pointer transition ${
+                                isSelected
+                                  ? 'bg-blue-600 text-white border-blue-600 shadow-xs'
+                                  : 'bg-slate-100 hover:bg-blue-50 text-slate-700 hover:text-blue-700 border-slate-200'
+                              }`}
+                            >
+                              {d} Days
+                            </button>
+                          );
+                        })}
                       </div>
                       <input
                         type="date"
                         required
-                        min={new Date().toISOString().split('T')[0]}
+                        min={getISTIsoDateDaysFromNow(0)}
                         value={validUntilDateStr}
                         onChange={(e) => setValidUntilDateStr(e.target.value)}
-                        className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-blue-600 focus:outline-none"
+                        className="w-full min-w-0 max-w-full appearance-none px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-blue-600 focus:outline-none"
                       />
                       {validUntilDateStr && (
                         <p className="text-[11px] font-bold text-blue-600 mt-1">{formatDateLabel(validUntilDateStr)}</p>
@@ -1303,9 +1400,9 @@ export default function BusinessDashboardPage() {
                       <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
                         Offer Banner Photo (Optional)
                       </label>
-                      <label className="flex items-center justify-center gap-2 w-full py-2.5 px-4 rounded-xl border-2 border-dashed border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-50 cursor-pointer">
-                        <Upload className="w-4 h-4 text-blue-600" />
-                        <span>{offerBannerFile ? offerBannerFile.name : 'Upload Offer Image'}</span>
+                      <label className="flex items-center justify-center gap-2 w-full py-2.5 px-4 rounded-xl border-2 border-dashed border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-50 cursor-pointer overflow-hidden">
+                        <Upload className="w-4 h-4 text-blue-600 shrink-0" />
+                        <span className="truncate min-w-0">{offerBannerFile ? offerBannerFile.name : 'Upload Offer Image'}</span>
                         <input
                           type="file"
                           accept="image/*"
@@ -1336,17 +1433,17 @@ export default function BusinessDashboardPage() {
                 <div className="space-y-3">
                   {myOffers.map((o) => (
                     <div key={o.id} className="p-4 rounded-2xl border border-slate-200 flex items-start justify-between gap-3">
-                      <div className="space-y-1">
-                        <div className="flex items-center gap-2">
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <div className="flex flex-wrap items-center gap-1.5">
                           <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-black">{o.discountText}</span>
                           {o.offerPrice && <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-black">{o.offerPrice}</span>}
                         </div>
-                        <p className="font-bold text-sm text-slate-900">{o.title_en}</p>
+                        <p className="font-bold text-sm text-slate-900 break-words">{o.title_en}</p>
                         <p className="text-[11px] text-slate-500">{o.validUntil}</p>
                       </div>
                       <button
                         onClick={() => handleDeleteOffer(o.id)}
-                        className="p-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 cursor-pointer"
+                        className="p-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 cursor-pointer shrink-0"
                         title="Delete Offer"
                       >
                         <Trash2 className="w-4 h-4" />
@@ -1359,12 +1456,12 @@ export default function BusinessDashboardPage() {
           </div>
         )}
 
-        {/* Tab 4: Kurnool Bazaar Products (15 Standard / 50 Featured) */}
+        {/* Tab 4: Local Market Products (15 Standard / 50 Featured) */}
         {activeTab === 'products' && (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
             <div className="lg:col-span-5 bg-white rounded-3xl border border-slate-200 p-6 shadow-sm space-y-4">
               <div className="flex items-center justify-between">
-                <h2 className="text-lg font-black text-slate-900">Post in Local Classifieds</h2>
+                <h2 className="text-lg font-black text-slate-900">Post in Local Market</h2>
                 <span className="text-xs font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full">
                   {myProducts.length} / {bazaarProductLimit}
                 </span>
@@ -1372,7 +1469,7 @@ export default function BusinessDashboardPage() {
 
               {!isBizPaidActive ? (
                 <div className="p-5 rounded-2xl bg-amber-50 border border-amber-200 space-y-3">
-                  <p className="text-xs font-bold text-amber-900">Upgrade to Standard (15 items) or Featured (50 items) to post items in Local Classifieds.</p>
+                  <p className="text-xs font-bold text-amber-900">Upgrade to Standard (15 items) or Featured (50 items) to post items in Local Market.</p>
                   <button
                     onClick={() => setActiveTab('plan')}
                     className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs cursor-pointer"
@@ -1391,7 +1488,7 @@ export default function BusinessDashboardPage() {
                     placeholder="Product Name *"
                     className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm outline-none focus:border-emerald-600"
                   />
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     <input
                       type="text"
                       required
@@ -1403,9 +1500,9 @@ export default function BusinessDashboardPage() {
                     />
                     <input type="text" required maxLength={50} value={prodCategory} onChange={(e) => setProdCategory(e.target.value)} placeholder="Category (e.g. Sarees, Mobiles, Cakes) *" className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm outline-none focus:border-emerald-600" />
                   </div>
-                  <label className="flex items-center justify-center gap-2 w-full py-2.5 px-4 rounded-xl border-2 border-dashed border-emerald-200 text-xs font-bold text-emerald-700 cursor-pointer hover:bg-emerald-50">
-                    <Upload className="w-4 h-4" />
-                    <span>{prodFile ? prodFile.name : 'Upload Product Photo'}</span>
+                  <label className="flex items-center justify-center gap-2 w-full py-2.5 px-4 rounded-xl border-2 border-dashed border-emerald-200 text-xs font-bold text-emerald-700 cursor-pointer hover:bg-emerald-50 overflow-hidden">
+                    <Upload className="w-4 h-4 shrink-0" />
+                    <span className="truncate min-w-0">{prodFile ? prodFile.name : 'Upload Product Photo'}</span>
                     <input type="file" accept="image/*" onChange={(e) => setProdFile(e.target.files?.[0] || null)} className="hidden" />
                   </label>
                   <textarea
@@ -1421,33 +1518,61 @@ export default function BusinessDashboardPage() {
                     disabled={savingProd}
                     className="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm cursor-pointer disabled:opacity-50"
                   >
-                    {savingProd ? 'Posting...' : '+ Post to Local Classifieds'}
+                    {savingProd ? 'Posting...' : '+ Post to Local Market'}
                   </button>
                 </form>
               )}
             </div>
 
-            <div className="lg:col-span-7 bg-white rounded-3xl border border-slate-200 p-6 shadow-sm space-y-4">
-              <h3 className="text-base font-black text-slate-900">Your Local Classifieds ({myProducts.length})</h3>
+            <div className="lg:col-span-7 bg-white rounded-3xl border border-slate-200 p-4 sm:p-6 shadow-sm space-y-4">
+              <h3 className="text-base font-black text-slate-900">Your Local Market ({myProducts.length})</h3>
               {myProducts.length === 0 ? (
                 <p className="text-xs text-slate-500 py-8 text-center">No products posted yet.</p>
               ) : (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {myProducts.map((p) => (
-                    <div key={p.id} className="p-3.5 rounded-2xl border border-slate-200 flex items-center justify-between gap-3">
+                  {myProducts.map((p) => {
+                    const isSold = p.status === 'sold';
+                    return (
+                    <div key={p.id} className="p-3.5 rounded-2xl border border-slate-200 flex flex-col justify-between gap-3">
                       <div className="min-w-0">
-                        <p className="font-bold text-sm text-slate-900 truncate">{p.title_en}</p>
-                        <p className="text-xs font-black text-emerald-700">{p.price}</p>
-                        <p className="text-[11px] text-slate-400">{p.category}</p>
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="font-bold text-sm text-slate-900 truncate">{p.title_en}</p>
+                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${isSold ? 'bg-slate-100 text-slate-500' : 'bg-emerald-50 text-emerald-700'}`}>
+                            {isSold ? 'SOLD' : 'ACTIVE'}
+                          </span>
+                        </div>
+                        <p className="text-xs font-black text-emerald-700 mt-0.5">{p.price}</p>
+                        <p className="text-[11px] text-slate-400 truncate">{p.category}</p>
                       </div>
-                      <button
-                        onClick={() => handleDeleteBazaarProduct(p.id)}
-                        className="p-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 shrink-0 cursor-pointer"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
+                      <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            try {
+                              const nextStatus = isSold ? 'active' : 'sold';
+                              await updateDoc(doc(db, 'marketplace', p.id), { status: nextStatus });
+                              setMyProducts((prev) => prev.map((x) => (x.id === p.id ? { ...x, status: nextStatus } : x)));
+                            } catch {
+                              alert('Failed to update product status.');
+                            }
+                          }}
+                          className={`flex-1 sm:flex-none px-3 py-2 rounded-xl text-xs font-bold cursor-pointer ${
+                            isSold ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100' : 'bg-amber-50 text-amber-700 hover:bg-amber-100'
+                          }`}
+                        >
+                          {isSold ? 'Activate' : 'Mark Sold'}
+                        </button>
+                        <button
+                          onClick={() => handleDeleteBazaarProduct(p.id)}
+                          className="p-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 cursor-pointer"
+                          title="Delete Product"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
                     </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </div>
@@ -1456,8 +1581,29 @@ export default function BusinessDashboardPage() {
 
         {/* Tab 4: Plan & Verification */}
         {activeTab === 'plan' && (
-          <div className="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-sm space-y-6">
-            <h2 className="text-lg font-black text-slate-900">Listing Plan & Verification Badge</h2>
+          <div className="bg-white rounded-3xl border border-slate-200 p-4 sm:p-8 shadow-sm space-y-5 sm:space-y-6">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-lg font-black text-slate-900">Listing Plan &amp; Verification Badge</h2>
+              {selectedBiz?.planExpiresAt && (
+                <span className={`px-3 py-1 rounded-xl text-xs font-bold border ${
+                  isBizExpired ? 'bg-rose-50 text-rose-700 border-rose-200' : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                }`}>
+                  {isBizExpired ? `Expired on ${formatPlanExpiryDisplay(selectedBiz.planExpiresAt)}` : `Valid till ${formatPlanExpiryDisplay(selectedBiz.planExpiresAt)}`}
+                </span>
+              )}
+            </div>
+
+            {isBizExpired && (
+              <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-xs text-rose-900">
+                <strong className="font-black">Plan Expired:</strong> Your previous paid plan has expired. Renew below to restore your Verified badge, WhatsApp button, and Inquiry log.
+              </div>
+            )}
+
+            {selectedBiz?.paymentStatus === 'unpaid' && (
+              <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-900">
+                <strong className="font-black">Listing Pending Activation:</strong> Complete your plan checkout below or contact Kurnool One support to activate your paid tier.
+              </div>
+            )}
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               {[
@@ -1466,20 +1612,20 @@ export default function BusinessDashboardPage() {
                   name: 'Free Basic',
                   price: '₹0',
                   desc: 'Basic store listing on Kurnool One directory (Call-only)',
-                  active: !isBizPaidActive,
+                  active: !isBizPaidActive && !isBizExpired,
                 },
                 {
                   id: 'biz_standard' as const,
                   name: 'Standard',
                   price: '₹399 / 6mo',
-                  desc: 'Blue Tick badge, WhatsApp, Live Leads, Offers & 15 Local Classifieds',
+                  desc: 'Blue Tick badge, WhatsApp, Live Leads, 3 Offers & 15 Local Market items',
                   active: isBizPaidActive && !isBizFeatured,
                 },
                 {
                   id: 'biz_premium' as const,
                   name: 'Featured',
                   price: '₹999 / yr',
-                  desc: 'Top #1 Homepage spotlight, Unlimited Offers & 50 Local Classifieds',
+                  desc: 'Top #1 Homepage spotlight, Unlimited Offers & 50 Local Market items',
                   active: isBizFeatured,
                 },
               ].map((tier) => (
@@ -1542,13 +1688,15 @@ export default function BusinessDashboardPage() {
               ))}
             </div>
 
-            <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center gap-3">
-              <ShieldCheck className="w-5 h-5 text-emerald-600 shrink-0" />
-              <div className="text-xs text-emerald-900">
-                <span className="font-bold">Business Priority Badge: </span>
-                Your store receives an official blue tick badge, verifying your location and identity to customers.
+            {isBizPaidActive && (
+              <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-start gap-3">
+                <ShieldCheck className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
+                <div className="text-xs text-emerald-900">
+                  <span className="font-bold">Business Priority Badge Active: </span>
+                  Your store displays an official verified badge on Kurnool One, building customer trust.
+                </div>
               </div>
-            </div>
+            )}
             <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
               <div className="text-xs text-rose-900">
                 <span className="font-bold">Danger Zone: </span>
@@ -1556,7 +1704,7 @@ export default function BusinessDashboardPage() {
               </div>
               <button
                 onClick={handleDeleteBusinessListing}
-                className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs shrink-0 cursor-pointer flex items-center gap-1.5"
+                className="w-full sm:w-auto justify-center px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs shrink-0 cursor-pointer flex items-center gap-1.5"
               >
                 <Trash2 className="w-3.5 h-3.5" />
                 <span>Delete Business</span>

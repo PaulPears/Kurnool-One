@@ -161,7 +161,7 @@ export default async function BusinessDetailPage({ params }: PageProps) {
             <ArrowLeft className="w-4 h-4" />
             <span>Back to Businesses</span>
           </Link>
-          <span className="text-xs text-slate-500 font-semibold">Kurnool One Business Profile</span>
+          <span className="hidden sm:inline text-xs text-slate-500 font-semibold">Kurnool One Business Profile</span>
         </div>
 
         {/* Cover Photo & Header */}
@@ -212,26 +212,30 @@ export default async function BusinessDetailPage({ params }: PageProps) {
 
           {/* Action Bar */}
           <div className="p-6 border-b border-slate-100 bg-slate-50/70 flex flex-wrap items-center justify-between gap-4 overflow-hidden">
-            <div className="flex items-center gap-2 text-amber-500 flex-wrap">
-              <div className="flex items-center gap-0.5">
-                {[1, 2, 3, 4, 5].map((s) => (
-                  <Star
-                    key={s}
-                    className={`w-5 h-5 ${
-                      s <= filledStars
-                        ? 'fill-amber-400 text-amber-400'
-                        : 'text-slate-300 fill-slate-100'
-                    }`}
-                  />
-                ))}
+            {ratingCount > 0 ? (
+              <div className="flex items-center gap-2 text-amber-500 flex-wrap">
+                <div className="flex items-center gap-0.5">
+                  {[1, 2, 3, 4, 5].map((s) => (
+                    <Star
+                      key={s}
+                      className={`w-5 h-5 ${
+                        s <= filledStars
+                          ? 'fill-amber-400 text-amber-400'
+                          : 'text-slate-300 fill-slate-100'
+                      }`}
+                    />
+                  ))}
+                </div>
+                <span className="text-xl font-black text-slate-900">
+                  {ratingAvg.toFixed(1)}
+                </span>
+                <span className="text-sm text-slate-500">
+                  ({ratingCount} {ratingCount === 1 ? 'review' : 'reviews'})
+                </span>
               </div>
-              <span className="text-xl font-black text-slate-900">
-                {ratingCount > 0 ? ratingAvg.toFixed(1) : 'New'}
-              </span>
-              <span className="text-sm text-slate-500">
-                ({ratingCount} {ratingCount === 1 ? 'review' : 'reviews'})
-              </span>
-            </div>
+            ) : (
+              <div className="text-xs font-semibold text-slate-500">No reviews yet</div>
+            )}
 
             {/* Interactive & Tracked Action Buttons (matches App Free/Paid gating) */}
             <BusinessActionButtons

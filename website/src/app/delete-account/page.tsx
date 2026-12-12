@@ -125,7 +125,7 @@ export default function DeleteAccountPage() {
               <span>What happens when your account is deleted?</span>
             </p>
             <ul className="list-disc pl-5 space-y-1 text-amber-800">
-              <li>Your profile name, registered phone number, email, push notification tokens, citizen inquiry history, and uploaded listings (businesses, professional profiles, offers, Local Classifieds, To-Let posts) are permanently erased.</li>
+              <li>Your profile name, registered phone number, email, push notification tokens, citizen inquiry history, and uploaded listings (businesses, professional profiles, offers, Local Market listings, To-Let posts) are permanently erased.</li>
               <li><strong>Immediate erasure:</strong> Signed-in users using the in-app option or the signed-in button below have their Firebase Auth credentials and personal data purged immediately.</li>
               <li><strong>Unauthenticated web requests:</strong> Requests submitted via the form below undergo ownership verification and are permanently purged within <strong>7–30 days</strong> under the DPDP Act 2023.</li>
               <li><strong>Statutory retention exception:</strong> Digital listing payment invoices (if applicable) are retained solely as required by Indian tax and accounting laws.</li>
@@ -216,7 +216,7 @@ export default function DeleteAccountPage() {
                         key={t}
                         type="button"
                         onClick={() => setAccountType(t)}
-                        className={`py-2 px-3 rounded-xl text-xs font-bold border capitalize transition whitespace-nowrap ${
+                        className={`py-2 px-2 sm:px-3 rounded-xl text-[11px] sm:text-xs font-bold border capitalize transition whitespace-nowrap ${
                           accountType === t
                             ? 'bg-rose-50 border-rose-300 text-rose-800 shadow-sm'
                             : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'

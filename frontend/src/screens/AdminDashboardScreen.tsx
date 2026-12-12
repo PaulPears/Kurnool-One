@@ -45,20 +45,22 @@ export default function AdminDashboardScreen({ navigation }: any) {
         const snap = await getDocs(query(collection(db, 'businesses'), where('status', '==', 'pending_approval'), limit(50)));
         setData(snap.docs.map(d => ({ id: d.id, ...d.data() })));
       } else if (activeTab === 'promotions') {
-        const res = await fetchPendingPromotions();
-        setData(res);
+        const snap = await getDocs(query(collection(db, 'promotions'), limit(50)));
+        setData(snap.docs.map(d => ({ id: d.id, ...d.data() })));
       } else if (activeTab === 'posts') {
         const res = await fetchFeedPosts();
         setData(res);
       } else if (activeTab === 'reports') {
-        const res = await fetchReportedPosts();
-        setData(res);
+        const snap = await getDocs(query(collection(db, 'reports'), limit(50)));
+        setData(snap.docs.map(d => ({ id: d.id, ...d.data() })));
       } else if (activeTab === 'users') {
         const res = await fetchAllUsers();
         setData(res);
       } else if (activeTab === 'news') {
-        const res = await fetchNews();
-        setData(res);
+        const snap = await getDocs(query(collection(db, 'news'), limit(50)));
+        const items = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        items.sort((a: any, b: any) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+        setData(items);
       } else if (activeTab === 'marketplace') {
         const snap = await getDocs(query(collection(db, 'marketplace'), limit(50)));
         setData(snap.docs.map(d => ({ id: d.id, ...d.data() })));
@@ -79,7 +81,7 @@ export default function AdminDashboardScreen({ navigation }: any) {
     try {
       await updateDoc(doc(db, 'businesses', id), {
         status: action === 'approve' ? 'published' : 'suspended',
-        verificationBadge: action === 'approve' ? 'verified' : 'none',
+        verificationBadge: action === 'approve' ? 'verified_business' : 'none',
       });
       Alert.alert('Success', `Business ${action === 'approve' ? 'Approved & Published' : 'Rejected'}`);
       fetchData();
@@ -387,6 +389,7 @@ export default function AdminDashboardScreen({ navigation }: any) {
         content_te: undefined,
         category: newsCategory,
         source: newsSource,
+        status: 'published',
         publishedAt: new Date().toISOString().split('T')[0],
       });
       setShowAddNewsModal(false);
@@ -748,7 +751,7 @@ export default function AdminDashboardScreen({ navigation }: any) {
       )}
 
       {/* Modal for adding City News */}
-      <Modal visible={showAddNewsModal} animationType="slide" transparent>
+      <Modal visible={showAddNewsModal} animationType="slide" transparent statusBarTranslucent onRequestClose={() => setShowAddNewsModal(false)}>
         <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' }}>
           <View style={{ backgroundColor: '#FFFFFF', borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, maxHeight: '85%' }}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>

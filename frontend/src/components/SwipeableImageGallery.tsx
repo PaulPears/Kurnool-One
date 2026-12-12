@@ -48,7 +48,7 @@ export default function SwipeableImageGallery({
   if (!visible || uniquePhotos.length === 0) return null;
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+    <Modal visible={visible} transparent statusBarTranslucent animationType="fade" onRequestClose={onClose}>
       <StatusBar barStyle="light-content" backgroundColor="#000000" />
       <View style={styles.container}>
         {/* Top Bar */}

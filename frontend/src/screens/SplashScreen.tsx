@@ -49,8 +49,8 @@ export default function SplashScreen({ navigation }: any) {
           navigation.replace('Main');
           return;
         }
-        // Clear any stale local user cache if Firebase Auth has no active session
-        await AsyncStorage.multiRemove(['user', 'token', 'auth_role']).catch(() => {});
+        // Clear any stale local user cache (including saved lead contact) if Firebase Auth has no active session
+        await AsyncStorage.multiRemove(['user', 'token', 'auth_role', '@kurnool_lead_user']).catch(() => {});
         navigation.replace('MobileFirebaseLogin');
       } catch {
         navigation.replace('MobileFirebaseLogin');

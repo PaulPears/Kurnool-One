@@ -51,11 +51,11 @@ export default function DisclaimerPage() {
             </p>
           </section>
 
-          {/* 3. Free Local Classifieds & To-Let Board */}
+          {/* 3. Free Local Market & To-Let Board */}
           <section className="space-y-3">
-            <h2 className="text-base font-bold text-slate-900">3. Free Local Classifieds &amp; To-Let Board</h2>
+            <h2 className="text-base font-bold text-slate-900">3. Free Local Market &amp; To-Let Board</h2>
             <p className="text-xs text-slate-600 leading-relaxed">
-              The Kurnool One Local Classifieds and To-Let Board are free community boards. Kurnool One does not sell listed items, hold deposits or item prices, or charge brokerage. Residents are advised to meet in person, inspect items or properties directly, and settle any transactions independently.
+              The Kurnool One Local Market and To-Let Board are free community boards. Kurnool One does not sell listed items, hold deposits or item prices, or charge brokerage. Residents are advised to meet in person, inspect items or properties directly, and settle any transactions independently.
             </p>
           </section>
 

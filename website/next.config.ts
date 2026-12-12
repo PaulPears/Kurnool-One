@@ -18,6 +18,21 @@ const nextConfig: NextConfig = {
       },
     ],
   },
+  async redirects() {
+    return [
+      {
+        source: '/:path*',
+        has: [
+          {
+            type: 'host',
+            value: 'www.kurnoolone.com',
+          },
+        ],
+        destination: 'https://kurnoolone.com/:path*',
+        permanent: true,
+      },
+    ];
+  },
   async headers() {
     return [
       {

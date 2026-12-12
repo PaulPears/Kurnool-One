@@ -513,7 +513,7 @@ export default function OffersScreen({ route, navigation }: any) {
         imageUrl: uploaded[0] || '',
         status: 'active',
       });
-      Alert.alert('Success! 🛍️', 'Your item is now live on Local Classifieds!');
+      Alert.alert('Success! 🛍️', 'Your item is now live on Local Market!');
       setPostModalVisible(false);
       setPostTitle('');
       setPostPrice('');
@@ -564,16 +564,16 @@ export default function OffersScreen({ route, navigation }: any) {
           </TouchableOpacity>
           <View style={{ flex: 1 }}>
             <Text style={styles.headerTitle}>
-              {language === 'en' ? 'Local Offers & Classifieds' : 'స్థానిక ఆఫర్లు & క్లాసిఫైడ్స్'}
+              {language === 'en' ? 'Local Offers & Local Market' : 'స్థానిక ఆఫర్లు & లోకల్ మార్కెట్'}
             </Text>
             <Text style={styles.headerSub}>
-              {language === 'en' ? 'Local business offers and free resident classifieds (Kurnool One does not sell items or handle payments)' : 'స్థానిక వ్యాపార ఆఫర్లు మరియు ఉచిత స్థానిక క్లాసిఫైడ్స్'}
+              {language === 'en' ? 'Local business offers and free Local Market listings (Kurnool One does not sell items or handle payments)' : 'స్థానిక వ్యాపార ఆఫర్లు మరియు ఉచిత లోకల్ మార్కెట్'}
             </Text>
           </View>
         </View>
       </View>
 
-      {/* Mode Tabs (Hot Deals & Offers, Kurnool Bazaar) */}
+      {/* Mode Tabs (Hot Deals & Offers, Local Market) */}
       <View style={styles.tabContainer}>
         <TouchableOpacity
           onPress={() => setActiveTab('offers')}
@@ -591,7 +591,7 @@ export default function OffersScreen({ route, navigation }: any) {
         >
           <Ionicons name="cart" size={16} color={activeTab === 'marketplace' ? '#059669' : '#6B7280'} />
           <Text style={[styles.tabText, activeTab === 'marketplace' && { color: '#059669', fontWeight: '800' }]}>
-            {language === 'en' ? 'Local Classifieds' : 'స్థానిక క్లాసిఫైడ్స్'}
+            {language === 'en' ? 'Local Market' : 'లోకల్ మార్కెట్'}
           </Text>
         </TouchableOpacity>
       </View>
@@ -619,7 +619,7 @@ export default function OffersScreen({ route, navigation }: any) {
 
       {activeTab === 'marketplace' && (
         <View style={{ backgroundColor: '#FFFFFF', borderBottomWidth: 1, borderBottomColor: '#F1F5F9' }}>
-          {/* Compact Kurnool Bazaar Search Bar */}
+          {/* Compact Local Market Search Bar */}
           <View style={{ paddingHorizontal: 12, paddingTop: 6 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: '#F8FAFC', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 5, borderWidth: 1, borderColor: '#E2E8F0' }}>
               <Ionicons name="search" size={16} color="#64748B" />
@@ -1023,8 +1023,8 @@ export default function OffersScreen({ route, navigation }: any) {
                     : 'వ్యాపార ఆఫర్లు · దుకాణ నిబంధనలు వర్తిస్తాయి'))
                 : (language === 'en'
                   ? (disclaimerExpanded
-                    ? 'Local Classifieds Safety: Free local classifieds. Inspect items in person before paying. Kurnool One does not sell items or handle payments.'
-                    : 'Local Classifieds · Inspect in person · Free board')
+                    ? 'Local Market Safety: Free Local Market board. Inspect items in person before paying. Kurnool One does not sell items or handle payments.'
+                    : 'Local Market · Inspect in person · Free board')
                   : (disclaimerExpanded
                     ? 'కర్నూలు బజార్ భద్రత: వస్తువును నేరుగా పరిశీలించిన తర్వాతే చెల్లించండి. తెలియని వ్యక్తులకు ముందస్తు యూపీఐ చెల్లింపులు చేయవద్దు.'
                     : 'కర్నూలు బజార్ · ముందస్తు యూపీఐ వద్దు · పరిశీలించి కొనండి'))
@@ -1042,7 +1042,7 @@ export default function OffersScreen({ route, navigation }: any) {
 
       {/* Deal Details Modal */}
       <Modal
-        visible={!!selectedDeal}
+        visible={!!selectedDeal && !viewerVisible && !reportingTarget}
         animationType="slide"
         onRequestClose={closeDealModal}
       >
@@ -1239,7 +1239,7 @@ export default function OffersScreen({ route, navigation }: any) {
 
       {/* Marketplace Item Details Modal */}
       <Modal
-        visible={!!selectedMarketItem}
+        visible={!!selectedMarketItem && !viewerVisible && !reportingTarget}
         animationType="slide"
         onRequestClose={closeMarketModal}
       >
@@ -1469,7 +1469,7 @@ export default function OffersScreen({ route, navigation }: any) {
                 {language === 'en' ? 'Sell an Item' : 'వస్తువును అమ్మండి'}
               </Text>
               <Text style={styles.postModalSub}>
-                {language === 'en' ? 'Post item in Local Classifieds' : 'స్థానిక క్లాసిఫైడ్స్‌లో పోస్ట్ చేయండి'}
+                {language === 'en' ? 'Post item in Local Market' : 'లోకల్ మార్కెట్‌లో పోస్ట్ చేయండి'}
               </Text>
             </View>
             <TouchableOpacity
@@ -1657,6 +1657,7 @@ export default function OffersScreen({ route, navigation }: any) {
       <Modal
         visible={viewerVisible}
         transparent
+        statusBarTranslucent
         animationType="fade"
         onRequestClose={() => {
           setViewerVisible(false);

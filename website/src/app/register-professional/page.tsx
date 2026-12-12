@@ -24,6 +24,7 @@ import {
   PROFESSIONAL_CATEGORIES,
   PROFESSIONAL_PRICING_PLANS,
   registerProfessional,
+  updateProfessionalProfile,
   uploadProfessionalAvatar,
   checkPhoneRoleExclusivity,
   registerPhoneRole,
@@ -245,6 +246,14 @@ export default function RegisterProfessionalPage() {
 
       // Free plan completes immediately without payment gateway
       if (selectedPlanId === 'pro_free') {
+        if (docId) {
+          await updateProfessionalProfile(docId, {
+            status: 'active',
+            paymentStatus: 'free',
+            planId: 'free',
+            tier: 'free',
+          } as any);
+        }
         setPaymentDetails({
           planName: activePlan.name,
           amount: 0,
@@ -830,7 +839,7 @@ export default function RegisterProfessionalPage() {
           <button
             type="submit"
             disabled={loading}
-            className="w-full sm:w-auto bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 active:scale-95 text-white font-black text-sm px-8 py-3.5 rounded-2xl shadow-lg shadow-blue-500/20 transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 whitespace-nowrap"
+            className="w-full sm:w-auto bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 active:scale-95 text-white font-black text-sm px-5 sm:px-8 py-3.5 rounded-2xl shadow-lg shadow-blue-500/20 transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
           >
             {loading ? (
               <>

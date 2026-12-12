@@ -199,24 +199,32 @@ export default async function ProfessionalDetailPage({ params }: PageProps) {
             </div>
 
             {/* Rating & Experience */}
-            <div className="flex flex-wrap items-center justify-center gap-2.5 text-xs sm:text-sm text-slate-600">
-              <div className="inline-flex items-center gap-1 font-bold text-amber-500 bg-amber-50 px-2.5 py-1 rounded-lg border border-amber-200">
-                <Star className="w-4 h-4 fill-amber-500 text-amber-500" />
-                <span className="text-slate-900">
-                  {ratingCount > 0 ? ratingAvg.toFixed(1) : 'New'}
-                </span>
-                <span className="text-slate-500 font-medium">
-                  ({ratingCount} {ratingCount === 1 ? 'rating' : 'ratings'})
-                </span>
-              </div>
+            {(ratingCount > 0 || Number(pro.experienceYears || 0) > 0) && (
+              <div className="flex flex-wrap items-center justify-center gap-2.5 text-xs sm:text-sm text-slate-600">
+                {ratingCount > 0 && (
+                  <div className="inline-flex items-center gap-1 font-bold text-amber-500 bg-amber-50 px-2.5 py-1 rounded-lg border border-amber-200">
+                    <Star className="w-4 h-4 fill-amber-500 text-amber-500" />
+                    <span className="text-slate-900">
+                      {ratingAvg.toFixed(1)}
+                    </span>
+                    <span className="text-slate-500 font-medium">
+                      ({ratingCount} {ratingCount === 1 ? 'rating' : 'ratings'})
+                    </span>
+                  </div>
+                )}
 
-              <span className="text-slate-300">•</span>
+                {ratingCount > 0 && Number(pro.experienceYears || 0) > 0 && (
+                  <span className="text-slate-300">•</span>
+                )}
 
-              <div className="inline-flex items-center gap-1.5 font-bold text-slate-700">
-                <Award className="w-4 h-4 text-blue-600" />
-                <span>{pro.experienceYears != null ? pro.experienceYears : 2}+ Years Experience</span>
+                {Number(pro.experienceYears || 0) > 0 && (
+                  <div className="inline-flex items-center gap-1.5 font-bold text-slate-700">
+                    <Award className="w-4 h-4 text-blue-600" />
+                    <span>{pro.experienceYears}+ Years Experience</span>
+                  </div>
+                )}
               </div>
-            </div>
+            )}
           </div>
 
           {/* Owner Manage Banner (Visible only to logged-in owner) */}
@@ -242,36 +250,40 @@ export default async function ProfessionalDetailPage({ params }: PageProps) {
         </div>
 
         {/* ─── 2. SERVICE CHARGES & RATES ─── */}
-        <div className="bg-white rounded-3xl border border-slate-200/80 shadow-sm p-6 sm:p-8 space-y-4">
-          <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
-            <Sparkles className="w-5 h-5 text-amber-500" />
-            <span>Service Charges</span>
-          </h2>
+        {(pro.visitingCharges || pro.hourlyRate) && (
+          <div className="bg-white rounded-3xl border border-slate-200/80 shadow-sm p-6 sm:p-8 space-y-4">
+            <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
+              <Sparkles className="w-5 h-5 text-amber-500" />
+              <span>Service Charges</span>
+            </h2>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="bg-slate-50 rounded-2xl p-4 border border-slate-200 flex items-center justify-between">
-              <div>
-                <p className="text-xs font-semibold text-slate-500">Visiting / Inspection Charges</p>
-                <p className="text-xs text-slate-400 mt-0.5">Payable upon arrival & diagnosis</p>
-              </div>
-              <span className="text-xl font-black text-emerald-700">
-                {pro.visitingCharges || '₹150'}
-              </span>
-            </div>
-
-            {pro.hourlyRate && (
-              <div className="bg-slate-50 rounded-2xl p-4 border border-slate-200 flex items-center justify-between">
-                <div>
-                  <p className="text-xs font-semibold text-slate-500">Standard Rate</p>
-                  <p className="text-xs text-slate-400 mt-0.5">Base labor / hourly charge</p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {pro.visitingCharges && (
+                <div className="bg-slate-50 rounded-2xl p-4 border border-slate-200 flex items-center justify-between">
+                  <div>
+                    <p className="text-xs font-semibold text-slate-500">Visiting / Inspection Charges</p>
+                    <p className="text-xs text-slate-400 mt-0.5">Payable upon arrival & diagnosis</p>
+                  </div>
+                  <span className="text-xl font-black text-emerald-700">
+                    {pro.visitingCharges}
+                  </span>
                 </div>
-                <span className="text-xl font-black text-blue-700">
-                  {pro.hourlyRate}
-                </span>
-              </div>
-            )}
+              )}
+
+              {pro.hourlyRate && (
+                <div className="bg-slate-50 rounded-2xl p-4 border border-slate-200 flex items-center justify-between">
+                  <div>
+                    <p className="text-xs font-semibold text-slate-500">Standard Rate</p>
+                    <p className="text-xs text-slate-400 mt-0.5">Base labor / hourly charge</p>
+                  </div>
+                  <span className="text-xl font-black text-blue-700">
+                    {pro.hourlyRate}
+                  </span>
+                </div>
+              )}
+            </div>
           </div>
-        </div>
+        )}
 
         {/* ─── 3. SERVICE LOCATIONS COVERED ─── */}
         <div className="bg-white rounded-3xl border border-slate-200/80 shadow-sm p-6 sm:p-8 space-y-4">
