@@ -23,6 +23,7 @@ export default function AdminDashboardScreen({ navigation }: any) {
   const [loading, setLoading]     = useState(true);
   const [stats, setStats]         = useState<any>(null);
   const [data, setData]           = useState<any[]>([]);
+  const [roleModalUser, setRoleModalUser] = useState<any>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [currentUserRole, setCurrentUserRole] = useState('user');
 
@@ -52,7 +53,11 @@ export default function AdminDashboardScreen({ navigation }: any) {
         setData(res);
       } else if (activeTab === 'reports') {
         const snap = await getDocs(query(collection(db, 'reports'), limit(50)));
-        setData(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+        const items = snap.docs
+          .map(d => ({ id: d.id, ...d.data() } as any))
+          .filter(r => r.status !== 'dismissed' && r.status !== 'resolved')
+          .sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+        setData(items);
       } else if (activeTab === 'users') {
         const res = await fetchAllUsers();
         setData(res);
@@ -92,7 +97,9 @@ export default function AdminDashboardScreen({ navigation }: any) {
 
   const handlePromotion = async (id: string, status: 'approved' | 'rejected') => {
     try {
-      await updatePostStatus(id, status);
+      await updateDoc(doc(db, 'promotions', id), {
+        status: status === 'approved' ? 'active' : 'rejected',
+      });
       Alert.alert('Success', `Promotion ${status}`);
       fetchData();
     } catch { Alert.alert('Error', 'Action failed'); }
@@ -208,11 +215,33 @@ export default function AdminDashboardScreen({ navigation }: any) {
 
   const handleDismissReport = async (id: string) => {
     try {
-      await dismissPostReports(id);
+      await updateDoc(doc(db, 'reports', id), { status: 'dismissed' });
       fetchData();
     } catch {
-      Alert.alert('Error', 'Failed to dismiss reports');
+      Alert.alert('Error', 'Failed to dismiss report');
     }
+  };
+
+  const handleDeleteReportedItem = (item: any) => {
+    Alert.alert('Delete Reported Item', 'Remove the reported content and resolve this report?', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Delete',
+        style: 'destructive',
+        onPress: async () => {
+          try {
+            const targetCol = item.targetCollection || (item.targetType === 'business' ? 'businesses' : item.targetType === 'professional' ? 'professionals' : 'posts');
+            if (item.targetId && targetCol) {
+              await deleteDoc(doc(db, targetCol, item.targetId)).catch(() => {});
+            }
+            await updateDoc(doc(db, 'reports', item.id), { status: 'resolved' });
+            fetchData();
+          } catch {
+            Alert.alert('Error', 'Failed to resolve report');
+          }
+        },
+      },
+    ]);
   };
 
   const renderReports = () => (
@@ -223,16 +252,18 @@ export default function AdminDashboardScreen({ navigation }: any) {
       renderItem={({ item }) => (
         <View className="bg-white p-4 rounded-3xl mb-4 shadow-sm border border-gray-100">
           <View className="flex-row justify-between items-center mb-2">
-            <Text className="font-bold text-lg flex-1 mr-2 text-red-600" numberOfLines={1}>Reported Post</Text>
+            <Text className="font-bold text-lg flex-1 mr-2 text-red-600" numberOfLines={1}>
+              {item.targetTitle || item.targetName || item.title_en || 'Reported Item'}
+            </Text>
             <View className="bg-red-100 px-3 py-1 rounded-full">
-              <Text className="text-red-700 text-[10px] font-bold uppercase">{item.reportCount || 1} Reports</Text>
+              <Text className="text-red-700 text-[10px] font-bold uppercase">{item.reason || item.status || 'Report'}</Text>
             </View>
           </View>
-          <Text className="text-gray-900 text-sm mb-1 font-bold" numberOfLines={1}>{item.title_en || 'Media Post'}</Text>
-          <Text className="text-gray-500 text-xs mb-4" numberOfLines={2}>{item.content_en || 'No text content'}</Text>
+          <Text className="text-gray-900 text-sm mb-1 font-bold" numberOfLines={1}>{item.reportType || item.itemType || item.targetType || 'Listing'}</Text>
+          <Text className="text-gray-500 text-xs mb-4" numberOfLines={2}>{item.details || item.content_en || 'No additional details'}</Text>
           <View className="flex-row gap-3">
-            <TouchableOpacity onPress={() => handleDeletePost(item.id)} className="flex-1 bg-red-500 py-3 rounded-2xl items-center">
-              <Text className="text-white font-bold">Delete Post</Text>
+            <TouchableOpacity onPress={() => handleDeleteReportedItem(item)} className="flex-1 bg-red-500 py-3 rounded-2xl items-center">
+              <Text className="text-white font-bold">Delete Target</Text>
             </TouchableOpacity>
             <TouchableOpacity onPress={() => handleDismissReport(item.id)} className="flex-1 bg-gray-100 py-3 rounded-2xl items-center border border-gray-200">
               <Text className="text-gray-800 font-bold">Dismiss</Text>
@@ -240,7 +271,7 @@ export default function AdminDashboardScreen({ navigation }: any) {
           </View>
         </View>
       )}
-      ListEmptyComponent={<Text className="text-center mt-20 text-gray-400">No reported posts</Text>}
+      ListEmptyComponent={<Text className="text-center mt-20 text-gray-400">No open reports</Text>}
     />
   );
 
@@ -286,85 +317,25 @@ export default function AdminDashboardScreen({ navigation }: any) {
   };
 
   const handleGrantRole = (user: any) => {
-    Alert.alert(
-      `Role Access: ${user.name || 'User'}`,
-      `Current Role: ${user.role || 'user'}\nSelect new account role:`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Citizen (Reset to User)',
-          onPress: async () => {
-            try {
-              await grantRoleWithAudit(
-                user.id,
-                'user',
-                auth.currentUser?.uid || 'admin',
-                auth.currentUser?.email || '',
-                'Reset to Citizen'
-              );
-              Alert.alert('Success', 'User set to Citizen');
-              fetchData();
-            } catch (e: any) {
-              Alert.alert('Error', e.message || 'Failed to update role');
-            }
-          },
-        },
-        {
-          text: '🏢 Business Merchant',
-          onPress: async () => {
-            try {
-              await grantRoleWithAudit(
-                user.id,
-                'business',
-                auth.currentUser?.uid || 'admin',
-                auth.currentUser?.email || '',
-                'Admin granted Business Merchant access'
-              );
-              Alert.alert('Success', 'Business access granted to user');
-              fetchData();
-            } catch (e: any) {
-              Alert.alert('Error', e.message || 'Failed to grant business access');
-            }
-          },
-        },
-        {
-          text: '🛠️ Service Professional',
-          onPress: async () => {
-            try {
-              await grantRoleWithAudit(
-                user.id,
-                'professional',
-                auth.currentUser?.uid || 'admin',
-                auth.currentUser?.email || '',
-                'Admin granted Professional access'
-              );
-              Alert.alert('Success', 'Professional access granted to user');
-              fetchData();
-            } catch (e: any) {
-              Alert.alert('Error', e.message || 'Failed to grant professional access');
-            }
-          },
-        },
-        ...(currentUserRole === 'super_admin' ? [{
-          text: '👑 Admin Role',
-          onPress: async () => {
-            try {
-              await grantRoleWithAudit(
-                user.id,
-                'admin',
-                auth.currentUser?.uid || 'admin',
-                auth.currentUser?.email || '',
-                'Super Admin elevated user to Admin'
-              );
-              Alert.alert('Success', 'Admin privileges granted');
-              fetchData();
-            } catch (e: any) {
-              Alert.alert('Error', e.message || 'Failed to elevate to admin');
-            }
-          },
-        }] : []),
-      ]
-    );
+    setRoleModalUser(user);
+  };
+
+  const applyRoleGrant = async (newRole: 'user' | 'business' | 'professional' | 'admin', note: string) => {
+    if (!roleModalUser) return;
+    try {
+      await grantRoleWithAudit(
+        roleModalUser.id,
+        newRole,
+        auth.currentUser?.uid || 'admin',
+        auth.currentUser?.email || '',
+        note
+      );
+      setRoleModalUser(null);
+      Alert.alert('Success', `Role updated to ${newRole}`);
+      fetchData();
+    } catch (e: any) {
+      Alert.alert('Error', e.message || 'Failed to update role');
+    }
   };
 
   const [showAddNewsModal, setShowAddNewsModal] = useState(false);
@@ -493,11 +464,34 @@ export default function AdminDashboardScreen({ navigation }: any) {
                 <Ionicons name="trash-outline" size={18} color="#EF4444" />
               </TouchableOpacity>
             </View>
-            <Text style={{ fontSize: 12, color: '#6B7280', marginTop: 6 }} numberOfLines={2}>{item.content_en}</Text>
+            <Text style={{ fontSize: 12, color: '#6B7280', marginTop: 6 }} numberOfLines={2}>{item.content_en || item.summary_en || ''}</Text>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 10 }}>
-              <Text style={{ fontSize: 10, color: '#2563EB', fontWeight: '700' }}>🏷️ {item.category || 'General'}</Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <Text style={{ fontSize: 10, color: '#2563EB', fontWeight: '700' }}>🏷️ {item.category || 'General'}</Text>
+                <View style={{ backgroundColor: item.status === 'pending_approval' ? '#FEF3C7' : '#DCFCE7', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6 }}>
+                  <Text style={{ fontSize: 9, fontWeight: '800', color: item.status === 'pending_approval' ? '#B45309' : '#15803D' }}>
+                    {item.status === 'pending_approval' ? 'PENDING' : 'PUBLISHED'}
+                  </Text>
+                </View>
+              </View>
               <Text style={{ fontSize: 10, color: '#9CA3AF' }}>📅 {item.publishedAt}</Text>
             </View>
+            {item.status === 'pending_approval' && (
+              <TouchableOpacity
+                onPress={async () => {
+                  try {
+                    await updateDoc(doc(db, 'news', item.id), { status: 'published' });
+                    Alert.alert('Approved', 'City Update is now published live!');
+                    fetchData();
+                  } catch (e: any) {
+                    Alert.alert('Error', e?.message || 'Failed to approve update');
+                  }
+                }}
+                style={{ marginTop: 10, backgroundColor: '#16A34A', paddingVertical: 8, borderRadius: 10, alignItems: 'center' }}
+              >
+                <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 12 }}>Approve & Publish</Text>
+              </TouchableOpacity>
+            )}
           </View>
         )}
         ListEmptyComponent={<Text style={{ textAlign: 'center', marginTop: 40, color: '#9CA3AF' }}>No news articles found</Text>}
@@ -816,6 +810,57 @@ export default function AdminDashboardScreen({ navigation }: any) {
                 )}
               </TouchableOpacity>
             </ScrollView>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Role Grant Modal (avoids Android 3-button Alert.alert truncation) */}
+      <Modal
+        visible={Boolean(roleModalUser)}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setRoleModalUser(null)}
+      >
+        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', justifyContent: 'center', padding: 20 }}>
+          <View style={{ backgroundColor: '#FFFFFF', borderRadius: 20, padding: 20 }}>
+            <Text style={{ fontSize: 16, fontWeight: '800', color: '#111827', marginBottom: 4 }}>
+              Role Access: {roleModalUser?.name || 'User'}
+            </Text>
+            <Text style={{ fontSize: 12, color: '#6B7280', marginBottom: 16 }}>
+              Current Role: {roleModalUser?.role || 'user'}
+            </Text>
+            <TouchableOpacity
+              onPress={() => applyRoleGrant('user', 'Reset to Citizen')}
+              style={{ backgroundColor: '#F3F4F6', paddingVertical: 12, borderRadius: 12, alignItems: 'center', marginBottom: 8 }}
+            >
+              <Text style={{ fontWeight: '700', color: '#1F2937' }}>Citizen (Reset to User)</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={() => applyRoleGrant('business', 'Admin granted Business Merchant access')}
+              style={{ backgroundColor: '#DBEAFE', paddingVertical: 12, borderRadius: 12, alignItems: 'center', marginBottom: 8 }}
+            >
+              <Text style={{ fontWeight: '700', color: '#1D4ED8' }}>Business Merchant</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={() => applyRoleGrant('professional', 'Admin granted Professional access')}
+              style={{ backgroundColor: '#D1FAE5', paddingVertical: 12, borderRadius: 12, alignItems: 'center', marginBottom: 8 }}
+            >
+              <Text style={{ fontWeight: '700', color: '#047857' }}>Service Professional</Text>
+            </TouchableOpacity>
+            {currentUserRole === 'super_admin' && (
+              <TouchableOpacity
+                onPress={() => applyRoleGrant('admin', 'Super Admin elevated user to Admin')}
+                style={{ backgroundColor: '#FEF3C7', paddingVertical: 12, borderRadius: 12, alignItems: 'center', marginBottom: 8 }}
+              >
+                <Text style={{ fontWeight: '700', color: '#B45309' }}>Admin Role</Text>
+              </TouchableOpacity>
+            )}
+            <TouchableOpacity
+              onPress={() => setRoleModalUser(null)}
+              style={{ paddingVertical: 10, alignItems: 'center', marginTop: 4 }}
+            >
+              <Text style={{ fontWeight: '700', color: '#6B7280' }}>Cancel</Text>
+            </TouchableOpacity>
           </View>
         </View>
       </Modal>

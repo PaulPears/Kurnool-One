@@ -16,6 +16,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { GoogleSignin } from '@react-native-google-signin/google-signin';
 import * as Application from 'expo-application';
 import { auth } from '../config/firebase';
 import { useLanguage } from '../context/LanguageContext';
@@ -70,7 +71,8 @@ export default function SettingsScreen({ navigation }: any) {
           onPress: async () => {
             try {
               await auth.signOut();
-              await AsyncStorage.multiRemove(['user', 'token', 'auth_role']);
+              try { await GoogleSignin.signOut(); } catch {}
+              await AsyncStorage.multiRemove(['user', 'token', 'auth_role', '@kurnool_lead_user']);
               navigation.reset({
                 index: 0,
                 routes: [{ name: 'MobileFirebaseLogin' }],

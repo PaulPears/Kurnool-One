@@ -82,7 +82,7 @@ export default async function ProfessionalDetailPage({ params }: PageProps) {
   const { id } = await params;
   const pro = await getCachedProfessional(id);
 
-  if (!pro) {
+  if (!pro || pro.status === 'suspended') {
     notFound();
   }
 
@@ -170,7 +170,7 @@ export default async function ProfessionalDetailPage({ params }: PageProps) {
                 </div>
               ) : (
                 <div className="w-24 h-24 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center font-black text-4xl shadow-sm ring-4 ring-blue-100">
-                  {pro.fullName.charAt(0)}
+                  {(pro.fullName || 'P').charAt(0)}
                 </div>
               )}
             </div>
@@ -388,7 +388,6 @@ export default async function ProfessionalDetailPage({ params }: PageProps) {
         {(pro.instagramUrl ||
           pro.youtubeUrl ||
           pro.linkedinUrl ||
-          pro.twitterUrl ||
           pro.facebookUrl ||
           pro.websiteUrl) && (
           <div className="bg-white rounded-3xl border border-slate-200/80 shadow-sm p-6 sm:p-8 space-y-4">
@@ -424,17 +423,6 @@ export default async function ProfessionalDetailPage({ params }: PageProps) {
                   className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-50 border border-blue-200 text-blue-700 text-xs font-bold hover:bg-blue-100 transition"
                 >
                   <span>LinkedIn</span>
-                  <ExternalLink className="w-3.5 h-3.5" />
-                </a>
-              )}
-              {pro.twitterUrl && (
-                <a
-                  href={normalizeUrl(pro.twitterUrl)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-100 border border-slate-200 text-slate-800 text-xs font-bold hover:bg-slate-200 transition"
-                >
-                  <span>Twitter / X</span>
                   <ExternalLink className="w-3.5 h-3.5" />
                 </a>
               )}

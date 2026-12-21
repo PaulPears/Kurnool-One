@@ -1207,7 +1207,8 @@ export const fetchPlaces = async (type?: string, forceRefresh = false): Promise<
       directoryCache.places = { data: items, ts: Date.now() };
     }
     if (type && type !== 'all') {
-      return items.filter(p => p.type === type);
+      const target = type.toLowerCase();
+      return items.filter(p => (p.type || '').toLowerCase() === target);
     }
     return items;
   } catch {
@@ -1227,7 +1228,8 @@ export const fetchWorshipPlaces = async (type?: string, forceRefresh = false): P
       directoryCache.worshipPlaces = { data: items, ts: Date.now() };
     }
     if (type && type !== 'all') {
-      return items.filter(p => p.type === type);
+      const target = type.toLowerCase();
+      return items.filter(p => (p.type || '').toLowerCase() === target);
     }
     return items;
   } catch {
@@ -1620,6 +1622,7 @@ export const createBusinessOffer = async (
 ): Promise<string> => {
   const coll = collection(db, 'promotions');
   const cleanData = sanitizeFirestoreData({
+    ownerUid: auth.currentUser?.uid || undefined,
     ...data,
     status: 'active',
     viewCount: 0,
@@ -1710,8 +1713,8 @@ export const recordCustomerLead = async (lead: Omit<LeadItem, 'createdAt' | 'id'
 
     await addDoc(leadsColl, sanitizedLead);
 
-    // In-app notification to business / pro owner ONLY on actionable leads (call / whatsapp / quote), never on passive views
-    if (lead.targetOwnerUid && lead.actionType !== 'view') {
+    // In-app notification to business / pro owner ONLY on actionable leads from authenticated users
+    if (lead.targetOwnerUid && lead.actionType !== 'view' && auth.currentUser) {
       const notifColl = collection(db, 'users', lead.targetOwnerUid, 'notifications');
       let title = 'New Profile Lead! 🔔';
       let body = `${lead.citizenName || 'A Kurnool resident'} viewed your profile on Kurnool One.`;
@@ -2193,21 +2196,21 @@ export async function fetchNews(): Promise<NewsItem[]> {
 
 export async function submitNewsStory(newsData: Omit<NewsItem, 'id' | 'createdAt'> & { status?: string; authorUid?: string; authorName?: string; authorPhone?: string }): Promise<string> {
   const colRef = collection(db, 'news');
-  const docRef = await addDoc(colRef, {
+  const docRef = await addDoc(colRef, sanitizeFirestoreData({
     ...newsData,
     status: newsData.status || 'pending_approval',
     createdAt: serverTimestamp(),
-  });
+  }));
   return docRef.id;
 }
 
 export async function createNews(newsData: Omit<NewsItem, 'id'> & { status?: string }): Promise<string> {
   const colRef = collection(db, 'news');
-  const docRef = await addDoc(colRef, {
+  const docRef = await addDoc(colRef, sanitizeFirestoreData({
     ...newsData,
     status: newsData.status || 'published',
     createdAt: serverTimestamp(),
-  });
+  }));
   return docRef.id;
 }
 

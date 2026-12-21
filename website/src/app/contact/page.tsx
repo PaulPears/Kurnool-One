@@ -80,6 +80,32 @@ export default function ContactPage() {
                     Andhra Pradesh – 518004, India
                   </span>
                 </div>
+                <div className="pt-2 border-t border-slate-200 flex flex-wrap items-center gap-2">
+                  <a
+                    href="https://youtube.com/@kurnoolone?si=zeRP0RR5wl8KR6F3"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="px-3 py-1.5 rounded-lg bg-red-50 text-red-700 hover:bg-red-100 font-bold text-[11px] transition"
+                  >
+                    YouTube (@kurnoolone)
+                  </a>
+                  <a
+                    href="https://instagram.com/kurnoolone"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="px-3 py-1.5 rounded-lg bg-pink-50 text-pink-700 hover:bg-pink-100 font-bold text-[11px] transition"
+                  >
+                    Instagram
+                  </a>
+                  <a
+                    href="https://facebook.com/kurnoolone"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="px-3 py-1.5 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 font-bold text-[11px] transition"
+                  >
+                    Facebook
+                  </a>
+                </div>
               </div>
             </div>
 

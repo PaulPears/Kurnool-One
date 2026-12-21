@@ -481,6 +481,14 @@ export default function OffersScreen({ route, navigation }: any) {
       Alert.alert('Invalid Phone', 'Please enter a valid 10-digit Indian mobile number.');
       return;
     }
+    const user = await getEffectiveUser();
+    if (!user?.uid) {
+      Alert.alert('Sign In Required', 'Please sign in to post an item on Local Market.', [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Sign In', onPress: () => { setPostModalVisible(false); navigation.navigate('MobileFirebaseLogin'); } },
+      ]);
+      return;
+    }
     setPosting(true);
     try {
       let uploaded: string[] = [];
@@ -496,8 +504,7 @@ export default function OffersScreen({ route, navigation }: any) {
           }
         }
       }
-      const user = await getEffectiveUser();
-      const uid = user?.uid || `user_${Date.now()}`;
+      const uid = user.uid;
       await createMarketplaceItem({
         title_en: postTitle.trim(),
         price: postPrice.trim().startsWith('₹') ? postPrice.trim() : `₹${postPrice.trim()}`,

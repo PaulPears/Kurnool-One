@@ -175,7 +175,6 @@ export default function ManageProfessionalScreen({ navigation, route }: any) {
   const [instagramUrl, setInstagramUrl] = useState('');
   const [youtubeUrl, setYoutubeUrl] = useState('');
   const [linkedinUrl, setLinkedinUrl] = useState('');
-  const [twitterUrl, setTwitterUrl] = useState('');
   const [facebookUrl, setFacebookUrl] = useState('');
   const [websiteUrl, setWebsiteUrl] = useState('');
   const [description, setDescription] = useState('');
@@ -199,6 +198,7 @@ export default function ManageProfessionalScreen({ navigation, route }: any) {
 
   // Bazaar Product / Equipment Posting State
   const [bazaarModalVisible, setBazaarModalVisible] = useState(false);
+  const [showOffersManagerModal, setShowOffersManagerModal] = useState(false);
   const [showProductsManagerModal, setShowProductsManagerModal] = useState(false);
   const [myBazaarItems, setMyBazaarItems] = useState<MarketplaceItem[]>([]);
   const [myOffers, setMyOffers] = useState<OfferItem[]>([]);
@@ -247,18 +247,21 @@ export default function ManageProfessionalScreen({ navigation, route }: any) {
     }, [])
   );
 
-  useEffect(() => {
-    const onBackPress = () => {
-      if (showProductsManagerModal) { setShowProductsManagerModal(false); return true; }
-      if (offerModalVisible) { setOfferModalVisible(false); return true; }
-      if (bazaarModalVisible) { setBazaarModalVisible(false); return true; }
-      if (showAllLeadsModal) { setShowAllLeadsModal(false); return true; }
-      if (showProfilePicker) { setShowProfilePicker(false); return true; }
-      return false; // Allow native Android stack back navigation
-    };
-    const sub = BackHandler.addEventListener('hardwareBackPress', onBackPress);
-    return () => sub.remove();
-  }, [showProductsManagerModal, offerModalVisible, bazaarModalVisible, showAllLeadsModal, showProfilePicker]);
+  useFocusEffect(
+    useCallback(() => {
+      const onBackPress = () => {
+        if (showOffersManagerModal) { setShowOffersManagerModal(false); return true; }
+        if (showProductsManagerModal) { setShowProductsManagerModal(false); return true; }
+        if (offerModalVisible) { setOfferModalVisible(false); return true; }
+        if (bazaarModalVisible) { setBazaarModalVisible(false); return true; }
+        if (showAllLeadsModal) { setShowAllLeadsModal(false); return true; }
+        if (showProfilePicker) { setShowProfilePicker(false); return true; }
+        return false; // Allow native Android stack back navigation
+      };
+      const sub = BackHandler.addEventListener('hardwareBackPress', onBackPress);
+      return () => sub.remove();
+    }, [showOffersManagerModal, showProductsManagerModal, offerModalVisible, bazaarModalVisible, showAllLeadsModal, showProfilePicker])
+  );
 
   const populateProfessionalFields = async (p: ProfessionalItem, uid?: string) => {
     selectedProIdRef.current = p.id;
@@ -278,7 +281,6 @@ export default function ManageProfessionalScreen({ navigation, route }: any) {
     setInstagramUrl(p.instagramUrl || '');
     setYoutubeUrl(p.youtubeUrl || '');
     setLinkedinUrl(p.linkedinUrl || '');
-    setTwitterUrl(p.twitterUrl || '');
     setFacebookUrl(p.facebookUrl || '');
     setWebsiteUrl(p.websiteUrl || '');
     setDescription(p.description || '');
@@ -409,7 +411,7 @@ export default function ManageProfessionalScreen({ navigation, route }: any) {
       await createMarketplaceItem({
         title_en: bazaarTitle.trim(),
         price: bazaarPrice.trim().startsWith('₹') ? bazaarPrice.trim() : `₹${bazaarPrice.trim()}`,
-        category: bazaarCategory,
+        category: bazaarCategory || 'Other',
         description: bazaarDescription.trim() || `Offered by verified professional ${profile.fullName}.`,
         sellerName: profile.fullName,
         sellerPhone: profile.phone,
@@ -523,7 +525,6 @@ export default function ManageProfessionalScreen({ navigation, route }: any) {
         instagramUrl: instagramUrl.trim(),
         youtubeUrl: youtubeUrl.trim(),
         linkedinUrl: linkedinUrl.trim(),
-        twitterUrl: twitterUrl.trim(),
         facebookUrl: facebookUrl.trim(),
         websiteUrl: websiteUrl.trim(),
         description: description.trim().slice(0, 1500),
@@ -665,6 +666,8 @@ export default function ManageProfessionalScreen({ navigation, route }: any) {
         ownerUid: profile.userId || auth.currentUser?.uid || '',
       } as any);
 
+      const updatedOffers = await fetchOffersByEntity(profile.id).catch(() => myOffers);
+      setMyOffers(updatedOffers);
       Alert.alert('Offer Published!', 'Your service offer is now live on the Offers tab for all citizens in Kurnool.');
       setOfferTitle('');
       setOfferPrice('');
@@ -857,7 +860,15 @@ export default function ManageProfessionalScreen({ navigation, route }: any) {
             <View style={styles.metricBox}>
               <Ionicons name="logo-whatsapp" size={18} color="#059669" />
               <Text style={styles.metricValue}>{(profile as any).whatsappCount ?? leads.filter(l => l.actionType === 'whatsapp').length}</Text>
-              <Text style={styles.metricLabel}>WhatsApp Leads</Text>
+              <Text style={styles.metricLabel}>WhatsApp</Text>
+            </View>
+
+            <View style={styles.metricBox}>
+              <Ionicons name="star" size={18} color="#F59E0B" />
+              <Text style={styles.metricValue}>
+                {(profile.ratingCount || 0) > 0 ? Number(profile.ratingAvg || 5).toFixed(1) : '—'}
+              </Text>
+              <Text style={styles.metricLabel}>Rating</Text>
             </View>
           </View>
         </View>
@@ -932,44 +943,111 @@ export default function ManageProfessionalScreen({ navigation, route }: any) {
           </View>
         </TouchableOpacity>
 
-        {/* Active Offers List with Delete (Website Parity) */}
+        {/* Compact Active Offers Summary Card (Opens Dedicated Manage All Modal) */}
         {myOffers.length > 0 && (
-          <View style={{ backgroundColor: '#FFFFFF', borderRadius: 16, padding: 14, marginBottom: 12, borderWidth: 1, borderColor: '#E2E8F0' }}>
-            <Text style={{ fontSize: 13, fontWeight: '800', color: '#0F172A', marginBottom: 8 }}>
-              {language === 'en' ? `Your Active Offers (${myOffers.length})` : `మీ యాక్టివ్ ఆఫర్లు (${myOffers.length})`}
-            </Text>
-            {myOffers.map((off) => (
-              <View key={off.id} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 8, borderTopWidth: 1, borderTopColor: '#F1F5F9', gap: 10 }}>
-                <View style={{ flex: 1 }}>
-                  <Text style={{ fontSize: 13, fontWeight: '700', color: '#1E293B' }} numberOfLines={1}>{off.title_en}</Text>
-                  <Text style={{ fontSize: 11, color: '#64748B', marginTop: 2 }}>{off.discountText} {off.validUntil ? `• ${off.validUntil}` : ''}</Text>
-                </View>
-                <TouchableOpacity
-                  onPress={() => {
-                    Alert.alert('Delete Offer', 'Remove this active offer from Kurnool One?', [
-                      { text: 'Cancel', style: 'cancel' },
-                      {
-                        text: 'Delete',
-                        style: 'destructive',
-                        onPress: async () => {
-                          try {
-                            await deleteBusinessOffer(off.id);
-                            setMyOffers((prev) => prev.filter((x) => x.id !== off.id));
-                          } catch {
-                            Alert.alert('Error', 'Could not delete offer.');
-                          }
-                        },
-                      },
-                    ]);
-                  }}
-                  style={{ padding: 8, borderRadius: 10, backgroundColor: '#FFF1F2' }}
-                >
-                  <Ionicons name="trash-outline" size={16} color="#E11D48" />
-                </TouchableOpacity>
-              </View>
-            ))}
+          <View style={{ marginTop: 12, marginBottom: 4, backgroundColor: '#FFFFFF', borderRadius: 16, padding: 14, borderWidth: 1, borderColor: '#E2E8F0', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontSize: 14, fontWeight: '800', color: '#0F172A' }}>
+                🔥 {language === 'en' ? 'Active Offers' : 'యాక్టివ్ ఆఫర్లు'} ({myOffers.length})
+              </Text>
+              <Text style={{ fontSize: 11, color: '#64748B', marginTop: 2 }}>
+                {language === 'en' ? 'View, post or remove active offers' : 'మీ ఆఫర్లను నిర్వహించండి'}
+              </Text>
+            </View>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <TouchableOpacity
+                onPress={() => setOfferModalVisible(true)}
+                style={{ backgroundColor: '#FFFBEB', paddingHorizontal: 10, paddingVertical: 7, borderRadius: 8, borderWidth: 1, borderColor: '#FDE68A' }}
+              >
+                <Text style={{ fontSize: 11, fontWeight: '800', color: '#B45309' }}>+ Post</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => setShowOffersManagerModal(true)}
+                style={{ backgroundColor: '#0F172A', paddingHorizontal: 10, paddingVertical: 7, borderRadius: 8 }}
+              >
+                <Text style={{ fontSize: 11, fontWeight: '800', color: '#FFFFFF' }}>Manage All →</Text>
+              </TouchableOpacity>
+            </View>
           </View>
         )}
+
+        {/* Dedicated Active Offers Manager Modal */}
+        <Modal
+          visible={showOffersManagerModal}
+          animationType="slide"
+          onRequestClose={() => setShowOffersManagerModal(false)}
+        >
+          <SafeAreaView style={{ flex: 1, backgroundColor: '#F8FAFC' }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 14, backgroundColor: '#FFFFFF', borderBottomWidth: 1, borderBottomColor: '#E2E8F0' }}>
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontSize: 16, fontWeight: '900', color: '#0F172A' }}>
+                  🔥 Manage Active Offers ({myOffers.length})
+                </Text>
+                <Text style={{ fontSize: 11, color: '#64748B', marginTop: 1 }}>
+                  Post new deals or remove expired offers
+                </Text>
+              </View>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <TouchableOpacity
+                  onPress={() => {
+                    setShowOffersManagerModal(false);
+                    setOfferModalVisible(true);
+                  }}
+                  style={{ backgroundColor: '#D97706', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 }}
+                >
+                  <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '800' }}>+ Post</Text>
+                </TouchableOpacity>
+                <TouchableOpacity onPress={() => setShowOffersManagerModal(false)} style={{ padding: 6 }}>
+                  <Ionicons name="close" size={24} color="#0F172A" />
+                </TouchableOpacity>
+              </View>
+            </View>
+            <ScrollView contentContainerStyle={{ padding: 16, gap: 10 }}>
+              {myOffers.length === 0 ? (
+                <View style={{ alignItems: 'center', paddingVertical: 48 }}>
+                  <Ionicons name="pricetag-outline" size={40} color="#94A3B8" />
+                  <Text style={{ fontSize: 14, fontWeight: '800', color: '#334155', marginTop: 10 }}>No active offers</Text>
+                  <Text style={{ fontSize: 12, color: '#64748B', marginTop: 4 }}>Tap + Post above to publish a new deal.</Text>
+                </View>
+              ) : (
+                myOffers.map((off) => (
+                  <View key={off.id} style={[styles.leadCard, { marginBottom: 0 }]}>
+                    <View style={{ flex: 1, marginRight: 8 }}>
+                      <Text style={{ fontSize: 14, fontWeight: '800', color: '#111827' }} numberOfLines={1}>
+                        {off.title_en}
+                      </Text>
+                      <Text style={{ fontSize: 12, fontWeight: '700', color: '#D97706', marginTop: 2 }}>
+                        {off.discountText} {off.validUntil ? `• ${off.validUntil}` : ''}
+                      </Text>
+                    </View>
+                    <TouchableOpacity
+                      onPress={() => {
+                        Alert.alert('Delete Offer', 'Remove this active offer from Kurnool One?', [
+                          { text: 'Cancel', style: 'cancel' },
+                          {
+                            text: 'Delete',
+                            style: 'destructive',
+                            onPress: async () => {
+                              try {
+                                await deleteBusinessOffer(off.id);
+                                setMyOffers((prev) => prev.filter((x) => x.id !== off.id));
+                              } catch {
+                                Alert.alert('Error', 'Could not delete offer.');
+                              }
+                            },
+                          },
+                        ]);
+                      }}
+                      style={{ backgroundColor: '#EF4444', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 }}
+                    >
+                      <Ionicons name="trash-outline" size={15} color="#FFFFFF" />
+                    </TouchableOpacity>
+                  </View>
+                ))
+              )}
+            </ScrollView>
+          </SafeAreaView>
+        </Modal>
 
         {/* Sell Equipment / Tools / Products on Local Market */}
         <TouchableOpacity
@@ -1075,12 +1153,30 @@ export default function ManageProfessionalScreen({ navigation, route }: any) {
                   Mark items sold or delete to free up product slots
                 </Text>
               </View>
-              <TouchableOpacity onPress={() => setShowProductsManagerModal(false)} style={{ padding: 6 }}>
-                <Ionicons name="close" size={24} color="#0F172A" />
-              </TouchableOpacity>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <TouchableOpacity
+                  onPress={() => {
+                    setShowProductsManagerModal(false);
+                    setBazaarModalVisible(true);
+                  }}
+                  style={{ backgroundColor: '#059669', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 }}
+                >
+                  <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '800' }}>+ Add</Text>
+                </TouchableOpacity>
+                <TouchableOpacity onPress={() => setShowProductsManagerModal(false)} style={{ padding: 6 }}>
+                  <Ionicons name="close" size={24} color="#0F172A" />
+                </TouchableOpacity>
+              </View>
             </View>
             <ScrollView contentContainerStyle={{ padding: 16, gap: 10 }}>
-              {myBazaarItems.map((item) => (
+              {myBazaarItems.length === 0 ? (
+                <View style={{ alignItems: 'center', paddingVertical: 48 }}>
+                  <Ionicons name="bag-outline" size={40} color="#94A3B8" />
+                  <Text style={{ fontSize: 14, fontWeight: '800', color: '#334155', marginTop: 10 }}>No products listed</Text>
+                  <Text style={{ fontSize: 12, color: '#64748B', marginTop: 4 }}>Tap + Add above to list an item in Local Market.</Text>
+                </View>
+              ) : (
+                myBazaarItems.map((item) => (
                 <View key={item.id} style={[styles.leadCard, { marginBottom: 0 }]}>
                   <View style={{ flex: 1, marginRight: 8 }}>
                     <Text style={{ fontSize: 14, fontWeight: '800', color: '#111827' }} numberOfLines={1}>
@@ -1110,7 +1206,8 @@ export default function ManageProfessionalScreen({ navigation, route }: any) {
                     </TouchableOpacity>
                   </View>
                 </View>
-              ))}
+              ))
+              )}
             </ScrollView>
           </SafeAreaView>
         </Modal>
@@ -1128,10 +1225,20 @@ export default function ManageProfessionalScreen({ navigation, route }: any) {
             )}
           </View>
           {planMeta.isPaidActive && (
-            <TouchableOpacity onPress={loadData} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-              <Ionicons name="refresh" size={14} color="#0D9488" />
-              <Text style={{ fontSize: 12, color: '#0D9488', fontWeight: '700' }}>Refresh</Text>
-            </TouchableOpacity>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              {leads.length > 0 && (
+                <TouchableOpacity
+                  onPress={() => setShowAllLeadsModal(true)}
+                  style={{ backgroundColor: '#0F172A', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8 }}
+                >
+                  <Text style={{ fontSize: 11, color: '#FFFFFF', fontWeight: '800' }}>Manage All →</Text>
+                </TouchableOpacity>
+              )}
+              <TouchableOpacity onPress={loadData} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                <Ionicons name="refresh" size={14} color="#0D9488" />
+                <Text style={{ fontSize: 12, color: '#0D9488', fontWeight: '700' }}>Refresh</Text>
+              </TouchableOpacity>
+            </View>
           )}
         </View>
 
@@ -1485,18 +1592,6 @@ export default function ManageProfessionalScreen({ navigation, route }: any) {
             value={linkedinUrl}
             onChangeText={setLinkedinUrl}
             placeholder="https://linkedin.com/in/yourprofile"
-            placeholderTextColor="#94A3B8"
-            autoCapitalize="none"
-          />
-        </View>
-
-        <View style={styles.formGroup}>
-          <Text style={styles.inputLabel}>X (Twitter) Handle / URL (Optional)</Text>
-          <TextInput
-            style={styles.textInput}
-            value={twitterUrl}
-            onChangeText={setTwitterUrl}
-            placeholder="https://x.com/yourhandle"
             placeholderTextColor="#94A3B8"
             autoCapitalize="none"
           />

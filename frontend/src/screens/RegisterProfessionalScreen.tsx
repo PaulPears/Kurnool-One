@@ -248,7 +248,6 @@ export default function RegisterProfessionalScreen({ navigation }: any) {
         userId: effectiveUid,
         planId: 'pro_free',
         paymentStatus: 'free',
-        paymentId: '',
       });
 
       if (effectiveUid) {

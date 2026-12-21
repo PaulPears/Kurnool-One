@@ -178,7 +178,9 @@ export default function BusinessDetailScreen({ route, navigation }: any) {
     } else if (action === 'whatsapp' && (business.whatsapp || business.phone)) {
       const clean = (business.whatsapp || business.phone).replace(/[^0-9]/g, '');
       const waNumber = clean.length === 12 && clean.startsWith('91') ? clean : `91${clean.slice(-10)}`;
-      const msg = encodeURIComponent(`Hello ${business.name_en || ''}, I found your listing on Kurnool One.`);
+      const msg = encodeURIComponent(
+        `Hello ${business.name_en || ''}, I found your listing on Kurnool One.\n\nDownload Kurnool One App: https://play.google.com/store/apps/details?id=com.kurnoolone`
+      );
       Linking.openURL(`https://wa.me/${waNumber}?text=${msg}`).catch(() => { });
     }
   };
@@ -219,7 +221,7 @@ export default function BusinessDetailScreen({ route, navigation }: any) {
     if (!business) return;
     try {
       await Share.share({
-        message: `Check out ${business.name_en} on Kurnool One! \nAddress: ${business.address}\nPhone: ${business.phone}\nDownload Kurnool One App.`,
+        message: `Check out ${business.name_en} on Kurnool One!\nAddress: ${business.address}\nPhone: ${business.phone}\nDownload Kurnool One App: https://play.google.com/store/apps/details?id=com.kurnoolone`,
       });
     } catch { }
   };
@@ -262,7 +264,13 @@ export default function BusinessDetailScreen({ route, navigation }: any) {
   if (!business) {
     return (
       <SafeAreaView style={styles.loadingContainer}>
-        <Text style={{ color: '#6B7280', fontSize: 16 }}>Listing not found.</Text>
+        <Text style={{ color: '#6B7280', fontSize: 16, marginBottom: 16 }}>Listing not found.</Text>
+        <TouchableOpacity
+          onPress={() => navigation.goBack()}
+          style={{ backgroundColor: '#2563EB', paddingHorizontal: 20, paddingVertical: 10, borderRadius: 12 }}
+        >
+          <Text style={{ color: '#FFFFFF', fontWeight: '700' }}>Go Back</Text>
+        </TouchableOpacity>
       </SafeAreaView>
     );
   }
@@ -596,7 +604,7 @@ export default function BusinessDetailScreen({ route, navigation }: any) {
           </View>
 
           {/* Social Media & Online Profiles */}
-          {(business.socialLinks?.instagram || business.socialLinks?.facebook || business.socialLinks?.youtube || business.socialLinks?.twitter || business.socialLinks?.linkedin || business.website) ? (
+          {(business.socialLinks?.instagram || business.socialLinks?.facebook || business.socialLinks?.youtube || business.socialLinks?.linkedin || business.website) ? (
             <View style={styles.card}>
               <Text style={styles.sectionTitle}>
                 {language === 'en' ? 'Social & Online Profiles' : 'సోషల్ మీడియా ప్రొఫైల్స్'}

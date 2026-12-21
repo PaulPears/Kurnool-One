@@ -97,7 +97,14 @@ export async function POST(req: NextRequest) {
     const refsToDelete: FirebaseFirestore.DocumentReference[] = [];
 
     if (targetUid) {
-      // Prevent accidental self-deletion of protected admin accounts unless explicitly deleting another user
+      // Prevent accidental self-deletion of protected admin accounts
+      if (isCallerAdmin && targetUid === decoded.uid) {
+        return NextResponse.json(
+          { success: false, error: 'Protected admin accounts cannot be self-deleted.' },
+          { status: 403 }
+        );
+      }
+
       const targetUserSnap = await adminDb.collection('users').doc(targetUid).get();
       if (targetUserSnap.exists) {
         refsToDelete.push(targetUserSnap.ref);
@@ -121,6 +128,7 @@ export async function POST(req: NextRequest) {
       // Owned collections across the platform
       const ownerQueries: Array<[string, string]> = [
         ['businesses', 'ownerUid'],
+        ['businesses', 'userId'],
         ['professionals', 'userId'],
         ['professionals', 'ownerUid'],
         ['marketplace', 'sellerUid'],
@@ -160,7 +168,11 @@ export async function POST(req: NextRequest) {
         await adminAuth.deleteUser(targetUid);
       } catch (authErr: any) {
         if (authErr?.code !== 'auth/user-not-found') {
-          console.warn('Admin Auth deleteUser warning:', authErr?.code || authErr?.message);
+          console.error('Admin Auth deleteUser failed:', authErr?.code || authErr?.message);
+          return NextResponse.json(
+            { success: false, error: 'User data was cleared, but Auth account deletion failed. Please retry.' },
+            { status: 500 }
+          );
         }
       }
     }

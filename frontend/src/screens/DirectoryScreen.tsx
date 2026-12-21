@@ -87,7 +87,12 @@ export default function DirectoryScreen({ route, navigation }: any) {
     }
   }, []);
 
+  const isFirstMountRef = useRef(true);
   useEffect(() => {
+    if (isFirstMountRef.current) {
+      isFirstMountRef.current = false;
+      return;
+    }
     loadData(false);
   }, [selectedCategory, activeTab, loadData]);
 
@@ -136,7 +141,10 @@ export default function DirectoryScreen({ route, navigation }: any) {
         cleanPhone.length === 12 && cleanPhone.startsWith('91')
           ? cleanPhone
           : `91${cleanPhone.slice(-10)}`;
-      Linking.openURL(`https://wa.me/${waNumber}?text=Hello, I found your listing on Kurnool One.`).catch(() => {});
+      const msg = encodeURIComponent(
+        'Hello, I found your listing on Kurnool One.\n\nDownload Kurnool One App: https://play.google.com/store/apps/details?id=com.kurnoolone'
+      );
+      Linking.openURL(`https://wa.me/${waNumber}?text=${msg}`).catch(() => {});
     }
   };
 

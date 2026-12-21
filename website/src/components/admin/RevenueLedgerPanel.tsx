@@ -201,13 +201,13 @@ export default function RevenueLedgerPanel() {
     fetchLedger();
   }, []);
 
-  const filteredRows = useMemo(() => {
+  const baseFilteredRows = useMemo(() => {
     const todayStr = getISTTodayDateStr();
     const thisMonthStr = todayStr.slice(0, 7);
     const thisYearStr = todayStr.slice(0, 4);
     const qLower = search.trim().toLowerCase();
 
-    const list = rows.filter((r) => {
+    return rows.filter((r) => {
       // Date filter
       if (dateMode === 'today' && r.createdDateStr !== todayStr) return false;
       if (dateMode === 'month' && !r.createdDateStr.startsWith(thisMonthStr)) return false;
@@ -224,7 +224,17 @@ export default function RevenueLedgerPanel() {
       if (gatewayFilter === 'cashfree' && r.gateway === 'manual_admin') return false;
       if (gatewayFilter === 'manual' && r.gateway !== 'manual_admin') return false;
 
-      // Status filter
+      // Search
+      if (qLower) {
+        const hay = `${r.entityName} ${r.orderId} ${r.paymentId} ${r.phone} ${r.email} ${r.partnerCode} ${r.planName}`.toLowerCase();
+        if (!hay.includes(qLower)) return false;
+      }
+      return true;
+    });
+  }, [rows, dateMode, specificDate, specificMonth, specificYear, customFrom, customTo, gatewayFilter, search]);
+
+  const filteredRows = useMemo(() => {
+    const list = baseFilteredRows.filter((r) => {
       const daysLeft = getDaysRemaining(r.expiresAt);
       const isExpired = (r.status === 'active' || r.status === 'paid') && daysLeft !== null && daysLeft < 0;
       if (statusFilter === 'paid' && !(r.status === 'paid' || r.status === 'active')) return false;
@@ -235,12 +245,6 @@ export default function RevenueLedgerPanel() {
       if (statusFilter === 'expired' && !isExpired) return false;
       if (statusFilter === 'expiring_7' && !(daysLeft !== null && daysLeft >= 0 && daysLeft <= 7)) return false;
       if (statusFilter === 'expiring_30' && !(daysLeft !== null && daysLeft >= 0 && daysLeft <= 30)) return false;
-
-      // Search
-      if (qLower) {
-        const hay = `${r.entityName} ${r.orderId} ${r.paymentId} ${r.phone} ${r.email} ${r.partnerCode} ${r.planName}`.toLowerCase();
-        if (!hay.includes(qLower)) return false;
-      }
       return true;
     });
 
@@ -263,7 +267,7 @@ export default function RevenueLedgerPanel() {
       }
       return b.createdAtMs - a.createdAtMs;
     });
-  }, [rows, dateMode, specificDate, specificMonth, specificYear, customFrom, customTo, gatewayFilter, statusFilter, search, sortMode]);
+  }, [baseFilteredRows, statusFilter, sortMode]);
 
   const metrics = useMemo(() => {
     let cashfreeGross = 0;
@@ -273,17 +277,14 @@ export default function RevenueLedgerPanel() {
     let renewalCount = 0;
     let failedCount = 0;
 
-    // Compute KPIs across all statuses (date/gateway/search filtered) so Refunded & Failed KPI cards are accurate even when statusFilter === 'paid'
-    rows.forEach((r) => {
-      if (gatewayFilter !== 'all' && r.gateway !== gatewayFilter) return;
+    // Compute KPIs across all statuses within active date/gateway/search filters
+    baseFilteredRows.forEach((r) => {
       const amt = Number(r.amount) || 0;
       if (r.status === 'paid' || r.status === 'active') {
-        if (filteredRows.some((fr) => fr.orderId === r.orderId)) {
-          paidCount += 1;
-          if (r.isRenewal) renewalCount += 1;
-          if (r.gateway === 'manual_admin') manualGross += amt;
-          else cashfreeGross += amt;
-        }
+        paidCount += 1;
+        if (r.isRenewal) renewalCount += 1;
+        if (r.gateway === 'manual_admin') manualGross += amt;
+        else cashfreeGross += amt;
       } else if (r.status === 'refunded') {
         refundedTotal += amt;
       } else if (r.status === 'failed' || r.status === 'dropped' || r.status === 'user_dropped') {
@@ -301,7 +302,7 @@ export default function RevenueLedgerPanel() {
       newCount: Math.max(0, paidCount - renewalCount),
       failedCount,
     };
-  }, [rows, filteredRows, gatewayFilter]);
+  }, [baseFilteredRows]);
 
   const handleExportExcel = () => {
     const istToday = getISTTodayDateStr();
@@ -388,6 +389,93 @@ export default function RevenueLedgerPanel() {
     XLSX.writeFile(wb, `KurnoolOne_Revenue_${periodLabel}.xlsx`);
   };
 
+  const handleExportCsv = () => {
+    const istToday = getISTTodayDateStr();
+    const periodLabel =
+      dateMode === 'today'
+        ? `Today_${istToday}`
+        : dateMode === 'month'
+        ? `Month_${istToday.slice(0, 7)}`
+        : dateMode === 'year'
+        ? `Year_${istToday.slice(0, 4)}`
+        : dateMode === 'specific_date'
+        ? `Date_${specificDate}`
+        : dateMode === 'specific_month'
+        ? `Month_${specificMonth}`
+        : dateMode === 'specific_year'
+        ? `Year_${specificYear}`
+        : dateMode === 'custom'
+        ? `${customFrom || 'Start'}_to_${customTo || 'End'}`
+        : 'All_Time';
+
+    const headers = [
+      '#',
+      'Date',
+      'Order ID',
+      'Payment / Txn ID',
+      'Entity Name',
+      'Entity Type',
+      'Phone',
+      'Email',
+      'Plan',
+      'Amount (INR)',
+      'Gateway',
+      'Status',
+      'Type',
+      'Start Date',
+      'Expiry Date',
+      'Partner Code',
+      'Refund ID',
+      'Failure Reason',
+    ];
+
+    const escapeCsv = (val: unknown) => {
+      const str = String(val ?? '');
+      if (/[",\n\r]/.test(str)) {
+        return `"${str.replace(/"/g, '""')}"`;
+      }
+      return str;
+    };
+
+    const csvLines = [
+      headers.map(escapeCsv).join(','),
+      ...filteredRows.map((r, idx) =>
+        [
+          idx + 1,
+          r.createdDateStr || '-',
+          r.orderId,
+          r.paymentId || '-',
+          r.entityName,
+          r.entityType === 'business' ? 'Business' : 'Professional',
+          r.phone || '-',
+          r.email || '-',
+          r.planName,
+          r.amount,
+          r.gateway === 'manual_admin' ? 'Manual Admin Grant' : 'Cashfree PG',
+          r.status.toUpperCase(),
+          r.isRenewal ? 'Renewal' : 'New',
+          r.startDate || '-',
+          r.expiresAt || '-',
+          r.partnerCode || '-',
+          r.refundId || '-',
+          r.failureReason || '-',
+        ]
+          .map(escapeCsv)
+          .join(',')
+      ),
+    ];
+
+    const blob = new Blob(['\uFEFF' + csvLines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `KurnoolOne_Revenue_${periodLabel}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
+
   return (
     <div className="space-y-6">
       {/* Full-Period Revenue Breakdown Cards */}
@@ -444,10 +532,19 @@ export default function RevenueLedgerPanel() {
               Cashfree Payments &amp; Subscriptions Revenue Ledger
             </h3>
             <p className="text-[11px] text-slate-400 mt-0.5">
-              Filter by Day, Month, Year or Expiry, and export directly to Microsoft Excel (.xlsx)
+              Filter by Day, Month, Year or Expiry, and export to Excel (.xlsx) or CSV (.csv)
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={handleExportCsv}
+              disabled={filteredRows.length === 0}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white text-xs font-black transition cursor-pointer shadow-sm"
+            >
+              <Download className="w-4 h-4" />
+              <span>Download CSV (.csv)</span>
+            </button>
             <button
               type="button"
               onClick={handleExportExcel}

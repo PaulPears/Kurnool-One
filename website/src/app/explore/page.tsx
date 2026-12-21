@@ -54,7 +54,7 @@ export default async function ExplorePage({ searchParams }: PageProps) {
 
           <p className="text-emerald-100 text-sm sm:text-base leading-relaxed">
             {isWorship
-              ? 'Ancient Dravidian shrines, sacred river bank mutts, and natural cave temples across Kurnool, Nandyal and the Nallamala ranges.'
+              ? 'Sacred temples, historic masjids, and peaceful churches across Kurnool, Nandyal, and the Rayalaseema region.'
               : 'The Gateway of Rayalaseema. Discover prehistoric quartz formations, monumental Vijayanagara forts, underground caves, and tranquil bird sanctuaries.'}
           </p>
         </div>
@@ -89,7 +89,7 @@ export default async function ExplorePage({ searchParams }: PageProps) {
 
       {/* Places of Worship Sub-Filters (Matches App: All / Temples / Masjids / Churches) */}
       {isWorship && (
-        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+        <div className="flex flex-wrap items-center gap-2 pb-1">
           {[
             { id: 'all', label: 'All Places' },
             { id: 'temple', label: '🛕 Temples' },
@@ -138,7 +138,15 @@ export default async function ExplorePage({ searchParams }: PageProps) {
                     <Compass className="w-12 h-12" />
                   </div>
                 )}
-                <div className="absolute top-4 right-4 bg-black/60 backdrop-blur-md text-white text-[11px] font-bold px-3 py-1 rounded-full uppercase tracking-wider">
+                <div className={`absolute top-4 right-4 backdrop-blur-md text-white text-[11px] font-bold px-3 py-1 rounded-full uppercase tracking-wider ${
+                  (place.type || '').toLowerCase() === 'temple'
+                    ? 'bg-amber-700/85'
+                    : (place.type || '').toLowerCase() === 'masjid'
+                      ? 'bg-emerald-700/85'
+                      : (place.type || '').toLowerCase() === 'church'
+                        ? 'bg-indigo-700/85'
+                        : 'bg-black/60'
+                }`}>
                   {place.type || 'place'}
                 </div>
               </div>
@@ -200,7 +208,7 @@ export default async function ExplorePage({ searchParams }: PageProps) {
       )}
 
       <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 text-xs text-slate-500 text-center">
-        Timings and entry fees listed above are indicative and provided for general visitor reference only. Kurnool One is an independent city directory and does not sell tickets or represent AP Tourism or temple authorities.
+        Timings and entry fees listed above are indicative and provided for general visitor reference only. Kurnool One is an independent city directory and does not sell tickets or represent AP Tourism or religious authorities.
       </div>
     </div>
   );

@@ -72,15 +72,17 @@ export default function MobileFirebaseLogin({ navigation, route }: any) {
   const [loading, setLoading] = useState(false);
   const [authError, setAuthError] = useState('');
 
-  // Auto-redirect if already authenticated
+  // Auto-redirect only if Firebase Auth actually has an active signed-in session
   useEffect(() => {
     const checkPersistedSession = async () => {
       try {
+        const fbUser = auth.currentUser;
+        if (!fbUser || fbUser.isAnonymous) return;
         const stored = await AsyncStorage.getItem('user');
         if (stored) {
           const parsed = JSON.parse(stored);
           if (parsed && (parsed.uid || parsed.id)) {
-            resolveAndNavigate(parsed.role, parsed.uid || parsed.id);
+            resolveAndNavigate(parsed.role, fbUser.uid);
           }
         }
       } catch (e) {

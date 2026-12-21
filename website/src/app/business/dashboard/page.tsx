@@ -138,7 +138,6 @@ export default function BusinessDashboardPage() {
   // Social media links
   const [facebook, setFacebook] = useState('');
   const [instagram, setInstagram] = useState('');
-  const [twitter, setTwitter] = useState('');
   const [youtube, setYoutube] = useState('');
   const [linkedin, setLinkedin] = useState('');
 
@@ -175,8 +174,11 @@ export default function BusinessDashboardPage() {
   const [prodDesc, setProdDesc] = useState('');
   const [prodFile, setProdFile] = useState<File | null>(null);
   const [savingProd, setSavingProd] = useState(false);
+  const [leadsRefreshKey, setLeadsRefreshKey] = useState(0);
 
-  const isBizExpired = selectedBiz?.planExpiresAt ? new Date(selectedBiz.planExpiresAt).getTime() < Date.now() : false;
+  const isBizExpired = selectedBiz?.planExpiresAt
+    ? new Date(selectedBiz.planExpiresAt.includes('T') ? selectedBiz.planExpiresAt : `${selectedBiz.planExpiresAt}T23:59:59+05:30`).getTime() < Date.now()
+    : false;
   const isBizFeatured = Boolean(
     selectedBiz && !isBizExpired && (
       selectedBiz.tier === 'featured' ||
@@ -212,7 +214,7 @@ export default function BusinessDashboardPage() {
         setMyProducts(prods || []);
       }).catch(() => {});
     }
-  }, [selectedBiz?.id, user?.uid, isBizPaidActive]);
+  }, [selectedBiz?.id, user?.uid, isBizPaidActive, leadsRefreshKey]);
 
   const handleLoadMoreLeads = async () => {
     if (!selectedBiz?.id || !user?.uid || !leadsCursor || loadingMoreLeads) return;
@@ -298,7 +300,6 @@ export default function BusinessDashboardPage() {
     setDescription(biz.description_en || '');
     setFacebook(biz.socialLinks?.facebook || '');
     setInstagram(biz.socialLinks?.instagram || '');
-    setTwitter(biz.socialLinks?.twitter || '');
     setYoutube(biz.socialLinks?.youtube || '');
     setLinkedin(biz.socialLinks?.linkedin || '');
     setAmenities(Array.isArray(biz.amenities) ? biz.amenities : []);
@@ -342,7 +343,6 @@ export default function BusinessDashboardPage() {
         socialLinks: {
           facebook: facebook.trim(),
           instagram: instagram.trim(),
-          twitter: twitter.trim(),
           youtube: youtube.trim(),
           linkedin: linkedin.trim(),
         },
@@ -746,7 +746,7 @@ export default function BusinessDashboardPage() {
                   {isBizPaidActive && selectedBiz && (
                     <button
                       type="button"
-                      onClick={() => selectBusiness(selectedBiz)}
+                      onClick={() => setLeadsRefreshKey((k) => k + 1)}
                       className="px-2.5 py-1 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold transition cursor-pointer"
                     >
                       Refresh
@@ -1221,19 +1221,6 @@ export default function BusinessDashboardPage() {
                       onChange={(e) => setLinkedin(e.target.value)}
                       className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm focus:ring-2 focus:ring-blue-600 focus:outline-none"
                       placeholder="https://linkedin.com/company/yourbusiness"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">
-                      X (Twitter) Handle / URL <span className="text-slate-400 font-normal">(Optional)</span>
-                    </label>
-                    <input
-                      type="text"
-                      value={twitter}
-                      onChange={(e) => setTwitter(e.target.value)}
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm focus:ring-2 focus:ring-blue-600 focus:outline-none"
-                      placeholder="https://x.com/yourbusiness"
                     />
                   </div>
                 </div>

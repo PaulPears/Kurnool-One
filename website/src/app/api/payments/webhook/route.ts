@@ -15,18 +15,27 @@ const STANDARD_PLAN_IDS = new Set([
   'half_yearly',
 ]);
 
+function isProPlanId(planId: string): boolean {
+  return planId.startsWith('pro_');
+}
+
+function getISTDateString(d: Date = new Date()): string {
+  const ist = new Date(d.getTime() + 5.5 * 60 * 60 * 1000);
+  return ist.toISOString().split('T')[0];
+}
+
 function computeStackedExpiry(durationDays: number, existingExpiry?: string): string {
   const now = new Date();
   let base = now;
   if (existingExpiry) {
-    const parsed = new Date(existingExpiry);
+    const parsed = new Date(existingExpiry.includes('T') ? existingExpiry : `${existingExpiry}T23:59:59+05:30`);
     if (!Number.isNaN(parsed.getTime()) && parsed.getTime() > now.getTime()) {
       base = parsed;
     }
   }
   const next = new Date(base.getTime());
   next.setDate(next.getDate() + durationDays);
-  return next.toISOString().split('T')[0];
+  return getISTDateString(next);
 }
 
 export async function POST(req: NextRequest) {
@@ -86,45 +95,67 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ status: 'ok', received: true });
     }
 
-    // ─── REFUND SUCCESS ───────────────────────────────────────────────────────
+    // ─── REFUND SUCCESS (TRANSACTIONAL & IDEMPOTENT) ──────────────────────────
     if (eventType === 'REFUND_STATUS_WEBHOOK' && String(refund.refund_status || '').toUpperCase() === 'SUCCESS') {
       if (orderId) {
         const payRef = adminDb.collection('payments').doc(orderId);
-        const paySnap = await payRef.get();
-        if (paySnap.exists) {
+        const subRef = adminDb.collection('subscriptions').doc(orderId);
+        const ledgerRef = adminDb.collection('partner_ledger').doc(orderId);
+
+        await adminDb.runTransaction(async (tx) => {
+          const paySnap = await tx.get(payRef);
+          if (!paySnap.exists) return;
           const payData = paySnap.data() || {};
-          await payRef.update({
+          if (payData.status === 'refunded') return;
+
+          const ledgerSnap = await tx.get(ledgerRef);
+          const ledgerData = ledgerSnap.exists ? ledgerSnap.data() || {} : null;
+          const commAmt = Number(ledgerData?.commissionAmount || 0);
+          const canReversePending =
+            Boolean(ledgerData && ledgerData.status === 'pending_payout' && ledgerData.partnerUid && commAmt > 0);
+          const partnerRef = canReversePending
+            ? adminDb.collection('partners').doc(String(ledgerData!.partnerUid))
+            : null;
+          const partnerSnap = partnerRef ? await tx.get(partnerRef) : null;
+
+          const targetRef = payData.businessId
+            ? adminDb.collection('businesses').doc(String(payData.businessId))
+            : payData.professionalId
+            ? adminDb.collection('professionals').doc(String(payData.professionalId))
+            : null;
+          const targetSnap = targetRef ? await tx.get(targetRef) : null;
+
+          tx.update(payRef, {
             status: 'refunded',
             refundId: String(refund.cf_refund_id || ''),
             refundedAt: FieldValue.serverTimestamp(),
           });
-          await adminDb.collection('subscriptions').doc(orderId).set(
+          tx.set(
+            subRef,
             { status: 'refunded', updatedAt: FieldValue.serverTimestamp() },
             { merge: true }
           );
-          // Reverse partner commission if this refunded order credited a partner
-          const ledgerRef = adminDb.collection('partner_ledger').doc(orderId);
-          const ledgerSnap = await ledgerRef.get();
-          if (ledgerSnap.exists) {
-            const ledgerData = ledgerSnap.data() || {};
-            const commAmt = Number(ledgerData.commissionAmount || 0);
-            if (ledgerData.status !== 'reversed' && ledgerData.partnerUid && commAmt > 0) {
-              await ledgerRef.update({
-                status: 'reversed',
-                reversedAt: FieldValue.serverTimestamp(),
-              });
-              await adminDb.collection('partners').doc(String(ledgerData.partnerUid)).update({
-                pendingCommission: FieldValue.increment(-commAmt),
-                onboardedCount: FieldValue.increment(-1),
+
+          if (ledgerSnap.exists && ledgerData && ledgerData.status !== 'reversed') {
+            tx.update(ledgerRef, {
+              status: 'reversed',
+              reversedAt: FieldValue.serverTimestamp(),
+            });
+            // Only decrement pendingCommission if it was still pending payout (never drive balance negative)
+            if (canReversePending && partnerRef && partnerSnap && partnerSnap.exists) {
+              const currentPending = Number(partnerSnap.data()?.pendingCommission || 0);
+              const currentCount = Number(partnerSnap.data()?.onboardedCount || 0);
+              tx.update(partnerRef, {
+                pendingCommission: Math.max(0, currentPending - commAmt),
+                onboardedCount: Math.max(0, currentCount - 1),
                 updatedAt: FieldValue.serverTimestamp(),
               });
             }
           }
-          if (payData.businessId) {
-            const bizRef = adminDb.collection('businesses').doc(payData.businessId);
-            const bizSnap = await bizRef.get();
-            if (bizSnap.exists && bizSnap.data()?.orderId === orderId) {
-              await bizRef.update({
+
+          if (targetRef && targetSnap && targetSnap.exists && targetSnap.data()?.orderId === orderId) {
+            if (payData.businessId) {
+              tx.update(targetRef, {
                 paymentStatus: 'refunded',
                 tier: 'free',
                 planId: 'free',
@@ -132,12 +163,8 @@ export async function POST(req: NextRequest) {
                 verificationBadge: 'none',
                 updatedAt: FieldValue.serverTimestamp(),
               });
-            }
-          } else if (payData.professionalId) {
-            const proRef = adminDb.collection('professionals').doc(payData.professionalId);
-            const proSnap = await proRef.get();
-            if (proSnap.exists && proSnap.data()?.orderId === orderId) {
-              await proRef.update({
+            } else if (payData.professionalId) {
+              tx.update(targetRef, {
                 paymentStatus: 'refunded',
                 tier: 'free',
                 planId: 'free',
@@ -147,7 +174,7 @@ export async function POST(req: NextRequest) {
               });
             }
           }
-        }
+        });
       }
       return NextResponse.json({ status: 'ok', received: true });
     }
@@ -164,9 +191,18 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ status: 'ok', alreadyProcessed: true });
       }
 
+      // Verify paid amount matches authoritative order amount
+      const expectedAmount = Number(prePayData.amount || 0);
+      const paidAmount = Number(order.order_amount || payment.payment_amount || 0);
+      if (expectedAmount > 0 && paidAmount > 0 && Math.abs(paidAmount - expectedAmount) > 0.01) {
+        console.error(`Webhook amount mismatch for ${orderId}: expected ${expectedAmount}, got ${paidAmount}`);
+        return NextResponse.json({ success: false, error: 'Amount mismatch' }, { status: 400 });
+      }
+
       const planId = String(prePayData.planId || order.order_tags?.planId || '').trim();
-      const businessId = String(prePayData.businessId || order.order_tags?.businessId || '').trim();
-      const professionalId = String(prePayData.professionalId || order.order_tags?.professionalId || '').trim();
+      const isProPlan = prePayData.targetType === 'professional' || isProPlanId(planId);
+      const businessId = isProPlan ? '' : String(prePayData.businessId || order.order_tags?.businessId || '').trim();
+      const professionalId = isProPlan ? String(prePayData.professionalId || order.order_tags?.professionalId || '').trim() : '';
       const isStandardDuration = STANDARD_PLAN_IDS.has(planId);
       const durationDays = isStandardDuration ? 180 : 365;
 
@@ -264,7 +300,7 @@ export async function POST(req: NextRequest) {
             amount: Number(payData.amount || order.order_amount || 0),
             currency: 'INR',
             gateway: 'cashfree',
-            startDate: new Date().toISOString().split('T')[0],
+            startDate: getISTDateString(),
             expiresAt: expiryDateStr,
             paymentId: paymentId || orderId,
             transactionId: paymentId || orderId,

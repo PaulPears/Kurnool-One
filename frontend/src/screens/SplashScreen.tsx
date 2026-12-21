@@ -57,9 +57,11 @@ export default function SplashScreen({ navigation }: any) {
       }
     };
 
+    let authDelayTimer: ReturnType<typeof setTimeout> | null = null;
     const unsubAuth = auth.onAuthStateChanged((fbUser) => {
       if (fbUser && !fbUser.isAnonymous) {
-        setTimeout(() => finishRouting(fbUser), 900);
+        if (authDelayTimer) clearTimeout(authDelayTimer);
+        authDelayTimer = setTimeout(() => finishRouting(fbUser), 900);
       }
     });
 
@@ -70,6 +72,7 @@ export default function SplashScreen({ navigation }: any) {
     return () => {
       unsubAuth();
       clearTimeout(timer);
+      if (authDelayTimer) clearTimeout(authDelayTimer);
     };
   }, []);
 

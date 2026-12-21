@@ -416,7 +416,7 @@ export default async function HomePage() {
 
                       {biz.whatsapp && (
                         <a
-                          href={`https://wa.me/${(() => { const d = (biz.whatsapp || '').replace(/[^0-9]/g, ''); return d.startsWith('91') && d.length > 10 ? d : `91${d.slice(-10)}`; })()}`}
+                          href={`https://wa.me/${(() => { const d = (biz.whatsapp || '').replace(/[^0-9]/g, ''); return d.startsWith('91') && d.length > 10 ? d : `91${d.slice(-10)}`; })()}?text=${encodeURIComponent(`Hello ${biz.name_en || ''}, I found your listing on Kurnool One.\n\nDownload Kurnool One App: https://play.google.com/store/apps/details?id=com.kurnoolone`)}`}
                           target="_blank"
                           rel="noreferrer"
                           className="py-2 px-3 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-bold flex items-center justify-center gap-1.5 transition whitespace-nowrap"
@@ -488,7 +488,7 @@ export default async function HomePage() {
                         />
                       ) : (
                         <div className="w-12 h-12 rounded-xl bg-teal-50 text-teal-700 flex items-center justify-center font-black text-lg shrink-0">
-                          {pro.fullName.charAt(0)}
+                          {(pro.fullName || 'P').charAt(0)}
                         </div>
                       )}
                       <div>
@@ -528,7 +528,7 @@ export default async function HomePage() {
                       </a>
                       {pro.whatsapp && (
                         <a
-                          href={`https://wa.me/${(() => { const d = (pro.whatsapp || '').replace(/[^0-9]/g, ''); return d.startsWith('91') && d.length > 10 ? d : `91${d.slice(-10)}`; })()}`}
+                          href={`https://wa.me/${(() => { const d = (pro.whatsapp || '').replace(/[^0-9]/g, ''); return d.startsWith('91') && d.length > 10 ? d : `91${d.slice(-10)}`; })()}?text=${encodeURIComponent(`Hello ${pro.fullName || ''}, I found your profile on Kurnool One and need your service.\n\nDownload Kurnool One App: https://play.google.com/store/apps/details?id=com.kurnoolone`)}`}
                           target="_blank"
                           rel="noreferrer"
                           className="flex-1 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-bold text-center transition flex items-center justify-center gap-1 whitespace-nowrap"

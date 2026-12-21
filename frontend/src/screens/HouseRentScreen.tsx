@@ -148,7 +148,7 @@ export default function HouseRentScreen({ navigation }: any) {
     try {
       const appUrl = 'https://play.google.com/store/apps/details?id=com.kurnoolone';
       await Share.share({
-        message: `🏠 *TO-LET in Kurnool: ${item.title_en}*\n💰 Rent: ₹${Number(item.monthlyRent || 0).toLocaleString('en-IN')}/month\n📍 Location: ${item.area}\n🏷️ ${item.bhk} • ${item.tenantPreference}\n📞 Contact Owner: ${item.ownerPhone}\n\nExplore more rental houses on Kurnool One App:\n👉 ${appUrl}`,
+        message: `🏠 *TO-LET in Kurnool: ${item.title_en}*\n💰 Rent: ₹${Number(item.monthlyRent || 0).toLocaleString('en-IN')}/month\n📍 Location: ${item.area}\n🏷️ ${item.bhk} • ${item.tenantPreference}\n\nOpen the Kurnool One App to view owner contact details:\n👉 ${appUrl}`,
       });
     } catch { }
   };
@@ -243,6 +243,15 @@ export default function HouseRentScreen({ navigation }: any) {
       return;
     }
 
+    const appUser = await getAppUser();
+    if (!appUser?.uid) {
+      Alert.alert('Sign In Required', 'Please sign in to post a house for rent.', [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Sign In', onPress: () => { setPostModalVisible(false); navigation.navigate('MobileFirebaseLogin'); } },
+      ]);
+      return;
+    }
+
     setPosting(true);
     try {
       let uploadedUrls: string[] = [];
@@ -255,9 +264,8 @@ export default function HouseRentScreen({ navigation }: any) {
         }
       }
 
-      const appUser = await getAppUser();
-      const uid = appUser?.uid || `owner_${Date.now()}`;
-      const ownerName = appUser?.displayName || 'Property Owner';
+      const uid = appUser.uid;
+      const ownerName = appUser.displayName || 'Property Owner';
 
       await createHouseRental({
         ownerUid: uid,

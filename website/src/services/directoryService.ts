@@ -875,7 +875,7 @@ export const BUSINESS_CATEGORIES = MASTER_CATEGORIES;
 
 // Legacy mapping support for seamless query backward compatibility
 export const LEGACY_BUSINESS_CATEGORY_MAP: Record<string, string> = {
-  food_dining: 'restaurants_cafes',
+  food_dining: 'restaurants_dining',
   health_wellness: 'hospitals_clinics',
   shopping: 'clothing_fashion',
   home_services: 'home_services_repairs',
@@ -910,8 +910,15 @@ const getListingTimestamp = (item: any): number => {
   return Number.isNaN(parsed) ? 0 : parsed;
 };
 
+const isPlanDateExpiredIST = (planExpiresAt?: string): boolean => {
+  if (!planExpiresAt) return false;
+  const iso = planExpiresAt.includes('T') ? planExpiresAt : `${planExpiresAt}T23:59:59+05:30`;
+  const parsed = new Date(iso).getTime();
+  return !Number.isNaN(parsed) && parsed < Date.now();
+};
+
 const getListingTierPriority = (item: any): number => {
-  const isExpired = item?.planExpiresAt ? new Date(item.planExpiresAt).getTime() < Date.now() : false;
+  const isExpired = isPlanDateExpiredIST(item?.planExpiresAt);
   if (isExpired) return 1;
   const tier = String(item?.tier || '').toLowerCase();
   const planId = String(item?.planId || '').toLowerCase();
@@ -921,6 +928,7 @@ const getListingTierPriority = (item: any): number => {
     tier === 'elite' ||
     planId === 'premium' ||
     planId === 'biz_premium' ||
+    planId === 'pro_premium' ||
     planId === 'pro_elite' ||
     planId === 'elite'
   ) {
@@ -1010,7 +1018,7 @@ export const fetchBusinesses = async (
       baseResults = webDirCache.businesses.data;
     } else {
       const coll = collection(db, 'businesses');
-      const q = query(coll, where('status', 'in', ['active', 'published', 'approved']), limit(100));
+      const q = query(coll, where('status', 'in', ['active', 'published', 'approved']), limit(500));
       const snap = await getDocs(q);
       baseResults = snap.empty ? [] : snap.docs.map(d => ({ id: d.id, ...d.data() } as BusinessItem));
       webDirCache.businesses = { data: baseResults, ts: Date.now() };
@@ -1045,7 +1053,7 @@ export const fetchProfessionals = async (): Promise<ProfessionalItem[]> => {
       return sortListingsByTierAndRecency([...webDirCache.professionals.data]);
     }
     const coll = collection(db, 'professionals');
-    const q = query(coll, where('status', 'in', ['active', 'published', 'approved']), limit(100));
+    const q = query(coll, where('status', 'in', ['active', 'published', 'approved']), limit(500));
     const snap = await getDocs(q);
     if (!snap.empty) {
       const list = snap.docs.map(d => ({ id: d.id, ...d.data() } as ProfessionalItem));
@@ -1102,7 +1110,8 @@ export const fetchWorshipPlaces = async (type?: string): Promise<PlaceItem[]> =>
     if (snap.empty) return [];
     const items = snap.docs.map(d => ({ id: d.id, ...d.data() } as PlaceItem));
     if (type && type !== 'all') {
-      return items.filter(p => p.type === type);
+      const target = type.toLowerCase();
+      return items.filter(p => (p.type || '').toLowerCase() === target);
     }
     return items;
   } catch {
@@ -1250,13 +1259,17 @@ const ALLOWED_UPLOAD_MIMES = new Set([
 ]);
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024; // 10MB
 
-export const uploadMediaFile = async (file: File, folder = 'media'): Promise<string> => {
+const validateUploadFile = (file: File): void => {
   if (file.size > MAX_UPLOAD_BYTES) {
     throw new Error('File exceeds the 10MB size limit. Please choose a smaller file.');
   }
   if (file.type && !ALLOWED_UPLOAD_MIMES.has(file.type.toLowerCase())) {
     throw new Error('Unsupported file type. Please upload a JPG, PNG, WebP, GIF, or MP4 file.');
   }
+};
+
+export const uploadMediaFile = async (file: File, folder = 'media'): Promise<string> => {
+  validateUploadFile(file);
   const filename = `${folder}_${Date.now()}_${Math.random().toString(36).substring(7)}_${file.name.replace(/[^a-zA-Z0-9.]/g, '_')}`;
   const storageRef = ref(storage, `${folder}/${filename}`);
   const task = await uploadBytesResumable(storageRef, file);
@@ -1264,6 +1277,7 @@ export const uploadMediaFile = async (file: File, folder = 'media'): Promise<str
 };
 
 export const uploadBusinessImage = async (file: File): Promise<string> => {
+  validateUploadFile(file);
   const filename = `biz_${Date.now()}_${Math.random().toString(36).substring(7)}_${file.name.replace(/[^a-zA-Z0-9.]/g, '_')}`;
   const storageRef = ref(storage, `businesses/${filename}`);
   const task = await uploadBytesResumable(storageRef, file);
@@ -1427,9 +1441,12 @@ export const registerPhoneRole = async (
       userRoles.push(role);
     }
 
+    const existingRole = userSnap.exists() ? String(userSnap.data()?.role || '') : '';
+    const preservedRole = existingRole === 'admin' || existingRole === 'super_admin' ? existingRole : role;
+
     await setDoc(userRef, {
       phone: formattedPhone,
-      role,
+      role: preservedRole,
       roles: userRoles,
       hasBusiness: userRoles.includes('business'),
       hasProfessional: userRoles.includes('professional'),
@@ -1466,9 +1483,10 @@ export const updateBusinessProfile = async (
 ): Promise<void> => {
   const bizRef = doc(db, 'businesses', businessId);
   await updateDoc(bizRef, {
-    ...data,
+    ...sanitizeFirestoreData(data),
     updatedAt: serverTimestamp(),
   });
+  invalidateWebDirectoryCache();
 };
 
 export const createBusinessOffer = async (
@@ -1520,6 +1538,7 @@ export const fetchMyBusinesses = async (ownerUid?: string): Promise<BusinessItem
 };
 
 export const uploadBusinessLogo = async (file: File): Promise<string> => {
+  validateUploadFile(file);
   const filename = `logo_${Date.now()}_${Math.random().toString(36).substring(7)}_${file.name.replace(/[^a-zA-Z0-9.]/g, '_')}`;
   const storageRef = ref(storage, `businesses/logos/${filename}`);
   const task = await uploadBytesResumable(storageRef, file);
@@ -1527,6 +1546,7 @@ export const uploadBusinessLogo = async (file: File): Promise<string> => {
 };
 
 export const uploadBusinessCover = async (file: File): Promise<string> => {
+  validateUploadFile(file);
   const filename = `cover_${Date.now()}_${Math.random().toString(36).substring(7)}_${file.name.replace(/[^a-zA-Z0-9.]/g, '_')}`;
   const storageRef = ref(storage, `businesses/covers/${filename}`);
   const task = await uploadBytesResumable(storageRef, file);
@@ -1537,13 +1557,22 @@ export const deleteBusiness = async (businessId: string): Promise<void> => {
   const docRef = doc(db, 'businesses', businessId);
   try {
     const snap = await getDoc(docRef);
-    const phone = snap.exists() ? snap.data()?.phone : '';
-    if (phone) {
-      const clean10 = String(phone).replace(/\D/g, '').slice(-10);
-      await Promise.allSettled([
-        deleteDoc(doc(db, 'registered_phones', `+91${clean10}`)),
-        deleteDoc(doc(db, 'registered_phones', clean10)),
+    const bizData = snap.exists() ? snap.data() : null;
+    const phone = bizData?.phone || '';
+    const ownerUid = bizData?.ownerUid || '';
+    if (phone && ownerUid) {
+      const [otherBiz, otherPro] = await Promise.all([
+        getDocs(query(collection(db, 'businesses'), where('ownerUid', '==', ownerUid), limit(2))),
+        getDocs(query(collection(db, 'professionals'), where('userId', '==', ownerUid), limit(1))),
       ]);
+      const hasOtherListing = otherBiz.docs.some((d) => d.id !== businessId) || !otherPro.empty;
+      if (!hasOtherListing) {
+        const clean10 = String(phone).replace(/\D/g, '').slice(-10);
+        await Promise.allSettled([
+          deleteDoc(doc(db, 'registered_phones', `+91${clean10}`)),
+          deleteDoc(doc(db, 'registered_phones', clean10)),
+        ]);
+      }
     }
     const [offersSnap, marketSnap, leadsSnap] = await Promise.all([
       getDocs(query(collection(db, 'promotions'), where('businessId', '==', businessId), limit(60))),
@@ -1566,13 +1595,22 @@ export const deleteProfessional = async (proId: string): Promise<void> => {
   const docRef = doc(db, 'professionals', proId);
   try {
     const snap = await getDoc(docRef);
-    const phone = snap.exists() ? snap.data()?.phone : '';
-    if (phone) {
-      const clean10 = String(phone).replace(/\D/g, '').slice(-10);
-      await Promise.allSettled([
-        deleteDoc(doc(db, 'registered_phones', `+91${clean10}`)),
-        deleteDoc(doc(db, 'registered_phones', clean10)),
+    const proData = snap.exists() ? snap.data() : null;
+    const phone = proData?.phone || '';
+    const ownerUid = proData?.userId || proData?.ownerUid || '';
+    if (phone && ownerUid) {
+      const [otherBiz, otherPro] = await Promise.all([
+        getDocs(query(collection(db, 'businesses'), where('ownerUid', '==', ownerUid), limit(1))),
+        getDocs(query(collection(db, 'professionals'), where('userId', '==', ownerUid), limit(2))),
       ]);
+      const hasOtherListing = !otherBiz.empty || otherPro.docs.some((d) => d.id !== proId);
+      if (!hasOtherListing) {
+        const clean10 = String(phone).replace(/\D/g, '').slice(-10);
+        await Promise.allSettled([
+          deleteDoc(doc(db, 'registered_phones', `+91${clean10}`)),
+          deleteDoc(doc(db, 'registered_phones', clean10)),
+        ]);
+      }
     }
     const [offersSnap, marketSnap, leadsSnap] = await Promise.all([
       getDocs(query(collection(db, 'promotions'), where('businessId', '==', proId), limit(60))),
@@ -1592,6 +1630,7 @@ export const deleteProfessional = async (proId: string): Promise<void> => {
 };
 
 export const uploadProfessionalAvatar = async (file: File): Promise<string> => {
+  validateUploadFile(file);
   const filename = `pro_${Date.now()}_${Math.random().toString(36).substring(7)}_${file.name.replace(/[^a-zA-Z0-9.]/g, '')}`;
   const storageRef = ref(storage, `professionals/${filename}`);
   const task = await uploadBytesResumable(storageRef, file);
@@ -1611,6 +1650,7 @@ export const registerProfessional = async (
     createdAt: serverTimestamp(),
   });
   const docRef = await addDoc(coll, payload);
+  invalidateWebDirectoryCache();
   return docRef.id;
 };
 
@@ -1665,6 +1705,7 @@ export const updateProfessionalProfile = async (
     ...sanitizeFirestoreData(updates),
     updatedAt: serverTimestamp(),
   });
+  invalidateWebDirectoryCache();
 };
 
 
@@ -1878,6 +1919,7 @@ export const fetchMyLeadsPage = async (
       fbConstraints.push(limit(pageSize));
       const snap = await getDocs(query(coll, ...fbConstraints));
       const leads = snap.docs
+        .filter((d) => (d.data() as any)?.actionType !== 'view')
         .map(d => ({ id: d.id, ...d.data() } as LeadItem))
         .sort((a: any, b: any) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
       return { leads, lastDoc: null, hasMore: false };
@@ -2088,15 +2130,31 @@ export async function fetchNews(): Promise<NewsItem[]> {
     let snap;
     try {
       snap = await getDocs(
-        query(collection(db, 'news'), where('status', '==', 'published'), orderBy('createdAt', 'desc'), limit(50))
+        query(collection(db, 'news'), where('status', 'in', ['published', 'approved']), orderBy('createdAt', 'desc'), limit(50))
       );
     } catch {
       snap = await getDocs(
-        query(collection(db, 'news'), where('status', '==', 'published'), limit(50))
+        query(collection(db, 'news'), where('status', 'in', ['published', 'approved']), limit(50))
       );
     }
     if (!snap.empty) {
-      const items = snap.docs.map(d => ({ id: d.id, ...d.data() } as NewsItem));
+      const items = snap.docs.map((d) => {
+        const raw = d.data() as any;
+        const createdMs = getMillis(raw);
+        const createdIso = createdMs ? new Date(createdMs).toISOString() : undefined;
+        return {
+          ...raw,
+          id: d.id,
+          content_en: raw.content_en || raw.summary_en || '',
+          content_te: raw.content_te || raw.summary_te || '',
+          createdAt: createdIso || (typeof raw.createdAt === 'string' ? raw.createdAt : undefined),
+          updatedAt: typeof raw.updatedAt?.toDate === 'function'
+            ? raw.updatedAt.toDate().toISOString()
+            : typeof raw.updatedAt === 'string'
+              ? raw.updatedAt
+              : undefined,
+        } as NewsItem;
+      });
       return items.sort((a, b) => getMillis(b) - getMillis(a));
     }
   } catch (err) {

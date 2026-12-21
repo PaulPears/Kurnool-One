@@ -106,7 +106,7 @@ export default function ProfessionalActionButtons({
   const cleanWa = (whatsapp || phone || '').replace(/[^0-9]/g, '');
   const waNumber = cleanWa.startsWith('91') && cleanWa.length > 10 ? cleanWa : `91${cleanWa.slice(-10)}`;
   const waHref = `https://wa.me/${waNumber}?text=${encodeURIComponent(
-    `Hello ${fullName}, I found your profile on Kurnool One and need your service.`
+    `Hello ${fullName}, I found your profile on Kurnool One and need your service.\n\nDownload Kurnool One App: https://play.google.com/store/apps/details?id=com.kurnoolone`
   )}`;
 
   return (

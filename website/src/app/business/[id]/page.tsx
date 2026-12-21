@@ -77,13 +77,11 @@ export default async function BusinessDetailPage({ params }: PageProps) {
   const { id } = await params;
   const business = await getCachedBusiness(id);
 
-  if (!business) {
+  if (!business || business.status === 'suspended') {
     notFound();
   }
 
-  const isExpired = business.planExpiresAt
-    ? new Date(business.planExpiresAt).getTime() < Date.now()
-    : false;
+  const isExpired = !isListingActivePaid(business) && Boolean(business.planExpiresAt);
   const isPaid = isListingActivePaid(business);
   const isFeatured = business.tier === 'featured' && !isExpired;
   const bizCategory = MASTER_CATEGORIES.find((c) => c.id === business.categoryId);
@@ -434,20 +432,6 @@ export default async function BusinessDetailPage({ params }: PageProps) {
                           className="px-2.5 py-1.5 rounded-lg bg-red-50 border border-red-200 text-red-700 hover:bg-red-100 text-xs font-bold transition"
                         >
                           YouTube ↗
-                        </a>
-                      )}
-                      {business.socialLinks.twitter && (
-                        <a
-                          href={
-                            business.socialLinks.twitter.startsWith('http')
-                              ? business.socialLinks.twitter
-                              : `https://${business.socialLinks.twitter}`
-                          }
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="px-2.5 py-1.5 rounded-lg bg-slate-100 border border-slate-200 text-slate-800 hover:bg-slate-200 text-xs font-bold transition"
-                        >
-                          Twitter / X ↗
                         </a>
                       )}
                       {business.socialLinks.linkedin && (

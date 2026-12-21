@@ -45,9 +45,15 @@ export default function ProfileScreen({ route, navigation }: any) {
   const [proCount, setProCount] = useState<number>(0);
   const [placeCount, setPlaceCount] = useState<number>(0);
   const hasLoadedRef = React.useRef(false);
+  const lastLoadedAtRef = React.useRef<number>(0);
 
   useFocusEffect(
     React.useCallback(() => {
+      const now = Date.now();
+      if (hasLoadedRef.current && now - lastLoadedAtRef.current < 120_000) {
+        return;
+      }
+      lastLoadedAtRef.current = now;
       loadProfile(hasLoadedRef.current);
       hasLoadedRef.current = true;
     }, [paramUserId])
@@ -391,7 +397,7 @@ export default function ProfileScreen({ route, navigation }: any) {
           {/* Official YouTube Channel */}
           <TouchableOpacity
             style={styles.menuCard}
-            onPress={() => Linking.openURL('https://youtube.com/@kurnoolone').catch(() => { })}
+            onPress={() => Linking.openURL('https://youtube.com/@kurnoolone?si=zeRP0RR5wl8KR6F3').catch(() => { })}
           >
             <View style={[styles.menuIconContainer, { backgroundColor: '#FEF2F2' }]}>
               <Ionicons name="logo-youtube" size={22} color="#DC2626" />

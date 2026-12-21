@@ -151,7 +151,9 @@ export function isListingActivePaid(item: {
       ? item.planExpiresAt.toMillis()
       : typeof item.planExpiresAt?.seconds === 'number'
         ? item.planExpiresAt.seconds * 1000
-        : new Date(item.planExpiresAt).getTime()
+        : typeof item.planExpiresAt === 'string' && !item.planExpiresAt.includes('T')
+          ? new Date(`${item.planExpiresAt}T23:59:59+05:30`).getTime()
+          : new Date(item.planExpiresAt).getTime()
     : NaN;
   const isExp = Number.isFinite(expMs) ? expMs < Date.now() : false;
   if (isExp) return false;

@@ -25,7 +25,8 @@ export const metadata: Metadata = {
 export default async function NewsPage() {
   let initialNews: NewsItem[] = [];
   try {
-    initialNews = (await fetchNews()) || [];
+    const fetched = (await fetchNews()) || [];
+    initialNews = JSON.parse(JSON.stringify(fetched));
   } catch {
     initialNews = [];
   }
@@ -58,7 +59,7 @@ export default async function NewsPage() {
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }}
       />
       <NewsClient initialNews={initialNews} />
     </>

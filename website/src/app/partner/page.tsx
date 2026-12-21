@@ -263,7 +263,7 @@ export default function PartnerProgramPage() {
             <span>{t('Official Partner Program', 'అధికారిక పార్ట్‌నర్ ప్రోగ్రామ్')}</span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-black tracking-tight">
-            {t('Earn ₹50 – ₹250 Per Paid Listing + Renewal Rewards', 'ప్రతి పెయిడ్ లిస్టింగ్‌పై ₹50 – ₹250 కమీషన్ పొందండి')}
+            {t('Earn ₹50 – ₹250 Per New Paid Listing', 'ప్రతి కొత్త పెయిడ్ లిస్టింగ్‌పై ₹50 – ₹250 కమీషన్ పొందండి')}
           </h1>
           <p className="text-xs sm:text-sm text-amber-50 max-w-2xl leading-relaxed">
             {t(
@@ -493,7 +493,7 @@ export default function PartnerProgramPage() {
                 <Link href="/partner-terms" className="text-blue-700 font-bold underline">
                   Kurnool One Partner Program Terms
                 </Link>
-                , Tiered Commission Model (₹50–₹250 on new paid listings, ₹25–₹150 on renewals), Zero-Cash Policy, and Monthly UPI Settlement Policy.
+                , Tiered Commission Model (₹50–₹250 one-time onboarding incentive per new paid listing), Zero-Cash Policy, and Monthly UPI Settlement Policy.
               </span>
             </label>
 
@@ -524,28 +524,28 @@ export default function PartnerProgramPage() {
             <div className="p-4 rounded-2xl bg-blue-50/60 border border-blue-200 flex items-center justify-between">
               <div>
                 <p className="font-black text-slate-900">Business Standard (₹399 / 6mo)</p>
-                <p className="text-slate-600 mt-0.5">Renewal: ₹50</p>
+                <p className="text-slate-600 mt-0.5">One-time onboarding incentive</p>
               </div>
               <span className="text-lg font-black text-blue-700">₹100</span>
             </div>
             <div className="p-4 rounded-2xl bg-amber-50/70 border border-amber-300 flex items-center justify-between">
               <div>
                 <p className="font-black text-slate-900">Business Featured (₹999 / 1yr)</p>
-                <p className="text-slate-600 mt-0.5">Renewal: ₹150</p>
+                <p className="text-slate-600 mt-0.5">One-time onboarding incentive</p>
               </div>
               <span className="text-lg font-black text-amber-700">₹250</span>
             </div>
             <div className="p-4 rounded-2xl bg-teal-50/60 border border-teal-200 flex items-center justify-between">
               <div>
                 <p className="font-black text-slate-900">Pro Standard (₹199 / 6mo)</p>
-                <p className="text-slate-600 mt-0.5">Renewal: ₹25</p>
+                <p className="text-slate-600 mt-0.5">One-time onboarding incentive</p>
               </div>
               <span className="text-lg font-black text-teal-700">₹50</span>
             </div>
             <div className="p-4 rounded-2xl bg-indigo-50/60 border border-indigo-200 flex items-center justify-between">
               <div>
                 <p className="font-black text-slate-900">Elite Pro (₹499 / 1yr)</p>
-                <p className="text-slate-600 mt-0.5">Renewal: ₹75</p>
+                <p className="text-slate-600 mt-0.5">One-time onboarding incentive</p>
               </div>
               <span className="text-lg font-black text-indigo-700">₹150</span>
             </div>

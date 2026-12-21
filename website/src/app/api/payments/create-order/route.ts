@@ -92,7 +92,27 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    if (!targetBizId && !targetProId) {
+      return NextResponse.json(
+        { success: false, error: 'A business or professional listing ID is required for payment.' },
+        { status: 400 }
+      );
+    }
+
     const plan = PLAN_PRICES[planId];
+
+    if (plan.targetType === 'business' && !targetBizId) {
+      return NextResponse.json(
+        { success: false, error: 'Selected plan is for Business listings only.' },
+        { status: 400 }
+      );
+    }
+    if (plan.targetType === 'professional' && !targetProId) {
+      return NextResponse.json(
+        { success: false, error: 'Selected plan is for Professional listings only.' },
+        { status: 400 }
+      );
+    }
 
     // Verify ownership of target listing & fetch fallback phone if needed
     let listingPhone = '';
@@ -103,7 +123,7 @@ export async function POST(req: NextRequest) {
       }
       const bizData = bizSnap.data() || {};
       const ownerUid = bizData.ownerUid || bizData.userId;
-      if (ownerUid && ownerUid !== decoded.uid) {
+      if (!ownerUid || ownerUid !== decoded.uid) {
         return NextResponse.json({ success: false, error: 'Forbidden: listing belongs to another account.' }, { status: 403 });
       }
       listingPhone = String(bizData.phone || bizData.whatsapp || '');
@@ -114,7 +134,7 @@ export async function POST(req: NextRequest) {
       }
       const proData = proSnap.data() || {};
       const ownerUid = proData.userId || proData.ownerUid;
-      if (ownerUid && ownerUid !== decoded.uid) {
+      if (!ownerUid || ownerUid !== decoded.uid) {
         return NextResponse.json({ success: false, error: 'Forbidden: listing belongs to another account.' }, { status: 403 });
       }
       listingPhone = String(proData.phone || proData.whatsapp || '');

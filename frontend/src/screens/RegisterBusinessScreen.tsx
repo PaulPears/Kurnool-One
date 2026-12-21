@@ -247,7 +247,6 @@ export default function RegisterBusinessScreen({ navigation }: any) {
         },
         planId: 'free',
         paymentStatus: 'free',
-        paymentId: '',
         tier: 'free',
         verificationBadge: 'none',
         claimStatus: 'claimed',

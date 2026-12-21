@@ -170,7 +170,7 @@ export default function Footer() {
                     Facebook
                   </a>
                   <a
-                    href="https://youtube.com/@kurnoolone"
+                    href="https://youtube.com/@kurnoolone?si=zeRP0RR5wl8KR6F3"
                     target="_blank"
                     rel="noopener noreferrer"
                     className="px-3 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-xs font-bold transition"

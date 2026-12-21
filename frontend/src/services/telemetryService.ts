@@ -35,7 +35,7 @@ export async function trackAppInstallOnce(uid?: string): Promise<void> {
     }
 
     const nowIso = new Date().toISOString();
-    const appVersion = Application.nativeApplicationVersion || '1.0.9';
+    const appVersion = Application.nativeApplicationVersion || '1.0.11';
     const payload: Record<string, any> = {
       platform: Platform.OS === 'ios' ? 'ios' : 'android',
       appVersion,

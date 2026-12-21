@@ -170,9 +170,9 @@ export default function HouseRentPage() {
     const matchesBhk = selectedBhk === 'All' || r.bhk === selectedBhk;
     const matchesQuery =
       !searchQuery ||
-      r.title_en.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      r.area.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      r.bhk.toLowerCase().includes(searchQuery.toLowerCase());
+      (r.title_en || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+      (r.area || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+      (r.bhk || '').toLowerCase().includes(searchQuery.toLowerCase());
     return matchesBhk && matchesQuery;
   });
 
@@ -322,7 +322,7 @@ export default function HouseRentPage() {
                   </div>
                   <div className="absolute top-3 right-3 bg-emerald-600 text-white text-[11px] font-bold px-2.5 py-1 rounded-full flex items-center gap-1 shadow-sm">
                     <IndianRupee className="w-3 h-3" />
-                    <span>{rental.monthlyRent.toLocaleString('en-IN')}/mo</span>
+                    <span>{Number(rental.monthlyRent || 0).toLocaleString('en-IN')}/mo</span>
                   </div>
                   {rental.images && rental.images.length > 0 && (
                     <div className="absolute bottom-2 right-2 bg-black/60 text-white text-[10px] px-2 py-0.5 rounded-md flex items-center gap-1">

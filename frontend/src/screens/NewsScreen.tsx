@@ -20,6 +20,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useLanguage } from '../context/LanguageContext';
+import { auth } from '../config/firebase';
 import { fetchNews, submitNewsStory, uploadNewsImage, NewsItem } from '../services/directoryService';
 import { pickImageWithFreeStyleCrop } from '../utils/imageUploadHelper';
 import { showInterstitialAd } from '../services/adService';
@@ -58,6 +59,17 @@ export default function NewsScreen({ navigation }: any) {
 
   const handleSubmitNews = async () => {
     if (submitting) return;
+    if (!auth.currentUser) {
+      Alert.alert(
+        language === 'en' ? 'Sign In Required' : 'సైన్ ఇన్ అవసరం',
+        language === 'en' ? 'Please sign in to submit a city update.' : 'సిటీ అప్‌డేట్ పంపడానికి దయచేసి సైన్ ఇన్ చేయండి.',
+        [
+          { text: language === 'en' ? 'Cancel' : 'రద్దు', style: 'cancel' },
+          { text: language === 'en' ? 'Sign In' : 'సైన్ ఇన్', onPress: () => { setSubmitModalVisible(false); navigation.navigate('MobileFirebaseLogin'); } },
+        ]
+      );
+      return;
+    }
     if (!headline.trim() || !content.trim() || !reporterName.trim() || !reporterPhone.trim()) {
       Alert.alert(
         language === 'en' ? 'Missing Details' : 'వివరాలు అసంపూర్ణం',

@@ -62,17 +62,23 @@ export default function SearchScreen({ navigation }: any) {
 
       if (activeFilter === 'all' || activeFilter === 'services') {
         const pros = await fetchProfessionals();
+        const getAreas = (areas: any): string[] =>
+          Array.isArray(areas)
+            ? areas
+            : typeof areas === 'string' && areas.trim()
+            ? areas.split(',').map((s) => s.trim()).filter(Boolean)
+            : [];
         const matchedPros = pros.filter(p =>
           (p.fullName || '').toLowerCase().includes(qLower) ||
           (p.category || '').toLowerCase().includes(qLower) ||
-          (p.serviceAreas || []).some(a => (a || '').toLowerCase().includes(qLower))
+          getAreas(p.serviceAreas).some(a => (a || '').toLowerCase().includes(qLower))
         );
         matchedPros.forEach(p => {
           combined.push({
             id: `pro_${p.id}`,
             type: 'professional',
             title: p.fullName || 'Professional',
-            subtitle: `${p.category || 'Service'} • ${p.experienceYears || 0} yrs exp • Areas: ${(p.serviceAreas || []).slice(0, 2).join(', ')}`,
+            subtitle: `${p.category || 'Service'} • ${p.experienceYears || 0} yrs exp • Areas: ${getAreas(p.serviceAreas).slice(0, 2).join(', ')}`,
             raw: p,
           });
         });

@@ -20,18 +20,23 @@ function isProPlanId(planId: string): boolean {
   return planId.startsWith('pro_');
 }
 
+function getISTDateString(d: Date = new Date()): string {
+  const ist = new Date(d.getTime() + 5.5 * 60 * 60 * 1000);
+  return ist.toISOString().split('T')[0];
+}
+
 function computeStackedExpiry(durationDays: number, existingExpiry?: string): string {
   const now = new Date();
   let base = now;
   if (existingExpiry) {
-    const parsed = new Date(existingExpiry);
+    const parsed = new Date(existingExpiry.includes('T') ? existingExpiry : `${existingExpiry}T23:59:59+05:30`);
     if (!Number.isNaN(parsed.getTime()) && parsed.getTime() > now.getTime()) {
       base = parsed;
     }
   }
   const next = new Date(base.getTime());
   next.setDate(next.getDate() + durationDays);
-  return next.toISOString().split('T')[0];
+  return getISTDateString(next);
 }
 
 export async function POST(req: NextRequest) {
@@ -194,7 +199,7 @@ export async function POST(req: NextRequest) {
       const targetData = preTargetSnap.data();
       if (preTargetSnap.exists) {
         const owner = targetData?.ownerUid || targetData?.userId;
-        if (owner && owner !== decoded.uid) {
+        if (!owner || owner !== decoded.uid) {
           return NextResponse.json(
             { success: false, error: 'Forbidden: target listing belongs to another user.' },
             { status: 403 }
@@ -314,7 +319,7 @@ export async function POST(req: NextRequest) {
           amount: orderAmountInr || (resolvedBusinessId ? (isStandardDuration ? 399 : 999) : isStandardDuration ? 199 : 499),
           currency: 'INR',
           gateway: 'cashfree',
-          startDate: new Date().toISOString().split('T')[0],
+          startDate: getISTDateString(),
           expiresAt: expiryDateStr,
           paymentId: resolvedPaymentId,
           transactionId: resolvedPaymentId,

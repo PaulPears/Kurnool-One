@@ -59,18 +59,18 @@ export default function ExploreScreen({ navigation }: any) {
 
   const onRefresh = async () => {
     setRefreshing(true);
-    await loadPlaces();
+    await loadPlaces(true);
     setRefreshing(false);
   };
 
-  const loadPlaces = async () => {
+  const loadPlaces = async (forceRefresh = false) => {
     setLoading(true);
     try {
       if (activeTab === 'tourist') {
-        const data = await fetchPlaces();
+        const data = await fetchPlaces(undefined, forceRefresh);
         setPlaces(data || []);
       } else {
-        const data = await fetchWorshipPlaces();
+        const data = await fetchWorshipPlaces(undefined, forceRefresh);
         setPlaces(data || []);
       }
     } catch (e) {
@@ -167,28 +167,34 @@ export default function ExploreScreen({ navigation }: any) {
 
       {/* Sub-Filters for Places of Worship */}
       {activeTab === 'worship' && (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={styles.subFilterRow}>
-          {[
-            { id: 'all', label: language === 'en' ? 'All Places' : 'అన్నీ', icon: 'sparkles' },
-            { id: 'temple', label: language === 'en' ? 'Temples' : 'ఆలయాలు', icon: 'flame' },
-            { id: 'masjid', label: language === 'en' ? 'Masjids' : 'మసీదులు', icon: 'moon' },
-            { id: 'church', label: language === 'en' ? 'Churches' : 'చర్చిలు', icon: 'sunny' },
-          ].map(f => {
-            const isSelected = worshipFilter === f.id;
-            return (
-              <TouchableOpacity
-                key={f.id}
-                onPress={() => setWorshipFilter(f.id as any)}
-                style={[styles.subFilterChip, isSelected && styles.subFilterChipActive]}
-              >
-                <Ionicons name={f.icon as any} size={12} color={isSelected ? '#FFFFFF' : '#475569'} />
-                <Text style={[styles.subFilterText, isSelected && styles.subFilterTextActive]}>
-                  {f.label}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </ScrollView>
+        <View style={styles.subFilterWrapper}>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.subFilterRow}
+          >
+            {[
+              { id: 'all', label: language === 'en' ? 'All Places' : 'అన్నీ', icon: 'sparkles' },
+              { id: 'temple', label: language === 'en' ? 'Temples' : 'ఆలయాలు', icon: 'flame' },
+              { id: 'masjid', label: language === 'en' ? 'Masjids' : 'మసీదులు', icon: 'moon' },
+              { id: 'church', label: language === 'en' ? 'Churches' : 'చర్చిలు', icon: 'sunny' },
+            ].map(f => {
+              const isSelected = worshipFilter === f.id;
+              return (
+                <TouchableOpacity
+                  key={f.id}
+                  onPress={() => setWorshipFilter(f.id as any)}
+                  style={[styles.subFilterChip, isSelected && styles.subFilterChipActive]}
+                >
+                  <Ionicons name={f.icon as any} size={13} color={isSelected ? '#FFFFFF' : '#475569'} />
+                  <Text style={[styles.subFilterText, isSelected && styles.subFilterTextActive]}>
+                    {f.label}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
+        </View>
       )}
 
       {/* Main List */}
@@ -364,7 +370,7 @@ export default function ExploreScreen({ navigation }: any) {
               </View>
 
               {/* Timings & Entry Fee */}
-              <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 12 }}>
                 {selectedPlace.timings ? (
                   <View style={styles.infoPill}>
                     <Ionicons name="time-outline" size={14} color="#1D4ED8" />
@@ -378,7 +384,26 @@ export default function ExploreScreen({ navigation }: any) {
                     <Text style={[styles.infoPillText, { color: '#065F46' }]}>{selectedPlace.entryFee}</Text>
                   </View>
                 ) : null}
+
+                {selectedPlace.bestTimeToVisit ? (
+                  <View style={[styles.infoPill, { backgroundColor: '#FFFBEB', borderColor: '#FDE68A' }]}>
+                    <Ionicons name="sunny-outline" size={14} color="#D97706" />
+                    <Text style={[styles.infoPillText, { color: '#92400E' }]}>Best Time: {selectedPlace.bestTimeToVisit}</Text>
+                  </View>
+                ) : null}
               </View>
+
+              {selectedPlace.dressCodeRules ? (
+                <View style={{ marginTop: 12, padding: 12, borderRadius: 12, backgroundColor: '#FFFBEB', borderWidth: 1, borderColor: '#FDE68A', flexDirection: 'row', alignItems: 'flex-start', gap: 8 }}>
+                  <Ionicons name="shield-checkmark-outline" size={16} color="#D97706" style={{ marginTop: 1 }} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ fontSize: 11, fontWeight: '800', color: '#92400E', marginBottom: 2 }}>
+                      {language === 'en' ? 'Visitor Guidelines & Dress Code' : 'సందర్శకుల నియమాలు'}
+                    </Text>
+                    <Text style={{ fontSize: 12, color: '#78350F', lineHeight: 18 }}>{selectedPlace.dressCodeRules}</Text>
+                  </View>
+                </View>
+              ) : null}
 
               {/* Description */}
               <View style={{ marginTop: 18 }}>
@@ -470,34 +495,37 @@ const styles = StyleSheet.create({
   segmentBtnActive: { backgroundColor: '#FFFFFF' },
   segmentText: { fontSize: 11, fontWeight: '700', color: '#64748B' },
   segmentTextActive: { color: '#2563EB', fontWeight: '800' },
-  subFilterRow: {
-    flexDirection: 'row',
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    gap: 8,
+  subFilterWrapper: {
     backgroundColor: '#FFFFFF',
     borderBottomWidth: 1,
-    borderBottomColor: '#F1F5F9',
+    borderBottomColor: '#E2E8F0',
+  },
+  subFilterRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    gap: 8,
   },
   subFilterChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
+    gap: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
     borderRadius: 20,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: '#F8FAFC',
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#CBD5E1',
   },
   subFilterChipActive: {
     backgroundColor: '#2563EB',
     borderColor: '#1D4ED8',
   },
   subFilterText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
-    color: '#475569',
+    color: '#334155',
   },
   subFilterTextActive: {
     color: '#FFFFFF',

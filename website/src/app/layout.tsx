@@ -66,6 +66,11 @@ export default function RootLayout({
                   logo: "https://kurnoolone.com/logo.png",
                   email: "kurnoolone1@gmail.com",
                   telephone: "+91-7780533086",
+                  sameAs: [
+                    "https://youtube.com/@kurnoolone?si=zeRP0RR5wl8KR6F3",
+                    "https://instagram.com/kurnoolone",
+                    "https://facebook.com/kurnoolone",
+                  ],
                   contactPoint: [
                     {
                       "@type": "ContactPoint",

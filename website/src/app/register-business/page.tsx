@@ -62,16 +62,43 @@ const COMMON_AMENITIES = [
 export default function RegisterBusinessPage() {
   const { user, loading: authLoading, loginWithGoogle } = useAuth();
 
-  // ─── PLAN SELECTION ────────────────────────────────────────────────────────
+  // ─── PLAN SELECTION & PARTNER REFERRAL ─────────────────────────────────────
   const [selectedPlanId, setSelectedPlanId] = useState<string>('biz_standard');
+  const [partnerCode, setPartnerCode] = useState('');
+  const [partnerValidation, setPartnerValidation] = useState<{ status: 'idle' | 'checking' | 'valid' | 'invalid'; name?: string }>({ status: 'idle' });
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    const planParam = new URLSearchParams(window.location.search).get('plan');
+    const sp = new URLSearchParams(window.location.search);
+    const planParam = sp.get('plan');
     if (planParam && BUSINESS_PRICING_PLANS.some((p) => p.id === planParam)) {
       setSelectedPlanId(planParam);
     }
+    const refParam = (sp.get('ref') || sp.get('partner') || '').trim().toUpperCase();
+    if (refParam) {
+      setPartnerCode(refParam);
+    }
   }, []);
+
+  const validatePartnerCodeInput = async (raw: string) => {
+    const clean = raw.trim().toUpperCase();
+    if (!clean) {
+      setPartnerValidation({ status: 'idle' });
+      return;
+    }
+    setPartnerValidation({ status: 'checking' });
+    try {
+      const res = await fetch(`/api/partners/validate-code?code=${encodeURIComponent(clean)}`);
+      const data = await res.json();
+      if (data?.valid) {
+        setPartnerValidation({ status: 'valid', name: data.partnerName });
+      } else {
+        setPartnerValidation({ status: 'invalid' });
+      }
+    } catch {
+      setPartnerValidation({ status: 'invalid' });
+    }
+  };
 
   // ─── BASIC INFO ────────────────────────────────────────────────────────────
   const [nameEn, setNameEn] = useState('');
@@ -98,7 +125,6 @@ export default function RegisterBusinessPage() {
   // ─── SOCIAL MEDIA & LINKS ─────────────────────────────────────────────────
   const [facebook, setFacebook] = useState('');
   const [instagram, setInstagram] = useState('');
-  const [twitter, setTwitter] = useState('');
   const [youtube, setYoutube] = useState('');
   const [linkedin, setLinkedin] = useState('');
 
@@ -313,12 +339,13 @@ export default function RegisterBusinessPage() {
           coverImage: thumbUrl || uploadedImages[0] || '',
           amenities: selectedAmenities,
           planId: 'free',
-          paymentStatus: selectedPlanId === 'biz_free' ? 'free' : 'unpaid',
-          status: selectedPlanId === 'biz_free' ? 'published' : 'pending_approval',
+          paymentStatus: 'free',
+          status: 'published',
           tier: 'free',
           verificationBadge: 'none',
           ownerUid: user?.uid,
           claimStatus: 'verified',
+          ...(partnerCode.trim() ? { partnerCode: partnerCode.trim().toUpperCase() } : {}),
         };
 
         docId = await registerBusiness(newBizData);
@@ -332,16 +359,8 @@ export default function RegisterBusinessPage() {
         }
       }
 
-      // Free plan completes immediately without payment gateway
+      // Free plan completes immediately without payment gateway (listing is already published as Free)
       if (selectedPlanId === 'biz_free') {
-        if (docId) {
-          await updateBusinessProfile(docId, {
-            status: 'published',
-            paymentStatus: 'free',
-            planId: 'free',
-            tier: 'free',
-          } as any);
-        }
         setPaymentDetails({
           planName: activePlan.name,
           amount: 0,
@@ -985,6 +1004,44 @@ export default function RegisterBusinessPage() {
                 );
               })}
             </div>
+          </div>
+
+          {/* Optional Partner Referral Code */}
+          <div className="pt-4 border-t border-slate-100 space-y-2">
+            <label className="text-xs font-extrabold text-slate-700 block">
+              Partner Referral Code <span className="text-slate-400 font-semibold">(Optional — e.g. KNL-1234)</span>
+            </label>
+            <div className="flex flex-col sm:flex-row gap-2 max-w-md">
+              <input
+                type="text"
+                value={partnerCode}
+                onChange={(e) => {
+                  setPartnerCode(e.target.value.toUpperCase());
+                  setPartnerValidation({ status: 'idle' });
+                }}
+                onBlur={() => validatePartnerCodeInput(partnerCode)}
+                placeholder="KNL-XXXX"
+                className="flex-1 px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-mono uppercase focus:bg-white focus:ring-2 focus:ring-blue-500 outline-none"
+              />
+              <button
+                type="button"
+                onClick={() => validatePartnerCodeInput(partnerCode)}
+                disabled={!partnerCode.trim() || partnerValidation.status === 'checking'}
+                className="px-4 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-bold hover:bg-slate-800 disabled:opacity-50 cursor-pointer"
+              >
+                {partnerValidation.status === 'checking' ? 'Checking...' : 'Apply'}
+              </button>
+            </div>
+            {partnerValidation.status === 'valid' && (
+              <p className="text-xs font-bold text-emerald-600">
+                ✓ Valid Partner Code{partnerValidation.name ? ` (${partnerValidation.name})` : ''}
+              </p>
+            )}
+            {partnerValidation.status === 'invalid' && (
+              <p className="text-xs font-bold text-rose-600">
+                Code not recognized. You can still submit without a partner code.
+              </p>
+            )}
           </div>
         </div>
 

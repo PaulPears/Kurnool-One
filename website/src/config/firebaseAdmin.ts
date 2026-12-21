@@ -50,7 +50,11 @@ export function calculatePartnerCommission(
   const normalized = (planId || '').toLowerCase();
   const isStandard =
     normalized === 'biz_standard' ||
+    normalized === 'biz_monthly' ||
+    normalized === 'biz_half_yearly' ||
     normalized === 'pro_standard' ||
+    normalized === 'pro_monthly' ||
+    normalized === 'pro_half_yearly' ||
     normalized === 'standard' ||
     normalized === 'verified' ||
     normalized === 'half_yearly' ||

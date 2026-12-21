@@ -201,6 +201,10 @@ export default function DedicatedAdminConsole() {
   const [leadActionFilter, setLeadActionFilter] = useState<'all' | 'contact' | 'view'>('all');
   const [leadSearch, setLeadSearch] = useState('');
   const ADMIN_PAGE_SIZE = 25;
+  const BROADCAST_PAGE_SIZE = 10;
+  const [dataError, setDataError] = useState<string | null>(null);
+  const [worshipTypeFilter, setWorshipTypeFilter] = useState<'all' | 'temple' | 'masjid' | 'church'>('all');
+  const [worshipSearch, setWorshipSearch] = useState('');
   const [visibleCounts, setVisibleCounts] = useState<Record<string, number>>({});
   const [overviewCounts, setOverviewCounts] = useState<Record<string, number>>({});
   const [expiryFilter, setExpiryFilter] = useState<'all' | 'expired' | 'expiring_7' | 'expiring_30' | 'paid' | 'free'>('all');
@@ -280,9 +284,14 @@ export default function DedicatedAdminConsole() {
     title_en: '',
     title_te: '',
     summary_en: '',
-    category: 'City Update',
+    category: 'Civic',
     source: 'Kurnool One News Desk',
     imageUrl: '',
+  });
+  const [partnerReferralsData, setPartnerReferralsData] = useState<{ businesses: any[]; pros: any[]; loading: boolean }>({
+    businesses: [],
+    pros: [],
+    loading: false,
   });
 
   const [deleteConfirmModal, setDeleteConfirmModal] = useState<{
@@ -339,6 +348,35 @@ export default function DedicatedAdminConsole() {
     longitude: 78.0373,
     isPromoted: false,
   });
+
+  useEffect(() => {
+    if (!referralsModalPartner) {
+      setPartnerReferralsData({ businesses: [], pros: [], loading: false });
+      return;
+    }
+    const pCode = (referralsModalPartner.partnerCode || `KNL-${referralsModalPartner.phone?.slice(-4) || ''}`).toUpperCase();
+    if (!pCode) return;
+    let active = true;
+    setPartnerReferralsData({ businesses: [], pros: [], loading: true });
+    Promise.all([
+      getDocs(query(collection(db, 'businesses'), where('partnerCode', '==', pCode), limit(200))),
+      getDocs(query(collection(db, 'professionals'), where('partnerCode', '==', pCode), limit(200))),
+    ])
+      .then(([bSnap, pSnap]) => {
+        if (!active) return;
+        setPartnerReferralsData({
+          businesses: bSnap.docs.map((d) => ({ id: d.id, ...d.data() })),
+          pros: pSnap.docs.map((d) => ({ id: d.id, ...d.data() })),
+          loading: false,
+        });
+      })
+      .catch(() => {
+        if (active) setPartnerReferralsData({ businesses: [], pros: [], loading: false });
+      });
+    return () => {
+      active = false;
+    };
+  }, [referralsModalPartner]);
 
   // ─── AUTH CHECK ON MOUNT (Firebase Auth session verified against allowlist/role) ──
   useEffect(() => {
@@ -437,6 +475,9 @@ export default function DedicatedAdminConsole() {
       await signOut(auth);
       localStorage.removeItem('kurnool_admin_session');
     } catch {}
+    loadedTabsRef.current.clear();
+    cursorsRef.current = {};
+    setDataError(null);
     setIsAuthenticated(false);
     setAdminPassword('');
   };
@@ -473,6 +514,7 @@ export default function DedicatedAdminConsole() {
       delC,
       reportsC,
       installsC,
+      notifsC,
     ] = await Promise.all([
       countOf('businesses'),
       countOf('professionals'),
@@ -489,6 +531,7 @@ export default function DedicatedAdminConsole() {
       countOf('deletion_requests'),
       countOf('reports'),
       countOf('app_installs'),
+      countOf('broadcast_notifications'),
     ]);
     setOverviewCounts({
       businesses: bizC,
@@ -506,12 +549,16 @@ export default function DedicatedAdminConsole() {
       deletion_requests: delC,
       reported_content: reportsC,
       app_installs: installsC,
+      notifications: notifsC,
     });
   };
 
   // ─── LAZY PER-TAB FIRESTORE LOADER WITH TRUE startAfter(25) CURSOR PAGINATION ───
   const loadTabData = async (tab: AdminTab, append = false) => {
-    if (!append) setRefreshing(true);
+    if (!append) {
+      setRefreshing(true);
+      setDataError(null);
+    }
     try {
       const cursor = append ? cursorsRef.current[tab] : null;
 
@@ -639,8 +686,8 @@ export default function DedicatedAdminConsole() {
         }
       } else if (tab === 'notifications') {
         const q = cursor
-          ? query(collection(db, 'broadcast_notifications'), orderBy('createdAt', 'desc'), startAfter(cursor), limit(ADMIN_PAGE_SIZE))
-          : query(collection(db, 'broadcast_notifications'), orderBy('createdAt', 'desc'), limit(ADMIN_PAGE_SIZE));
+          ? query(collection(db, 'broadcast_notifications'), orderBy('createdAt', 'desc'), startAfter(cursor), limit(BROADCAST_PAGE_SIZE))
+          : query(collection(db, 'broadcast_notifications'), orderBy('createdAt', 'desc'), limit(BROADCAST_PAGE_SIZE));
         const snap = await getDocs(q);
         const items = snap.docs.map((d) => {
           const raw: any = d.data();
@@ -652,7 +699,7 @@ export default function DedicatedAdminConsole() {
           return { id: d.id, ...raw, sentAt } as BroadcastNotificationItem;
         });
         cursorsRef.current.notifications = snap.docs[snap.docs.length - 1] || null;
-        setHasMoreServer((p) => ({ ...p, notifications: snap.docs.length === ADMIN_PAGE_SIZE }));
+        setHasMoreServer((p) => ({ ...p, notifications: snap.docs.length === BROADCAST_PAGE_SIZE }));
         setNotificationsList((prev) => (append ? [...prev, ...items.filter((i) => !prev.some((x) => x.id === i.id))] : items));
       } else if (tab === 'news') {
         const q = cursor
@@ -703,13 +750,17 @@ export default function DedicatedAdminConsole() {
         const repQuery = cursor
           ? query(collection(db, 'reports'), startAfter(cursor), limit(ADMIN_PAGE_SIZE))
           : query(collection(db, 'reports'), limit(ADMIN_PAGE_SIZE));
-        const [directRepSnap, postRepSnap] = await Promise.all([
-          getDocs(repQuery).catch(() => null),
-          !append ? getDocs(query(collection(db, 'posts'), where('reportCount', '>', 0), limit(ADMIN_PAGE_SIZE))).catch(() => null) : Promise.resolve(null),
-        ]);
+        const directRepSnap = await getDocs(repQuery);
+        const postRepSnap = !append
+          ? await getDocs(query(collection(db, 'posts'), where('reportCount', '>', 0), limit(ADMIN_PAGE_SIZE))).catch(() => null)
+          : null;
         const aggregatedReports: any[] = [];
         if (directRepSnap && !directRepSnap.empty) {
-          directRepSnap.forEach((d) => aggregatedReports.push({ id: d.id, sourceCollection: 'reports', reportType: 'listing_or_general', ...d.data() }));
+          directRepSnap.forEach((d) => {
+            const raw: any = d.data();
+            if (raw.status === 'dismissed' || raw.status === 'resolved') return;
+            aggregatedReports.push({ id: d.id, sourceCollection: 'reports', reportType: raw.reportType || raw.itemType || 'listing_or_general', ...raw });
+          });
           cursorsRef.current.reported_content = directRepSnap.docs[directRepSnap.docs.length - 1] || null;
           setHasMoreServer((p) => ({ ...p, reported_content: directRepSnap.docs.length === ADMIN_PAGE_SIZE }));
         } else {
@@ -718,12 +769,14 @@ export default function DedicatedAdminConsole() {
         if (postRepSnap && !postRepSnap.empty) {
           postRepSnap.forEach((d) => aggregatedReports.push({ id: d.id, sourceCollection: 'posts', reportType: 'community_post', ...d.data() }));
         }
+        aggregatedReports.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
         setReportsList((prev) => (append ? [...prev, ...aggregatedReports.filter((i) => !prev.some((x) => x.id === i.id))] : aggregatedReports));
       }
 
       loadedTabsRef.current.add(tab);
-    } catch (err) {
+    } catch (err: any) {
       console.error(`Failed to load admin tab (${tab}):`, err);
+      setDataError(`Failed to load ${tab}: ${err?.message || 'Permission or network error. Please refresh or re-login.'}`);
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -1254,9 +1307,41 @@ export default function DedicatedAdminConsole() {
 
     try {
       if (type === 'business') {
+        const [revSnap, promoSnap, marketSnap, leadsSnap] = await Promise.allSettled([
+          getDocs(query(collection(db, 'businesses', id, 'reviews'), limit(200))),
+          getDocs(query(collection(db, 'promotions'), where('businessId', '==', id), limit(100))),
+          getDocs(query(collection(db, 'marketplace'), where('businessId', '==', id), limit(100))),
+          getDocs(query(collection(db, 'leads'), where('targetId', '==', id), limit(200))),
+        ]);
+        const childDeletes: Promise<void>[] = [];
+        if (revSnap.status === 'fulfilled') revSnap.value.docs.forEach((d) => childDeletes.push(deleteDoc(d.ref)));
+        if (promoSnap.status === 'fulfilled') promoSnap.value.docs.forEach((d) => childDeletes.push(deleteDoc(d.ref)));
+        if (marketSnap.status === 'fulfilled') marketSnap.value.docs.forEach((d) => childDeletes.push(deleteDoc(d.ref)));
+        if (leadsSnap.status === 'fulfilled') leadsSnap.value.docs.forEach((d) => childDeletes.push(deleteDoc(d.ref)));
+        if (childDeletes.length > 0) await Promise.allSettled(childDeletes);
         await deleteDoc(doc(db, 'businesses', id));
         setBusinesses((prev) => prev.filter((b) => b.id !== id));
       } else if (type === 'professional') {
+        const [revSnap, promoBizSnap, promoProSnap, marketSnap, leadsSnap] = await Promise.allSettled([
+          getDocs(query(collection(db, 'professionals', id, 'reviews'), limit(200))),
+          getDocs(query(collection(db, 'promotions'), where('businessId', '==', id), limit(100))),
+          getDocs(query(collection(db, 'promotions'), where('professionalId', '==', id), limit(100))),
+          getDocs(query(collection(db, 'marketplace'), where('proId', '==', id), limit(100))),
+          getDocs(query(collection(db, 'leads'), where('targetId', '==', id), limit(200))),
+        ]);
+        const childDeletes: Promise<void>[] = [];
+        const seenPaths = new Set<string>();
+        for (const res of [revSnap, promoBizSnap, promoProSnap, marketSnap, leadsSnap]) {
+          if (res.status === 'fulfilled') {
+            res.value.docs.forEach((d) => {
+              if (!seenPaths.has(d.ref.path)) {
+                seenPaths.add(d.ref.path);
+                childDeletes.push(deleteDoc(d.ref));
+              }
+            });
+          }
+        }
+        if (childDeletes.length > 0) await Promise.allSettled(childDeletes);
         await deleteDoc(doc(db, 'professionals', id));
         setProfessionals((prev) => prev.filter((p) => p.id !== id));
       } else if (type === 'place') {
@@ -1541,7 +1626,16 @@ export default function DedicatedAdminConsole() {
             body: JSON.stringify({
               title: notificationForm.title.trim(),
               body: notificationForm.body.trim(),
-              targetScreen: notificationForm.actionUrl.trim() || 'Home',
+              targetScreen: (() => {
+                const raw = (notificationForm.actionUrl || '').trim().toLowerCase();
+                if (!raw || raw === '/') return 'Home';
+                if (raw.includes('offer')) return 'Offers';
+                if (raw.includes('news')) return 'News';
+                if (raw.includes('explore')) return 'Explore';
+                if (raw.includes('rent')) return 'HouseRent';
+                if (raw.includes('directory')) return 'Directory';
+                return notificationForm.actionUrl.trim().replace(/^\//, '') || 'Home';
+              })(),
               targetAudience: notificationForm.targetAudience || 'all',
               imageUrl: notificationForm.imageUrl.trim() || '',
             }),
@@ -1567,8 +1661,8 @@ export default function DedicatedAdminConsole() {
         actionUrl: '/offers',
         imageUrl: '',
       });
-      const updated = await fetchBroadcastNotifications();
-      setNotificationsList(updated);
+      cursorsRef.current.notifications = null;
+      await Promise.all([loadTabData('notifications', false), loadOverviewCounts()]);
     } catch (err: any) {
       alert('Failed to send notification: ' + (err?.message || err));
     } finally {
@@ -2284,6 +2378,21 @@ export default function DedicatedAdminConsole() {
 
       {/* ─── MAIN CONTENT VIEWPORT ─────────────────────────────────────────── */}
       <main className="flex-1 flex flex-col overflow-y-auto">
+        {dataError && (
+          <div className="mx-6 mt-4 p-3.5 rounded-xl bg-rose-950/80 border border-rose-500/40 text-rose-200 text-xs font-bold flex items-center justify-between gap-3">
+            <span>⚠️ {dataError}</span>
+            <button
+              type="button"
+              onClick={() => {
+                setDataError(null);
+                loadData();
+              }}
+              className="px-3 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-[11px] font-black shrink-0"
+            >
+              Retry
+            </button>
+          </div>
+        )}
         {/* Top Header */}
         <header className="p-6 bg-slate-900/60 border-b border-slate-800/80 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
@@ -3546,7 +3655,7 @@ export default function DedicatedAdminConsole() {
                   onClick={() => {
                     setEditingPlace(null);
                     setPlaceForm({
-                      type: 'temple',
+                      type: worshipTypeFilter === 'all' ? 'temple' : worshipTypeFilter,
                       name_en: '',
                       name_te: '',
                       description_en: '',
@@ -3554,9 +3663,10 @@ export default function DedicatedAdminConsole() {
                       address: '',
                       timings: '06:00 AM - 08:30 PM',
                       entryFee: 'Free',
-                      bestTimeToVisit: 'Morning & Evening Aarti',
-                      dressCodeRules: 'Traditional Attire Preferred',
+                      bestTimeToVisit: 'Morning & Evening',
+                      dressCodeRules: 'Modest & Respectful Attire',
                       photos: '',
+                      mapUrl: '',
                       latitude: 15.8281,
                       longitude: 78.0373,
                       isPromoted: false,
@@ -3570,8 +3680,47 @@ export default function DedicatedAdminConsole() {
                 </button>
               </div>
 
+              {/* Filter by Temple / Masjid / Church + Search */}
+              <div className="flex flex-wrap items-center justify-between gap-3 bg-slate-900 border border-slate-800 p-4 rounded-2xl">
+                <div className="flex flex-wrap items-center gap-2">
+                  {[
+                    { id: 'all', label: `All (${worshipPlaces.length})` },
+                    { id: 'temple', label: `🛕 Temples (${worshipPlaces.filter((w) => (w.type || '').toLowerCase() === 'temple').length})` },
+                    { id: 'masjid', label: `🕌 Masjids (${worshipPlaces.filter((w) => (w.type || '').toLowerCase() === 'masjid').length})` },
+                    { id: 'church', label: `⛪ Churches (${worshipPlaces.filter((w) => (w.type || '').toLowerCase() === 'church').length})` },
+                  ].map((f) => (
+                    <button
+                      key={f.id}
+                      type="button"
+                      onClick={() => setWorshipTypeFilter(f.id as any)}
+                      className={`px-3 py-1.5 rounded-xl text-xs font-bold transition ${
+                        worshipTypeFilter === f.id
+                          ? 'bg-amber-600 text-white'
+                          : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
+                      }`}
+                    >
+                      {f.label}
+                    </button>
+                  ))}
+                </div>
+                <input
+                  type="text"
+                  value={worshipSearch}
+                  onChange={(e) => setWorshipSearch(e.target.value)}
+                  placeholder="Search temple, masjid, church..."
+                  className="px-3 py-1.5 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white outline-none w-full sm:w-64"
+                />
+              </div>
+
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                {worshipPlaces.map((wp) => (
+                {worshipPlaces
+                  .filter((wp) => {
+                    const matchType = worshipTypeFilter === 'all' || (wp.type || '').toLowerCase() === worshipTypeFilter;
+                    const q = worshipSearch.trim().toLowerCase();
+                    const matchQ = !q || (wp.name_en || '').toLowerCase().includes(q) || (wp.address || '').toLowerCase().includes(q);
+                    return matchType && matchQ;
+                  })
+                  .map((wp) => (
                   <div
                     key={wp.id}
                     className="rounded-2xl bg-slate-900 border border-slate-800 overflow-hidden flex flex-col justify-between"
@@ -4365,6 +4514,27 @@ export default function DedicatedAdminConsole() {
                     </table>
                   </div>
                 )}
+
+                {notificationsList.length > 0 && (
+                  <div className="pt-3 border-t border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-3">
+                    <span className="text-xs text-slate-400">
+                      Showing <strong className="text-white">{notificationsList.length}</strong>
+                      {overviewCounts.notifications ? ` of ${overviewCounts.notifications}` : ''} sent broadcasts (latest first)
+                    </span>
+                    {hasMoreServer.notifications ? (
+                      <button
+                        type="button"
+                        disabled={loadingMoreKey === 'notifications'}
+                        onClick={() => loadMoreRows('notifications')}
+                        className="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white text-xs font-black transition"
+                      >
+                        {loadingMoreKey === 'notifications' ? 'Loading Next 10...' : 'Load More (+10)'}
+                      </button>
+                    ) : (
+                      <span className="text-[11px] font-bold text-emerald-400">✓ All broadcasts loaded</span>
+                    )}
+                  </div>
+                )}
               </div>
             </div>
           )}
@@ -4909,8 +5079,8 @@ export default function DedicatedAdminConsole() {
       {/* ─── MODAL: VIEW PARTNER REFERRALS (ONBOARDED BUSINESSES & PROS) ─── */}
       {referralsModalPartner && (() => {
         const pCode = (referralsModalPartner.partnerCode || `KNL-${referralsModalPartner.phone?.slice(-4) || ''}`).toUpperCase();
-        const refBusinesses = businesses.filter((b: any) => (b.partnerCode || '').toUpperCase() === pCode);
-        const refPros = professionals.filter((p: any) => (p.partnerCode || '').toUpperCase() === pCode);
+        const refBusinesses = partnerReferralsData.businesses;
+        const refPros = partnerReferralsData.pros;
         return (
           <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
             <div className="bg-slate-900 border border-slate-800 w-full max-w-2xl max-h-[85vh] overflow-y-auto rounded-3xl p-6 sm:p-8 shadow-2xl space-y-5">
@@ -5081,7 +5251,7 @@ export default function DedicatedAdminConsole() {
                         );
                         await Promise.all(
                           ledgerSnap.docs
-                            .filter((d) => d.data()?.status !== 'paid')
+                            .filter((d) => d.data()?.status === 'pending_payout')
                             .map((d) =>
                               updateDoc(doc(db, 'partner_ledger', d.id), {
                                 status: 'paid',
@@ -5883,10 +6053,21 @@ export default function DedicatedAdminConsole() {
                     type="text"
                     value={placeForm.dressCodeRules}
                     onChange={(e) => setPlaceForm({ ...placeForm, dressCodeRules: e.target.value })}
-                    placeholder="e.g. Traditional attire, photography rules"
+                    placeholder="e.g. Modest attire, photography rules"
                     className="w-full px-3 py-2.5 bg-slate-950 border border-slate-700 rounded-xl text-white outline-none"
                   />
                 </div>
+              </div>
+
+              <div>
+                <label className="block text-slate-400 font-bold mb-1">Best Time to Visit</label>
+                <input
+                  type="text"
+                  value={placeForm.bestTimeToVisit}
+                  onChange={(e) => setPlaceForm({ ...placeForm, bestTimeToVisit: e.target.value })}
+                  placeholder="e.g. Morning & Evening, Friday Prayers, Sunday Mass"
+                  className="w-full px-3 py-2.5 bg-slate-950 border border-slate-700 rounded-xl text-white outline-none"
+                />
               </div>
 
               <div>

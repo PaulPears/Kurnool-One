@@ -23,15 +23,25 @@ export function loadCashfreeSdk(): Promise<boolean> {
     if (typeof window.Cashfree === 'function') return resolve(true);
     const existing = document.querySelector('script[src="https://sdk.cashfree.com/js/v3/cashfree.js"]');
     if (existing) {
-      existing.addEventListener('load', () => resolve(typeof window.Cashfree === 'function'));
-      existing.addEventListener('error', () => resolve(false));
-      return;
+      if (existing.getAttribute('data-cf-failed') === 'true') {
+        existing.remove();
+      } else {
+        existing.addEventListener('load', () => resolve(typeof window.Cashfree === 'function'));
+        existing.addEventListener('error', () => {
+          existing.setAttribute('data-cf-failed', 'true');
+          resolve(false);
+        });
+        return;
+      }
     }
     const script = document.createElement('script');
     script.src = 'https://sdk.cashfree.com/js/v3/cashfree.js';
     script.async = true;
     script.onload = () => resolve(typeof window.Cashfree === 'function');
-    script.onerror = () => resolve(false);
+    script.onerror = () => {
+      script.setAttribute('data-cf-failed', 'true');
+      resolve(false);
+    };
     document.body.appendChild(script);
   });
 }

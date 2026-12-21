@@ -61,7 +61,7 @@ if ($builtApk) {
 }
 
 Write-Host ">>> Building Google Play Console Release AAB Bundle..." -ForegroundColor Yellow
-.\gradlew.bat app:bundleRelease -x lint -x test --no-build-cache -PreactNativeArchitectures=arm64-v8a @args
+.\gradlew.bat app:bundleRelease -x lint -x test --no-build-cache "-PreactNativeArchitectures=armeabi-v7a,arm64-v8a" @args
 
 if ($LASTEXITCODE -ne 0) {
     Write-Error "Gradle AAB build failed with exit code $LASTEXITCODE"

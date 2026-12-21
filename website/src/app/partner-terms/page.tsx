@@ -52,13 +52,13 @@ export default function PartnerTermsPage() {
               Commissions are credited only when a referred Business or Skilled Professional registers using your valid referral code (<code>KNL-XXXX</code>) and completes a verified, non-refunded online listing plan payment on Kurnool One. Partner payouts are paid later by Virtual Net Hub (Kurnool One) from its own revenue and are never collected or split inside the payment gateway checkout:
             </p>
             <ul className="list-disc pl-5 text-xs text-slate-600 space-y-1">
-              <li><strong>Business Standard (₹399 / 6 Months):</strong> ₹100 initial commission • ₹50 renewal commission</li>
-              <li><strong>Business Featured (₹999 / 1 Year):</strong> ₹250 initial commission • ₹150 renewal commission</li>
-              <li><strong>Professional Standard (₹199 / 6 Months):</strong> ₹50 initial commission • ₹25 renewal commission</li>
-              <li><strong>Professional Elite (₹499 / 1 Year):</strong> ₹150 initial commission • ₹75 renewal commission</li>
+              <li><strong>Business Standard (₹399 / 6 Months):</strong> ₹100 one-time onboarding incentive</li>
+              <li><strong>Business Featured (₹999 / 1 Year):</strong> ₹250 one-time onboarding incentive</li>
+              <li><strong>Professional Standard (₹199 / 6 Months):</strong> ₹50 one-time onboarding incentive</li>
+              <li><strong>Professional Elite (₹499 / 1 Year):</strong> ₹150 one-time onboarding incentive</li>
             </ul>
             <p className="text-xs text-slate-500 italic">
-              Free listings do not earn any commission until upgraded to an active paid plan.
+              Commissions are strictly one-time initial onboarding incentives per newly referred listing (no renewal commissions). Free listings do not earn any commission until upgraded to an active paid plan.
             </p>
           </section>
 

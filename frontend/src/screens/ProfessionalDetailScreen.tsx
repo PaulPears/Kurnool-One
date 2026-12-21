@@ -223,7 +223,9 @@ export default function ProfessionalDetailScreen({ route, navigation }: any) {
     } else if (action === 'whatsapp' && (pro.whatsapp || pro.phone)) {
       const clean = String(pro.whatsapp || pro.phone).replace(/\D/g, '').slice(-10);
       if (clean.length === 10) {
-        const msg = encodeURIComponent(`Hello ${pro.fullName}, I found your profile on Kurnool One and need your service.`);
+        const msg = encodeURIComponent(
+          `Hello ${pro.fullName}, I found your profile on Kurnool One and need your service.\n\nDownload Kurnool One App: https://play.google.com/store/apps/details?id=com.kurnoolone`
+        );
         Linking.openURL(`https://wa.me/91${clean}?text=${msg}`).catch(() => { });
       }
     }
@@ -438,7 +440,7 @@ export default function ProfessionalDetailScreen({ route, navigation }: any) {
         )}
 
         {/* Social Media & Online Profiles */}
-        {(pro.instagramUrl || pro.youtubeUrl || pro.linkedinUrl || pro.twitterUrl || pro.facebookUrl || pro.websiteUrl) && (
+        {(pro.instagramUrl || pro.youtubeUrl || pro.linkedinUrl || pro.facebookUrl || pro.websiteUrl) && (
           <View style={styles.card}>
             <Text style={styles.cardTitle}>Social & Online Profiles</Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
@@ -458,12 +460,6 @@ export default function ProfessionalDetailScreen({ route, navigation }: any) {
                 <TouchableOpacity onPress={() => handleOpenLink(pro.linkedinUrl)} style={[styles.areaPill, { backgroundColor: '#EFF6FF' }]}>
                   <Ionicons name="logo-linkedin" size={16} color="#0284C7" />
                   <Text style={[styles.areaPillText, { color: '#0369A1' }]}>LinkedIn</Text>
-                </TouchableOpacity>
-              )}
-              {pro.twitterUrl && (
-                <TouchableOpacity onPress={() => handleOpenLink(pro.twitterUrl)} style={[styles.areaPill, { backgroundColor: '#F8FAFC' }]}>
-                  <Ionicons name="logo-twitter" size={16} color="#0F172A" />
-                  <Text style={[styles.areaPillText, { color: '#0F172A' }]}>Twitter / X</Text>
                 </TouchableOpacity>
               )}
               {pro.facebookUrl && (

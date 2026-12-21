@@ -59,12 +59,6 @@ export default function NewsClient({ initialNews = [] }: { initialNews?: NewsIte
   const [submitting, setSubmitting] = useState(false);
   const [submitSuccess, setSubmitSuccess] = useState(false);
 
-  useEffect(() => {
-    if (initialNews.length === 0) {
-      loadNews();
-    }
-  }, [initialNews.length]);
-
   const loadNews = async () => {
     setLoading(true);
     try {
@@ -77,6 +71,12 @@ export default function NewsClient({ initialNews = [] }: { initialNews?: NewsIte
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    if (initialNews.length === 0) {
+      loadNews();
+    }
+  }, [initialNews.length]);
 
   const handleSubmitNews = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -136,11 +136,12 @@ export default function NewsClient({ initialNews = [] }: { initialNews?: NewsIte
 
   const filteredNews = newsList.filter((item) => {
     const matchesCat = selectedCat === 'All' || item.category === selectedCat;
+    const q = searchQuery.toLowerCase();
     const matchesQuery =
       !searchQuery ||
-      item.title_en.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      (item.title_te && item.title_te.toLowerCase().includes(searchQuery.toLowerCase())) ||
-      (item.area && item.area.toLowerCase().includes(searchQuery.toLowerCase()));
+      (item.title_en || '').toLowerCase().includes(q) ||
+      (item.title_te && item.title_te.toLowerCase().includes(q)) ||
+      (item.area && item.area.toLowerCase().includes(q));
     return matchesCat && matchesQuery;
   });
 
@@ -232,16 +233,11 @@ export default function NewsClient({ initialNews = [] }: { initialNews?: NewsIte
             )}
           </p>
           <button
-            onClick={() => {
-              if (!user) {
-                window.location.href = '/login?returnUrl=/news';
-                return;
-              }
-              setSubmitModalOpen(true);
-            }}
+            type="button"
+            onClick={() => setAppModalOpen(true)}
             className="px-6 py-2.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-bold text-xs transition cursor-pointer shadow-md shadow-blue-100"
           >
-            {t('Submit News Story', 'వార్తను సమర్పించండి')}
+            {t('Share a City Update', 'నగర అప్‌డేట్ షేర్ చేయండి')}
           </button>
         </div>
       ) : (
@@ -291,7 +287,9 @@ export default function NewsClient({ initialNews = [] }: { initialNews?: NewsIte
                   </h3>
 
                   <p className="text-xs text-slate-600 line-clamp-3 leading-relaxed">
-                    {language === 'te' && item.content_te ? item.content_te : item.content_en}
+                    {language === 'te' && item.content_te
+                      ? item.content_te
+                      : item.content_en || (item as any).summary_en || ''}
                   </p>
                 </div>
               </div>
@@ -309,7 +307,7 @@ export default function NewsClient({ initialNews = [] }: { initialNews?: NewsIte
 
       {/* Story Reader Full Modal */}
       {readerModalOpen && activeStory && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+        <div className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
           <div className="bg-white rounded-3xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 sm:p-8 shadow-2xl relative space-y-6">
             <button
               onClick={() => setReaderModalOpen(false)}
@@ -354,7 +352,9 @@ export default function NewsClient({ initialNews = [] }: { initialNews?: NewsIte
               </div>
 
               <div className="text-slate-700 text-sm leading-relaxed space-y-4 whitespace-pre-line pt-2">
-                {language === 'te' && activeStory.content_te ? activeStory.content_te : activeStory.content_en}
+                {language === 'te' && activeStory.content_te
+                  ? activeStory.content_te
+                  : activeStory.content_en || (activeStory as any).summary_en || ''}
               </div>
             </div>
           </div>

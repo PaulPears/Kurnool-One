@@ -452,7 +452,7 @@ export default async function DirectoryPage({
 
                         {isProPaidActive && (
                           <a
-                            href={`https://wa.me/${waNum}?text=${encodeURIComponent(`Hello ${pro.fullName}, I found your profile on Kurnool One and need your service.`)}`}
+                            href={`https://wa.me/${waNum}?text=${encodeURIComponent(`Hello ${pro.fullName}, I found your profile on Kurnool One and need your service.\n\nDownload Kurnool One App: https://play.google.com/store/apps/details?id=com.kurnoolone`)}`}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-xs transition"
@@ -630,7 +630,7 @@ export default async function DirectoryPage({
 
                         {isBizPaidActive && (
                           <a
-                            href={`https://wa.me/${waNum}?text=${encodeURIComponent(`Hello ${b.name_en}, I found your listing on Kurnool One.`)}`}
+                            href={`https://wa.me/${waNum}?text=${encodeURIComponent(`Hello ${b.name_en}, I found your listing on Kurnool One.\n\nDownload Kurnool One App: https://play.google.com/store/apps/details?id=com.kurnoolone`)}`}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white transition text-xs font-bold shadow-xs whitespace-nowrap"
