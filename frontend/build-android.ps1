@@ -1,5 +1,10 @@
 $ErrorActionPreference = "Stop"
 
+# Prefer IPv4 to prevent Java/Gradle wrapper connection timeouts on IPv6-flaky networks
+if ($env:GRADLE_OPTS -notmatch "preferIPv4Stack") {
+    $env:GRADLE_OPTS = "$($env:GRADLE_OPTS) -Djava.net.preferIPv4Stack=true".Trim()
+}
+
 if (-not $env:JAVA_HOME -or -not (Test-Path "$env:JAVA_HOME\bin\java.exe")) {
     $candidates = @(
         "F:\Pears_Important\.gradle\jdks\eclipse_adoptium-17-amd64-windows.2",
@@ -42,6 +47,12 @@ if (Test-Path "$PSScriptRoot\android\app\build") {
 }
 
 Set-Location $PSScriptRoot\android
+Write-Host ">>> Generating React Native New-Arch Codegen Artifacts..." -ForegroundColor Yellow
+.\gradlew.bat generateCodegenArtifactsFromSchema --no-build-cache
+if ($LASTEXITCODE -ne 0) {
+    Write-Error "Gradle codegen failed with exit code $LASTEXITCODE"
+}
+
 Write-Host ">>> Building Standalone Release APK..." -ForegroundColor Yellow
 .\gradlew.bat app:assembleRelease -x lint -x test --no-build-cache -PreactNativeArchitectures=arm64-v8a @args
 
