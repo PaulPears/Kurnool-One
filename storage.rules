@@ -16,8 +16,8 @@ service firebase.storage {
       ];
     }
 
-    // Strict raster image & video MIME allowlist (blocks SVG XSS / HTML uploads)
-    function isSafeMedia() {
+    // Strict raster image allowlist (blocks SVG XSS / HTML uploads)
+    function isSafeImage() {
       return request.resource != null && (
         request.resource.contentType in [
           'image/jpeg',
@@ -26,15 +26,33 @@ service firebase.storage {
           'image/webp',
           'image/gif',
           'image/heic',
-          'image/heif',
-          'video/mp4',
-          'video/webm'
+          'image/heif'
         ]
       );
     }
 
+    // Admin-only video allowlist (MP4 / WebM / QuickTime MOV)
+    function isSafeVideo() {
+      return request.resource != null && (
+        request.resource.contentType in [
+          'video/mp4',
+          'video/webm',
+          'video/quicktime'
+        ]
+      );
+    }
+
+    // Strict raster image & video MIME allowlist (blocks SVG XSS / HTML uploads)
+    function isSafeMedia() {
+      return isSafeImage() || isSafeVideo();
+    }
+
     function isValidSize() {
       return request.resource != null && request.resource.size < 10 * 1024 * 1024; // 10MB limit
+    }
+
+    function isValidVideoSize() {
+      return request.resource != null && request.resource.size < 25 * 1024 * 1024; // 25MB admin video cap
     }
 
     // Public read for all published media
@@ -98,10 +116,16 @@ service firebase.storage {
       allow update, delete: if isAdmin();
     }
 
-    // Citizen news / updates photos
+    // Citizen news / updates photos (strictly images for non-admins; admins may also upload images)
     match /news/{fileName} {
-      allow create: if isAuthenticated() && isSafeMedia() && isValidSize();
+      allow create: if isAuthenticated() && isSafeImage() && isValidSize();
       allow update, delete: if isAdmin();
+    }
+
+    // Admin-only City Update videos (9:16 Reels, 16:9 Landscape, 1:1 Square — max 25MB)
+    match /news/videos/{fileName} {
+      allow create, update: if isAdmin() && isSafeVideo() && isValidVideoSize();
+      allow delete: if isAdmin();
     }
 
     // User community posts media (UID-scoped)

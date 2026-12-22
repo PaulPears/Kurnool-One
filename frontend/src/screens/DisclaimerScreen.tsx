@@ -10,6 +10,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useLanguage } from '../context/LanguageContext';
+import { SUPPORT_CONTACT } from '../config/contact';
 
 export default function DisclaimerScreen({ navigation }: any) {
   const { language } = useLanguage();
@@ -136,8 +137,9 @@ export default function DisclaimerScreen({ navigation }: any) {
             M Paul Pears — Proprietor &amp; Resident Grievance Officer, Virtual Net Hub (Kurnool One)
           </Text>
           <Text style={styles.bodyText}>Udyam Reg: UDYAM-AP-07-0117005</Text>
-          <Text style={styles.bodyText}>Email: kurnoolone1@gmail.com</Text>
-          <Text style={styles.bodyText}>Phone / WhatsApp: +91 77805 33086 / +91 90633 67768</Text>
+          <Text style={styles.bodyText}>Email: {SUPPORT_CONTACT.email}</Text>
+          <Text style={styles.bodyText}>Mobile: {SUPPORT_CONTACT.allMobilesDisplay}</Text>
+          <Text style={styles.bodyText}>WhatsApp: {SUPPORT_CONTACT.whatsappNumbersDisplay}</Text>
           <Text style={styles.bodyText}>Address: 44-72-A2, Cross Road 3, Prakash Nagar, Kurnool, Andhra Pradesh – 518004, India</Text>
           <Text style={styles.bodyText}>Response SLA: Acknowledged within 24 hours, resolved within 15 days.</Text>
         </View>

@@ -49,7 +49,7 @@ export default function PartnerTermsPage() {
           <section className="space-y-2">
             <h2 className="text-base font-bold text-slate-900">2. Commission Structure &amp; Tiered Rates</h2>
             <p className="text-xs text-slate-600 leading-relaxed">
-              Commissions are credited only when a referred Business or Skilled Professional registers using your valid referral code (<code>KNL-XXXX</code>) and completes a verified, non-refunded online listing plan payment on Kurnool One. Partner payouts are paid later by Virtual Net Hub (Kurnool One) from its own revenue and are never collected or split inside the payment gateway checkout:
+              Commissions are credited only when a referred Business or Skilled Professional registers using your valid referral code (<code>KNL-XXXX</code>) and completes a verified, non-refunded listing plan payment on Kurnool One (Website Cashfree or Android Google Play Billing). Partner payouts are paid later by Virtual Net Hub (Kurnool One) from its own revenue and are never collected or split inside the payment gateway checkout:
             </p>
             <ul className="list-disc pl-5 text-xs text-slate-600 space-y-1">
               <li><strong>Business Standard (₹399 / 6 Months):</strong> ₹100 one-time onboarding incentive</li>

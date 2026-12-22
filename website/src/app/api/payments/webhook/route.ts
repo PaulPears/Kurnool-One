@@ -95,18 +95,38 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ status: 'ok', received: true });
     }
 
-    // ─── REFUND SUCCESS (TRANSACTIONAL & IDEMPOTENT) ──────────────────────────
+    // ─── REFUND SUCCESS (TRANSACTIONAL & IDEMPOTENT; PARTIAL-REFUND SAFE) ────
     if (eventType === 'REFUND_STATUS_WEBHOOK' && String(refund.refund_status || '').toUpperCase() === 'SUCCESS') {
       if (orderId) {
         const payRef = adminDb.collection('payments').doc(orderId);
         const subRef = adminDb.collection('subscriptions').doc(orderId);
         const ledgerRef = adminDb.collection('partner_ledger').doc(orderId);
+        const refundAmount = Number(refund.refund_amount || 0);
+        const refundIdStr = String(refund.cf_refund_id || refund.refund_id || '');
 
         await adminDb.runTransaction(async (tx) => {
           const paySnap = await tx.get(payRef);
           if (!paySnap.exists) return;
           const payData = paySnap.data() || {};
           if (payData.status === 'refunded') return;
+
+          const paidAmount = Number(payData.amount || 0);
+          const prevPartial = Number(payData.partialRefundAmount || 0);
+          const cumulativeRefunded = refundAmount > 0 ? prevPartial + refundAmount : paidAmount;
+          const isPartialRefund =
+            refundAmount > 0 && paidAmount > 0 && cumulativeRefunded < paidAmount - 0.01;
+
+          // Partial refund: accumulate refunded amount without revoking the customer's active listing
+          if (isPartialRefund) {
+            tx.update(payRef, {
+              refundType: 'PARTIAL',
+              partialRefundAmount: cumulativeRefunded,
+              refundId: refundIdStr,
+              partialRefundedAt: FieldValue.serverTimestamp(),
+              updatedAt: FieldValue.serverTimestamp(),
+            });
+            return;
+          }
 
           const ledgerSnap = await tx.get(ledgerRef);
           const ledgerData = ledgerSnap.exists ? ledgerSnap.data() || {} : null;
@@ -127,7 +147,9 @@ export async function POST(req: NextRequest) {
 
           tx.update(payRef, {
             status: 'refunded',
-            refundId: String(refund.cf_refund_id || ''),
+            refundType: 'FULL',
+            refundAmount: refundAmount > 0 ? refundAmount : paidAmount,
+            refundId: refundIdStr,
             refundedAt: FieldValue.serverTimestamp(),
           });
           tx.set(

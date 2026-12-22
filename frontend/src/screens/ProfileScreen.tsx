@@ -18,6 +18,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useLanguage } from '../context/LanguageContext';
 import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
+import { SUPPORT_CONTACT, getPrimaryWhatsAppUrl, getSecondaryWhatsAppUrl } from '../config/contact';
 import { auth, db } from '../config/firebase';
 import { collection, getCountFromServer } from 'firebase/firestore';
 import { getUser } from '../services/firestoreService';
@@ -312,42 +313,97 @@ export default function ProfileScreen({ route, navigation }: any) {
             {language === 'en' ? 'Connect with Kurnool One' : 'కర్నూలు వన్ తో అనుసంధానం'}
           </Text>
 
-          {/* WhatsApp Support Line 1 */}
+          {/* Primary WhatsApp & Call Helpline */}
           <TouchableOpacity
             style={styles.menuCard}
-            onPress={() => Linking.openURL('https://wa.me/917780533086?text=Hello%20Kurnool%20One%20Support').catch(() => { })}
+            onPress={() => Linking.openURL(getPrimaryWhatsAppUrl('Hello Kurnool One Support')).catch(() => { })}
           >
             <View style={[styles.menuIconContainer, { backgroundColor: '#DCFCE7' }]}>
               <Ionicons name="logo-whatsapp" size={22} color="#16A34A" />
             </View>
             <View style={styles.menuContent}>
               <Text style={styles.menuTitle}>
-                {language === 'en' ? 'WhatsApp Helpline (Line 1)' : 'వాట్సాప్ హెల్ప్‌లైన్ (లైన్ 1)'}
+                {language === 'en' ? 'Primary WhatsApp Helpline' : 'ప్రధాన వాట్సాప్ హెల్ప్‌లైన్'}
               </Text>
               <Text style={styles.menuSubtitle}>
-                +91 77805 33086 • {language === 'en' ? '9:00 AM – 9:00 PM' : 'ఉ. 9:00 - రా. 9:00'}
+                {SUPPORT_CONTACT.primaryMobile.display} • {language === 'en' ? '9:00 AM – 9:00 PM' : 'ఉ. 9:00 - రా. 9:00'}
               </Text>
             </View>
             <Ionicons name="open-outline" size={16} color="#16A34A" />
           </TouchableOpacity>
 
-          {/* WhatsApp Support Line 2 */}
+          {/* Additional WhatsApp Helpline */}
           <TouchableOpacity
             style={styles.menuCard}
-            onPress={() => Linking.openURL('https://wa.me/919063367768?text=Hello%20Kurnool%20One%20Support').catch(() => { })}
+            onPress={() => Linking.openURL(getSecondaryWhatsAppUrl('Hello Kurnool One Support')).catch(() => { })}
           >
             <View style={[styles.menuIconContainer, { backgroundColor: '#DCFCE7' }]}>
               <Ionicons name="logo-whatsapp" size={22} color="#16A34A" />
             </View>
             <View style={styles.menuContent}>
               <Text style={styles.menuTitle}>
-                {language === 'en' ? 'WhatsApp Helpline (Line 2)' : 'వాట్సాప్ హెల్ప్‌లైన్ (లైన్ 2)'}
+                {language === 'en' ? 'Additional WhatsApp Helpline' : 'అదనపు వాట్సాప్ హెల్ప్‌లైన్'}
               </Text>
               <Text style={styles.menuSubtitle}>
-                +91 90633 67768 • {language === 'en' ? '9:00 AM – 9:00 PM' : 'ఉ. 9:00 - రా. 9:00'}
+                {SUPPORT_CONTACT.thirdMobile.display} • {language === 'en' ? '9:00 AM – 9:00 PM' : 'ఉ. 9:00 - రా. 9:00'}
               </Text>
             </View>
             <Ionicons name="open-outline" size={16} color="#16A34A" />
+          </TouchableOpacity>
+
+          {/* Call Support Numbers (All 3 Directly Tappable) */}
+          <TouchableOpacity
+            style={styles.menuCard}
+            onPress={() => Linking.openURL(`tel:${SUPPORT_CONTACT.primaryMobile.e164}`).catch(() => { })}
+          >
+            <View style={[styles.menuIconContainer, { backgroundColor: '#EFF6FF' }]}>
+              <Ionicons name="call-outline" size={22} color="#2563EB" />
+            </View>
+            <View style={styles.menuContent}>
+              <Text style={styles.menuTitle}>
+                {language === 'en' ? 'Primary Mobile Support' : 'ప్రధాన మొబైల్ సపోర్ట్'}
+              </Text>
+              <Text style={styles.menuSubtitle}>
+                {SUPPORT_CONTACT.primaryMobile.display} • {language === 'en' ? '9:00 AM – 9:00 PM' : 'ఉ. 9:00 - రా. 9:00'}
+              </Text>
+            </View>
+            <Ionicons name="call" size={16} color="#2563EB" />
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.menuCard}
+            onPress={() => Linking.openURL(`tel:${SUPPORT_CONTACT.secondMobile.e164}`).catch(() => { })}
+          >
+            <View style={[styles.menuIconContainer, { backgroundColor: '#EFF6FF' }]}>
+              <Ionicons name="call-outline" size={22} color="#2563EB" />
+            </View>
+            <View style={styles.menuContent}>
+              <Text style={styles.menuTitle}>
+                {language === 'en' ? 'Support Mobile (Line 2)' : 'సపోర్ట్ మొబైల్ (లైన్ 2)'}
+              </Text>
+              <Text style={styles.menuSubtitle}>
+                {SUPPORT_CONTACT.secondMobile.display} • {language === 'en' ? '9:00 AM – 9:00 PM' : 'ఉ. 9:00 - రా. 9:00'}
+              </Text>
+            </View>
+            <Ionicons name="call" size={16} color="#2563EB" />
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.menuCard}
+            onPress={() => Linking.openURL(`tel:${SUPPORT_CONTACT.thirdMobile.e164}`).catch(() => { })}
+          >
+            <View style={[styles.menuIconContainer, { backgroundColor: '#EFF6FF' }]}>
+              <Ionicons name="call-outline" size={22} color="#2563EB" />
+            </View>
+            <View style={styles.menuContent}>
+              <Text style={styles.menuTitle}>
+                {language === 'en' ? 'Support Mobile (Line 3)' : 'సపోర్ట్ మొబైల్ (లైన్ 3)'}
+              </Text>
+              <Text style={styles.menuSubtitle}>
+                {SUPPORT_CONTACT.thirdMobile.display} • {language === 'en' ? '9:00 AM – 9:00 PM' : 'ఉ. 9:00 - రా. 9:00'}
+              </Text>
+            </View>
+            <Ionicons name="call" size={16} color="#2563EB" />
           </TouchableOpacity>
 
           {/* Share App */}

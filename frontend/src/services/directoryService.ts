@@ -1343,7 +1343,8 @@ export const registerBusiness = async (data: Partial<BusinessItem>): Promise<str
   const payload = sanitizeFirestoreData({
     ...data,
     ownerUid: data.ownerUid || user?.uid || '',
-    ownerEmail: data.ownerEmail || user?.email || '',
+    ownerEmail: data.ownerEmail || data.email || user?.email || '',
+    email: data.email || data.ownerEmail || user?.email || '',
     claimStatus: (data.ownerUid || user) ? 'claimed' : 'unclaimed',
     tier: data.tier || 'free',
     verificationBadge: data.verificationBadge || 'none',
@@ -1374,7 +1375,8 @@ export const registerProfessional = async (
   const payload = sanitizeFirestoreData({
     ...data,
     userId: data.userId || user?.uid || '',
-    email: data.email || user?.email || '',
+    email: data.email || (data as any).ownerEmail || user?.email || '',
+    ownerEmail: (data as any).ownerEmail || data.email || user?.email || '',
     ratingAvg: 0,
     ratingCount: 0,
     verifiedProfessional: false,
@@ -2094,7 +2096,7 @@ export const PROFESSIONAL_PRICING_PLANS: PricingPlan[] = [
     ],
   },
   {
-    id: 'pro_elite',
+    id: 'pro_premium',
     name: 'Elite Pro',
     name_te: 'ఎలైట్ ప్రో',
     price: 499,
@@ -2141,6 +2143,11 @@ export interface NewsItem {
   source?: string;
   sourceUrl?: string;
   imageUrl?: string;
+  mediaType?: 'image' | 'video';
+  videoUrl?: string;
+  videoThumbnailUrl?: string;
+  videoAspectRatio?: '9:16' | '16:9' | '1:1';
+  youtubeUrl?: string;
   publishedAt: string;
   dateStr?: string;
   category?: string;
@@ -2174,7 +2181,7 @@ export async function fetchNews(): Promise<NewsItem[]> {
     const coll = collection(db, 'news');
     let items: NewsItem[] = [];
     try {
-      const q = query(coll, where('status', '==', 'published'), orderBy('createdAt', 'desc'), limit(50));
+      const q = query(coll, where('status', 'in', ['published', 'approved']), orderBy('createdAt', 'desc'), limit(50));
       const snap = await getDocs(q);
       if (!snap.empty) {
         items = snap.docs.map(d => ({ id: d.id, ...d.data() } as NewsItem));
@@ -2451,7 +2458,8 @@ export const uploadNewsImage = async (uri: string): Promise<string> => {
   const storageRef = ref(storage, `news/${filename}`);
   const response = await fetch(uri);
   const blob = await response.blob();
-  const task = await uploadBytesResumable(storageRef, blob);
+  const contentType = blob.type && blob.type.toLowerCase().startsWith('image/') ? blob.type : 'image/jpeg';
+  const task = await uploadBytesResumable(storageRef, blob, { contentType });
   return await getDownloadURL(task.ref);
 };
 

@@ -1,5 +1,6 @@
 import React from 'react';
 import Link from 'next/link';
+import { SUPPORT_CONTACT } from '@/config/contact';
 import { ArrowLeft, CheckCircle2, Crown, Building2, Wrench, ShieldCheck } from 'lucide-react';
 
 export const metadata = {
@@ -284,7 +285,7 @@ export default function PricingPage() {
               <Link href="/terms" className="text-blue-600 font-bold hover:underline">Terms &amp; Conditions</Link>.
             </p>
             <p className="text-slate-500">
-              Operated by <strong>Virtual Net Hub (Proprietor: M Paul Pears)</strong> • Udyam Reg: UDYAM-AP-07-0117005 • 44-72-A2, Cross Road 3, Prakash Nagar, Kurnool, Andhra Pradesh – 518004, India • Support: kurnoolone1@gmail.com • +91 77805 33086 / +91 90633 67768
+              Operated by <strong>Virtual Net Hub (Proprietor: M Paul Pears)</strong> • Udyam Reg: UDYAM-AP-07-0117005 • 44-72-A2, Cross Road 3, Prakash Nagar, Kurnool, Andhra Pradesh – 518004, India • Support: {SUPPORT_CONTACT.email} • Mobile: {SUPPORT_CONTACT.allMobilesDisplay} • WhatsApp: {SUPPORT_CONTACT.whatsappNumbersDisplay}
             </p>
           </div>
         </div>

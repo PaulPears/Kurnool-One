@@ -59,6 +59,7 @@ import {
   Upload,
   Users,
   CreditCard,
+  Video,
 } from 'lucide-react';
 import { db, auth } from '@/config/firebase';
 import { signInWithEmailAndPassword, GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut } from 'firebase/auth';
@@ -92,6 +93,8 @@ import {
   sendBroadcastNotification,
   fetchBroadcastNotifications,
   deleteBroadcastNotification,
+  uploadAdminNewsImage,
+  uploadAdminNewsVideo,
   BroadcastNotificationItem,
   LeadItem,
   CategoryItem,
@@ -214,6 +217,44 @@ export default function DedicatedAdminConsole() {
   const [loadingMoreKey, setLoadingMoreKey] = useState<string | null>(null);
   const loadedTabsRef = React.useRef<Set<string>>(new Set());
   const cursorsRef = React.useRef<Record<string, QueryDocumentSnapshot<DocumentData> | null>>({});
+  const [ownerAccountsMap, setOwnerAccountsMap] = useState<Record<string, { email?: string; phone?: string; name?: string }>>({});
+  const ownerAccountsCacheRef = React.useRef<Set<string>>(new Set());
+  const newsModalOpenRef = React.useRef<boolean>(false);
+
+  const hydrateOwnerAccounts = async (uids: (string | undefined)[]) => {
+    const missing = Array.from(new Set(uids.filter((u): u is string => Boolean(u && !ownerAccountsCacheRef.current.has(u)))));
+    if (missing.length === 0) return;
+    missing.forEach((u) => ownerAccountsCacheRef.current.add(u));
+    const results = await Promise.all(
+      missing.map(async (uid) => {
+        try {
+          const snap = await getDoc(doc(db, 'users', uid));
+          if (!snap.exists()) return null;
+          const d = snap.data();
+          return [uid, { email: d.email || '', phone: d.phone || d.phoneNumber || '', name: d.fullName || d.displayName || d.name || '' }] as const;
+        } catch {
+          ownerAccountsCacheRef.current.delete(uid);
+          return null;
+        }
+      })
+    );
+    const additions: Record<string, { email?: string; phone?: string; name?: string }> = {};
+    for (const r of results) {
+      if (r) additions[r[0]] = r[1];
+    }
+    if (Object.keys(additions).length > 0) {
+      setOwnerAccountsMap((prev) => ({ ...prev, ...additions }));
+    }
+  };
+
+  const resolveOwnerEmail = React.useCallback((item: { ownerEmail?: string; email?: string; ownerUid?: string; userId?: string; createdBy?: string }): string => {
+    const raw = (item.ownerEmail || item.email || item.createdBy || '').trim();
+    if (raw && raw !== 'Registered User' && raw !== 'Registered Pro' && raw.includes('@')) return raw;
+    const uid = item.ownerUid || item.userId;
+    if (uid && ownerAccountsMap[uid]?.email) return ownerAccountsMap[uid].email!;
+    if (raw && raw !== 'Registered User' && raw !== 'Registered Pro') return raw;
+    return '';
+  }, [ownerAccountsMap]);
   const getVisibleCount = (key: string) => visibleCounts[key] || ADMIN_PAGE_SIZE;
   const loadMoreRows = async (key: AdminTab) => {
     setVisibleCounts((prev) => ({ ...prev, [key]: (prev[key] || ADMIN_PAGE_SIZE) + ADMIN_PAGE_SIZE }));
@@ -280,13 +321,33 @@ export default function DedicatedAdminConsole() {
   const [editingPlace, setEditingPlace] = useState<PlaceItem | null>(null);
   const [showPostNewsModal, setShowPostNewsModal] = useState(false);
   const [postingAdminNews, setPostingAdminNews] = useState(false);
-  const [adminNewsForm, setAdminNewsForm] = useState({
+  const [uploadingNewsImage, setUploadingNewsImage] = useState(false);
+  const [uploadingNewsVideo, setUploadingNewsVideo] = useState(false);
+  const [newsVideoProgress, setNewsVideoProgress] = useState(0);
+  const [adminNewsForm, setAdminNewsForm] = useState<{
+    title_en: string;
+    title_te: string;
+    summary_en: string;
+    category: string;
+    source: string;
+    mediaType: 'image' | 'video';
+    imageUrl: string;
+    videoUrl: string;
+    videoThumbnailUrl: string;
+    videoAspectRatio: '9:16' | '16:9' | '1:1';
+    youtubeUrl: string;
+  }>({
     title_en: '',
     title_te: '',
     summary_en: '',
     category: 'Civic',
     source: 'Kurnool One News Desk',
+    mediaType: 'image',
     imageUrl: '',
+    videoUrl: '',
+    videoThumbnailUrl: '',
+    videoAspectRatio: '9:16',
+    youtubeUrl: '',
   });
   const [partnerReferralsData, setPartnerReferralsData] = useState<{ businesses: any[]; pros: any[]; loading: boolean }>({
     businesses: [],
@@ -572,11 +633,12 @@ export default function DedicatedAdminConsole() {
         const items = snap.docs.map((d) => ({
           id: d.id,
           ...d.data(),
-          ownerEmail: d.data().ownerEmail || d.data().email || 'Registered User',
+          ownerEmail: d.data().ownerEmail || d.data().email || '',
         })) as BusinessItem[];
         cursorsRef.current.businesses = snap.docs[snap.docs.length - 1] || null;
         setHasMoreServer((p) => ({ ...p, businesses: snap.docs.length === ADMIN_PAGE_SIZE }));
         setBusinesses((prev) => (append ? [...prev, ...items.filter((i) => !prev.some((x) => x.id === i.id))] : items));
+        void hydrateOwnerAccounts(items.map((i) => i.ownerUid || (i as any).userId));
       } else if (tab === 'professionals') {
         const q = cursor
           ? query(collection(db, 'professionals'), startAfter(cursor), limit(ADMIN_PAGE_SIZE))
@@ -585,11 +647,13 @@ export default function DedicatedAdminConsole() {
         const items = snap.docs.map((d) => ({
           id: d.id,
           ...d.data(),
-          email: d.data().email || 'Registered Pro',
+          ownerEmail: d.data().ownerEmail || d.data().email || '',
+          email: d.data().email || d.data().ownerEmail || '',
         })) as ProfessionalItem[];
         cursorsRef.current.professionals = snap.docs[snap.docs.length - 1] || null;
         setHasMoreServer((p) => ({ ...p, professionals: snap.docs.length === ADMIN_PAGE_SIZE }));
         setProfessionals((prev) => (append ? [...prev, ...items.filter((i) => !prev.some((x) => x.id === i.id))] : items));
+        void hydrateOwnerAccounts(items.map((i) => i.userId || (i as any).ownerUid));
       } else if (tab === 'leads') {
         const q = cursor
           ? query(collection(db, 'leads'), orderBy('createdAt', 'desc'), startAfter(cursor), limit(ADMIN_PAGE_SIZE))
@@ -635,6 +699,15 @@ export default function DedicatedAdminConsole() {
         cursorsRef.current.users = snap.docs[snap.docs.length - 1] || null;
         setHasMoreServer((p) => ({ ...p, users: snap.docs.length === ADMIN_PAGE_SIZE }));
         setRegisteredUsers((prev) => (append ? [...prev, ...items.filter((i) => !prev.some((x) => x.id === i.id))] : items));
+        setOwnerAccountsMap((prev) => {
+          const next = { ...prev };
+          items.forEach((u) => {
+            ownerAccountsCacheRef.current.add(u.id);
+            const cleanPhone = u.phone && u.phone !== 'Google / Email User' ? u.phone : '';
+            next[u.id] = { email: u.email, phone: cleanPhone, name: u.fullName };
+          });
+          return next;
+        });
       } else if (tab === 'activity_logs') {
         const q = cursor
           ? query(collection(db, 'admin_audit_logs'), orderBy('timestamp', 'desc'), startAfter(cursor), limit(ADMIN_PAGE_SIZE))
@@ -1692,11 +1765,13 @@ export default function DedicatedAdminConsole() {
   // ─── FILTERED BUSINESSES ───────────────────────────────────────────────────
   const filteredBusinesses = useMemo(() => {
     const list = businesses.filter((b) => {
+      const resolvedEmail = resolveOwnerEmail(b as any);
       const matchesSearch =
         !searchQuery ||
         b.name_en?.toLowerCase().includes(searchQuery.toLowerCase()) ||
         b.phone?.includes(searchQuery) ||
-        b.address?.toLowerCase().includes(searchQuery.toLowerCase());
+        b.address?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        resolvedEmail.toLowerCase().includes(searchQuery.toLowerCase());
       const matchesStatus = statusFilter === 'all' || b.status === statusFilter;
       const matchesCategory = categoryFilter === 'all' || b.categoryId === categoryFilter;
       const days = getExpiryDaysLeft(b.planExpiresAt);
@@ -1717,16 +1792,18 @@ export default function DedicatedAdminConsole() {
       if (expirySort === 'expired_first') return (getExpiryDaysLeft(a.planExpiresAt) ?? 99999) - (getExpiryDaysLeft(b.planExpiresAt) ?? 99999);
       return 0;
     });
-  }, [businesses, searchQuery, statusFilter, categoryFilter, expiryFilter, expirySort]);
+  }, [businesses, searchQuery, statusFilter, categoryFilter, expiryFilter, expirySort, resolveOwnerEmail]);
 
   // ─── FILTERED PROFESSIONALS ────────────────────────────────────────────────
   const filteredPros = useMemo(() => {
     const list = professionals.filter((p) => {
+      const resolvedEmail = resolveOwnerEmail(p as any);
       const matchesSearch =
         !searchQuery ||
         p.fullName?.toLowerCase().includes(searchQuery.toLowerCase()) ||
         p.phone?.includes(searchQuery) ||
-        p.category?.toLowerCase().includes(searchQuery.toLowerCase());
+        p.category?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        resolvedEmail.toLowerCase().includes(searchQuery.toLowerCase());
       const matchesStatus = statusFilter === 'all' || p.status === statusFilter;
       const matchesCategory = categoryFilter === 'all' || p.category === categoryFilter;
       const days = getExpiryDaysLeft(p.planExpiresAt);
@@ -1747,7 +1824,7 @@ export default function DedicatedAdminConsole() {
       if (expirySort === 'expired_first') return (getExpiryDaysLeft(a.planExpiresAt) ?? 99999) - (getExpiryDaysLeft(b.planExpiresAt) ?? 99999);
       return 0;
     });
-  }, [professionals, searchQuery, statusFilter, categoryFilter, expiryFilter, expirySort]);
+  }, [professionals, searchQuery, statusFilter, categoryFilter, expiryFilter, expirySort, resolveOwnerEmail]);
 
   const filteredUsers = useMemo(() => {
     if (!searchQuery.trim()) return registeredUsers;
@@ -1756,6 +1833,7 @@ export default function DedicatedAdminConsole() {
       (u) =>
         (u.phone || '').toLowerCase().includes(q) ||
         (u.fullName || '').toLowerCase().includes(q) ||
+        (u.email || '').toLowerCase().includes(q) ||
         (u.activationCode || '').toLowerCase().includes(q) ||
         (u.role || '').toLowerCase().includes(q)
     );
@@ -2708,6 +2786,9 @@ export default function DedicatedAdminConsole() {
                             <tr key={u.id} className="hover:bg-slate-800/40 transition">
                               <td className="py-3 px-4">
                                 <span className="font-bold text-white block">{u.fullName}</span>
+                                {u.email ? (
+                                  <span className="text-[11px] text-blue-400 font-mono block">{u.email}</span>
+                                ) : null}
                                 <span className="text-[11px] text-slate-400 font-mono">📱 {u.phone?.startsWith('+') ? u.phone : `+91 ${u.phone}`}</span>
                               </td>
                               <td className="py-3 px-4">
@@ -2871,12 +2952,22 @@ export default function DedicatedAdminConsole() {
                             </span>
                           </td>
                           <td className="p-4">
-                            <span className="block font-mono text-xs text-blue-400">
-                              {b.ownerEmail || (b as any).createdBy || (b as any).email || 'Registered User'}
-                            </span>
-                            <span className="block text-[10px] text-slate-500 mt-0.5">
-                              {b.createdAt ? (typeof (b.createdAt as any).toDate === 'function' ? (b.createdAt as any).toDate().toLocaleDateString() : 'Active') : 'Registered'}
-                            </span>
+                            {(() => {
+                              const email = resolveOwnerEmail(b as any);
+                              const uid = b.ownerUid || (b as any).userId;
+                              const acct = uid ? ownerAccountsMap[uid] : undefined;
+                              return (
+                                <>
+                                  <span className={`block font-mono text-xs ${email ? 'text-blue-400' : 'text-slate-400'}`}>
+                                    {email || (acct?.phone ? `Phone: ${acct.phone}` : 'No email on account')}
+                                  </span>
+                                  <span className="block text-[10px] text-slate-500 mt-0.5">
+                                    {b.createdAt ? (typeof (b.createdAt as any).toDate === 'function' ? (b.createdAt as any).toDate().toLocaleDateString() : 'Active') : 'Registered'}
+                                    {uid ? ` · UID: ${uid.slice(0, 6)}…` : ''}
+                                  </span>
+                                </>
+                              );
+                            })()}
                           </td>
                           <td className="p-4">
                             <span className="px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 font-mono text-[10px]">
@@ -3377,6 +3468,7 @@ export default function DedicatedAdminConsole() {
                   <thead className="bg-slate-950 text-slate-400 uppercase text-[10px] tracking-wider border-b border-slate-800">
                     <tr>
                       <th className="p-4">Professional</th>
+                      <th className="p-4">Registered Account / Owner</th>
                       <th className="p-4">Skill Category</th>
                       <th className="p-4">Phone / WhatsApp</th>
                       <th className="p-4">Plan &amp; Expiry</th>
@@ -3387,7 +3479,7 @@ export default function DedicatedAdminConsole() {
                   <tbody className="divide-y divide-slate-800/60 font-medium">
                     {filteredPros.length === 0 ? (
                       <tr>
-                        <td colSpan={6} className="p-8 text-center text-slate-500">
+                        <td colSpan={7} className="p-8 text-center text-slate-500">
                           No professionals registered yet.
                         </td>
                       </tr>
@@ -3399,6 +3491,25 @@ export default function DedicatedAdminConsole() {
                             <span className="block text-[11px] text-slate-400">
                               {p.experienceYears ? `${p.experienceYears} Years Exp` : 'Professional'}
                             </span>
+                          </td>
+                          <td className="p-4">
+                            {(() => {
+                              const email = resolveOwnerEmail(p as any);
+                              const uid = p.userId || (p as any).ownerUid;
+                              const acct = uid ? ownerAccountsMap[uid] : undefined;
+                              return (
+                                <>
+                                  <span className={`block font-mono text-xs ${email ? 'text-blue-400' : 'text-slate-400'}`}>
+                                    {email || (acct?.phone ? `Phone: ${acct.phone}` : 'No email on account')}
+                                  </span>
+                                  {uid ? (
+                                    <span className="block text-[10px] text-slate-500 mt-0.5">
+                                      UID: {uid.slice(0, 8)}…
+                                    </span>
+                                  ) : null}
+                                </>
+                              );
+                            })()}
                           </td>
                           <td className="p-4">
                             <span className="px-2.5 py-1 rounded-lg bg-teal-500/10 text-teal-300 font-mono text-[10px] border border-teal-500/20">
@@ -4648,11 +4759,20 @@ export default function DedicatedAdminConsole() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-800/60">
-                      {newsList.filter(n => n.status !== 'pending_approval').map(item => (
+                      {newsList.filter(n => n.status !== 'pending_approval').map(item => {
+                        const isVideo = item.mediaType === 'video' || Boolean(item.videoUrl || item.youtubeUrl);
+                        return (
                         <tr key={item.id} className="hover:bg-slate-800/40 transition">
                           <td className="py-3 px-4">
-                            <span className="font-bold text-white block">{item.title_en}</span>
-                            <span className="text-[11px] text-slate-500">{item.source}</span>
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="font-bold text-white">{item.title_en}</span>
+                              {isVideo && (
+                                <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase bg-purple-500/20 text-purple-300 border border-purple-500/40">
+                                  {item.youtubeUrl && !item.videoUrl ? 'YOUTUBE' : item.videoAspectRatio === '9:16' ? 'REEL VIDEO' : 'VIDEO'}
+                                </span>
+                              )}
+                            </div>
+                            <span className="text-[11px] text-slate-500 block mt-0.5">{item.source}</span>
                           </td>
                           <td className="py-3 px-4">
                             <span className="px-2 py-0.5 rounded-full text-[10px] bg-blue-500/20 text-blue-300 font-bold">
@@ -4671,7 +4791,8 @@ export default function DedicatedAdminConsole() {
                             </button>
                           </td>
                         </tr>
-                      ))}
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>
@@ -5592,27 +5713,42 @@ export default function DedicatedAdminConsole() {
 
 
       {/* ─── MODAL: POST OFFICIAL NEWS (ADMIN) ─────────────────────────────── */}
-      {showPostNewsModal && (
+      {showPostNewsModal && (() => {
+        newsModalOpenRef.current = true;
+        const closeNewsModal = () => {
+          newsModalOpenRef.current = false;
+          setShowPostNewsModal(false);
+        };
+        return (
         <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-slate-900 border border-slate-800 w-full max-w-lg rounded-3xl p-6 sm:p-7 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between pb-3 border-b border-slate-800">
               <h3 className="text-base font-black text-white">Post Official City News</h3>
-              <button onClick={() => setShowPostNewsModal(false)} className="p-1 text-slate-400 hover:text-white">
+              <button onClick={closeNewsModal} className="p-1 text-slate-400 hover:text-white">
                 <X className="w-5 h-5" />
               </button>
             </div>
             <form
               onSubmit={async (e) => {
                 e.preventDefault();
+                if (uploadingNewsVideo || uploadingNewsImage) {
+                  alert('Please wait for your media upload to finish before publishing.');
+                  return;
+                }
                 if (!adminNewsForm.title_en.trim() || !adminNewsForm.summary_en.trim()) {
                   alert('Please fill Headline and Summary.');
+                  return;
+                }
+                if (adminNewsForm.mediaType === 'video' && !adminNewsForm.videoUrl.trim() && !adminNewsForm.youtubeUrl.trim()) {
+                  alert('Please upload a video file or paste a YouTube link (or switch to Image / Text Only).');
                   return;
                 }
                 setPostingAdminNews(true);
                 try {
                   const bodyText = adminNewsForm.summary_en.trim();
-                  const todayStr = new Date().toISOString().split('T')[0];
-                  const res = await addDoc(collection(db, 'news'), {
+                  const todayStr = new Date(Date.now() + 5.5 * 60 * 60 * 1000).toISOString().split('T')[0];
+                  const isVideoPost = adminNewsForm.mediaType === 'video' && Boolean(adminNewsForm.videoUrl.trim() || adminNewsForm.youtubeUrl.trim());
+                  const payload: Record<string, any> = {
                     title_en: adminNewsForm.title_en.trim(),
                     title_te: adminNewsForm.title_te.trim() || adminNewsForm.title_en.trim(),
                     content_en: bodyText,
@@ -5623,14 +5759,34 @@ export default function DedicatedAdminConsole() {
                     area: 'Kurnool',
                     publishedAt: todayStr,
                     source: adminNewsForm.source.trim() || 'Kurnool One News Desk',
-                    imageUrl: adminNewsForm.imageUrl.trim() || '',
+                    imageUrl: (isVideoPost ? (adminNewsForm.videoThumbnailUrl.trim() || adminNewsForm.imageUrl.trim()) : adminNewsForm.imageUrl.trim()) || '',
+                    mediaType: isVideoPost ? 'video' : 'image',
                     status: 'published',
                     isBreaking: true,
                     createdAt: serverTimestamp(),
+                  };
+                  if (isVideoPost) {
+                    if (adminNewsForm.videoUrl.trim()) payload.videoUrl = adminNewsForm.videoUrl.trim();
+                    if (adminNewsForm.youtubeUrl.trim()) payload.youtubeUrl = adminNewsForm.youtubeUrl.trim();
+                    if (adminNewsForm.videoThumbnailUrl.trim()) payload.videoThumbnailUrl = adminNewsForm.videoThumbnailUrl.trim();
+                    payload.videoAspectRatio = adminNewsForm.videoAspectRatio;
+                  }
+                  const res = await addDoc(collection(db, 'news'), payload);
+                  await logAdminAction('publish_news', 'news', res.id, `Published ${isVideoPost ? 'video ' : ''}news: ${adminNewsForm.title_en.trim()}`, adminNewsForm.title_en.trim());
+                  setToast(isVideoPost ? 'Official video news published live!' : 'Official news published live!');
+                  setAdminNewsForm({
+                    title_en: '',
+                    title_te: '',
+                    summary_en: '',
+                    category: 'Civic',
+                    source: 'Kurnool One News Desk',
+                    mediaType: 'image',
+                    imageUrl: '',
+                    videoUrl: '',
+                    videoThumbnailUrl: '',
+                    videoAspectRatio: '9:16',
+                    youtubeUrl: '',
                   });
-                  await logAdminAction('publish_news', 'news', res.id, `Published news: ${adminNewsForm.title_en.trim()}`, adminNewsForm.title_en.trim());
-                  setToast('Official news published live!');
-                  setAdminNewsForm({ title_en: '', title_te: '', summary_en: '', category: 'Civic', source: 'Kurnool One News Desk', imageUrl: '' });
                   setShowPostNewsModal(false);
                   loadTabData('news', false);
                 } catch (err: any) {
@@ -5699,36 +5855,245 @@ export default function DedicatedAdminConsole() {
                   className="w-full px-3 py-2.5 bg-slate-950 border border-slate-700 rounded-xl text-white outline-none"
                 />
               </div>
-              <div>
-                <label className="block text-slate-400 font-bold mb-1">Image URL (Optional)</label>
-                <input
-                  type="url"
-                  value={adminNewsForm.imageUrl}
-                  onChange={(e) => setAdminNewsForm({ ...adminNewsForm, imageUrl: e.target.value })}
-                  placeholder="https://..."
-                  className="w-full px-3 py-2.5 bg-slate-950 border border-slate-700 rounded-xl text-white outline-none"
-                />
+              {/* Admin Media Mode Selector: Image (Existing) OR Video (Admin Only) */}
+              <div className="space-y-3 pt-1">
+                <label className="block text-slate-400 font-bold">Media Type (Admin Only Video Support)</label>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setAdminNewsForm({ ...adminNewsForm, mediaType: 'image' })}
+                    className={`py-2 px-3 rounded-xl font-bold border transition cursor-pointer ${
+                      adminNewsForm.mediaType === 'image'
+                        ? 'bg-blue-600 text-white border-blue-500'
+                        : 'bg-slate-950 text-slate-400 border-slate-700 hover:text-white'
+                    }`}
+                  >
+                    🖼️ Image / Text Only
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAdminNewsForm({ ...adminNewsForm, mediaType: 'video' })}
+                    className={`py-2 px-3 rounded-xl font-bold border transition cursor-pointer flex items-center justify-center gap-1.5 ${
+                      adminNewsForm.mediaType === 'video'
+                        ? 'bg-purple-600 text-white border-purple-500'
+                        : 'bg-slate-950 text-slate-400 border-slate-700 hover:text-white'
+                    }`}
+                  >
+                    <Video className="w-3.5 h-3.5" />
+                    <span>Video / Reel (Admin)</span>
+                  </button>
+                </div>
+
+                {adminNewsForm.mediaType === 'image' ? (
+                  <div className="space-y-2 p-3 rounded-2xl bg-slate-950/70 border border-slate-800">
+                    <div className="flex items-center justify-between gap-2">
+                      <label className="text-slate-400 font-bold">Image Upload or URL (Optional)</label>
+                      <label className="px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-blue-300 font-bold cursor-pointer">
+                        {uploadingNewsImage ? 'Uploading...' : '+ Upload Image'}
+                        <input
+                          type="file"
+                          accept="image/jpeg,image/png,image/webp,image/gif"
+                          className="hidden"
+                          disabled={uploadingNewsImage}
+                          onChange={async (e) => {
+                            const f = e.target.files?.[0];
+                            if (!f) return;
+                            setUploadingNewsImage(true);
+                            try {
+                              const url = await uploadAdminNewsImage(f);
+                              setAdminNewsForm((prev) => ({ ...prev, imageUrl: url }));
+                              setToast('News image uploaded!');
+                            } catch (err: any) {
+                              alert(err?.message || 'Image upload failed');
+                            } finally {
+                              setUploadingNewsImage(false);
+                              e.target.value = '';
+                            }
+                          }}
+                        />
+                      </label>
+                    </div>
+                    <input
+                      type="url"
+                      value={adminNewsForm.imageUrl}
+                      onChange={(e) => setAdminNewsForm({ ...adminNewsForm, imageUrl: e.target.value })}
+                      placeholder="https://..."
+                      className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-white outline-none"
+                    />
+                  </div>
+                ) : (
+                  <div className="space-y-3 p-3.5 rounded-2xl bg-purple-950/20 border border-purple-800/50">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-purple-200 font-bold">Upload Video (MP4 / WebM • Max 25MB)</span>
+                      <label className="px-3 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-500 text-white font-bold cursor-pointer">
+                        {uploadingNewsVideo ? `Uploading ${newsVideoProgress}%` : '+ Choose Video File'}
+                        <input
+                          type="file"
+                          accept="video/mp4,video/webm,video/quicktime"
+                          className="hidden"
+                          disabled={uploadingNewsVideo}
+                          onChange={async (e) => {
+                            const f = e.target.files?.[0];
+                            if (!f) return;
+                            // Auto-detect video aspect ratio (9:16 Reel vs 16:9 Landscape vs 1:1 Square)
+                            try {
+                              const probeUrl = URL.createObjectURL(f);
+                              const vid = document.createElement('video');
+                              vid.preload = 'metadata';
+                              vid.onloadedmetadata = () => {
+                                const w = vid.videoWidth;
+                                const h = vid.videoHeight;
+                                URL.revokeObjectURL(probeUrl);
+                                if (w && h) {
+                                  const ratio = w / h;
+                                  const detected: '9:16' | '16:9' | '1:1' = ratio < 0.85 ? '9:16' : ratio > 1.2 ? '16:9' : '1:1';
+                                  setAdminNewsForm((prev) => ({ ...prev, videoAspectRatio: detected }));
+                                }
+                              };
+                              vid.onerror = () => {
+                                URL.revokeObjectURL(probeUrl);
+                              };
+                              vid.src = probeUrl;
+                            } catch {}
+                            setUploadingNewsVideo(true);
+                            setNewsVideoProgress(0);
+                            try {
+                              const url = await uploadAdminNewsVideo(f, (pct) => setNewsVideoProgress(pct));
+                              if (newsModalOpenRef.current) {
+                                setAdminNewsForm((prev) => ({ ...prev, videoUrl: url }));
+                                setToast('Video uploaded successfully!');
+                              }
+                            } catch (err: any) {
+                              alert(err?.message || 'Video upload failed');
+                            } finally {
+                              setUploadingNewsVideo(false);
+                              e.target.value = '';
+                            }
+                          }}
+                        />
+                      </label>
+                    </div>
+
+                    {uploadingNewsVideo && (
+                      <div className="w-full h-2 rounded-full bg-slate-800 overflow-hidden">
+                        <div className="h-full bg-purple-500 transition-all" style={{ width: `${newsVideoProgress}%` }} />
+                      </div>
+                    )}
+
+                    {adminNewsForm.videoUrl && (
+                      <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-emerald-950/40 border border-emerald-700/50 text-emerald-300">
+                        <span className="truncate">✓ Video ready ({adminNewsForm.videoAspectRatio})</span>
+                        <button
+                          type="button"
+                          onClick={() => setAdminNewsForm((prev) => ({ ...prev, videoUrl: '' }))}
+                          className="text-rose-400 font-bold shrink-0 cursor-pointer"
+                        >
+                          Remove
+                        </button>
+                      </div>
+                    )}
+
+                    <div>
+                      <label className="block text-slate-400 font-bold mb-1">Video Format / Aspect Ratio</label>
+                      <div className="grid grid-cols-3 gap-2">
+                        {([
+                          { id: '9:16', label: '📱 9:16 Reel' },
+                          { id: '16:9', label: '🖥️ 16:9 Wide' },
+                          { id: '1:1', label: '⬜ 1:1 Square' },
+                        ] as const).map((ar) => (
+                          <button
+                            key={ar.id}
+                            type="button"
+                            onClick={() => setAdminNewsForm({ ...adminNewsForm, videoAspectRatio: ar.id })}
+                            className={`py-1.5 px-2 rounded-lg font-bold border cursor-pointer ${
+                              adminNewsForm.videoAspectRatio === ar.id
+                                ? 'bg-purple-600 text-white border-purple-400'
+                                : 'bg-slate-950 text-slate-400 border-slate-700'
+                            }`}
+                          >
+                            {ar.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-slate-400 font-bold mb-1">Or YouTube / Shorts Link (Optional — ₹0 Storage Cost for Long Videos)</label>
+                      <input
+                        type="url"
+                        value={adminNewsForm.youtubeUrl}
+                        onChange={(e) => setAdminNewsForm({ ...adminNewsForm, youtubeUrl: e.target.value })}
+                        placeholder="https://youtube.com/shorts/... or https://youtu.be/..."
+                        className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-white outline-none"
+                      />
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <label className="text-slate-400 font-bold">Poster Thumbnail Image (Recommended)</label>
+                        <label className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-blue-300 font-bold cursor-pointer">
+                          {uploadingNewsImage ? 'Uploading...' : '+ Upload Poster'}
+                          <input
+                            type="file"
+                            accept="image/jpeg,image/png,image/webp"
+                            className="hidden"
+                            disabled={uploadingNewsImage}
+                            onChange={async (e) => {
+                              const f = e.target.files?.[0];
+                              if (!f) return;
+                              setUploadingNewsImage(true);
+                              try {
+                                const url = await uploadAdminNewsImage(f);
+                                setAdminNewsForm((prev) => ({ ...prev, videoThumbnailUrl: url, imageUrl: url }));
+                                setToast('Poster thumbnail uploaded!');
+                              } catch (err: any) {
+                                alert(err?.message || 'Poster upload failed');
+                              } finally {
+                                setUploadingNewsImage(false);
+                                e.target.value = '';
+                              }
+                            }}
+                          />
+                        </label>
+                      </div>
+                      <input
+                        type="url"
+                        value={adminNewsForm.videoThumbnailUrl}
+                        onChange={(e) => setAdminNewsForm({ ...adminNewsForm, videoThumbnailUrl: e.target.value })}
+                        placeholder="Poster image URL (prevents unnecessary video bandwidth in feed)"
+                        className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-white outline-none"
+                      />
+                    </div>
+                  </div>
+                )}
               </div>
               <div className="flex justify-end gap-2 pt-2">
                 <button
                   type="button"
-                  onClick={() => setShowPostNewsModal(false)}
+                  onClick={closeNewsModal}
                   className="px-4 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold rounded-xl"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  disabled={postingAdminNews}
+                  disabled={postingAdminNews || uploadingNewsVideo || uploadingNewsImage}
                   className="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl disabled:opacity-50"
                 >
-                  {postingAdminNews ? 'Publishing...' : 'Publish Live'}
+                  {uploadingNewsVideo
+                    ? `Uploading Video ${newsVideoProgress}%...`
+                    : uploadingNewsImage
+                    ? 'Uploading Image...'
+                    : postingAdminNews
+                    ? 'Publishing...'
+                    : 'Publish Live'}
                 </button>
               </div>
             </form>
           </div>
         </div>
-      )}
+        );
+      })()}
 
       {/* ─── MODAL: HOW TO CREATE ADMIN EMAIL & PASSWORD ─────────────────── */}
       {showAdminHelpModal && (

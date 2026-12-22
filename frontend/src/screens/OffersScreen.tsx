@@ -156,8 +156,6 @@ export default function OffersScreen({ route, navigation }: any) {
   const [selectedDealId, setSelectedDealId] = useState<string | null>(null);
   const selectedDeal = selectedDealId ? (offers.find(d => d.id === selectedDealId) || null) : null;
   const [selectedMarketItem, setSelectedMarketItem] = useState<MarketItem | null>(null);
-  const [disclaimerExpanded, setDisclaimerExpanded] = useState(false);
-  const viewedItemsSession = useRef<Set<string>>(new Set());
 
   const formatViewCount = (count?: number) => {
     if (!count || count <= 0) return '0';
@@ -706,10 +704,19 @@ export default function OffersScreen({ route, navigation }: any) {
           data={displayedOffers}
           keyExtractor={item => item.id}
           numColumns={1}
-          contentContainerStyle={{ padding: 14, paddingBottom: 40 }}
+          contentContainerStyle={{ padding: 14, paddingBottom: 160 }}
           showsVerticalScrollIndicator={false}
           refreshControl={<RefreshControl refreshing={loading} onRefresh={() => loadData(true)} colors={['#DC2626']} />}
-          ListHeaderComponent={null}
+          ListHeaderComponent={
+            <View style={{ backgroundColor: '#FFFBEB', borderWidth: 1, borderColor: '#FDE68A', borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, marginBottom: 12, flexDirection: 'row', alignItems: 'flex-start', gap: 8 }}>
+              <Ionicons name="shield-checkmark" size={16} color="#B45309" style={{ marginTop: 1 }} />
+              <Text style={{ flex: 1, fontSize: 12, color: '#78350F', lineHeight: 17, fontWeight: '600' }}>
+                {language === 'en'
+                  ? 'Merchant Hot Deals: Discounts, pricing, and availability are set directly by respective local stores. Please verify offer terms in-store before purchase.'
+                  : 'వ్యాపార నిబంధనలు వర్తిస్తాయి. తగ్గింపులు మరియు లభ్యత సంబంధిత దుకాణం ద్వారా నిర్ణయించబడతాయి. కొనుగోలుకు ముందు నేరుగా ధృవీకరించుకోండి.'}
+              </Text>
+            </View>
+          }
           ListEmptyComponent={
             <View style={styles.emptyContainer}>
               <View style={styles.emptyIconCircle}>
@@ -863,10 +870,19 @@ export default function OffersScreen({ route, navigation }: any) {
           keyExtractor={item => item.id}
           numColumns={2}
           columnWrapperStyle={{ justifyContent: 'space-between', marginBottom: 12 }}
-          contentContainerStyle={{ padding: 12, paddingBottom: 40 }}
+          contentContainerStyle={{ padding: 12, paddingBottom: 160 }}
           showsVerticalScrollIndicator={false}
           refreshControl={<RefreshControl refreshing={loading} onRefresh={() => loadData(true)} colors={['#059669']} />}
-          ListHeaderComponent={null}
+          ListHeaderComponent={
+            <View style={{ backgroundColor: '#ECFDF5', borderWidth: 1, borderColor: '#A7F3D0', borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, marginBottom: 12, flexDirection: 'row', alignItems: 'flex-start', gap: 8 }}>
+              <Ionicons name="shield-checkmark" size={16} color="#047857" style={{ marginTop: 1 }} />
+              <Text style={{ flex: 1, fontSize: 12, color: '#064E3B', lineHeight: 17, fontWeight: '600' }}>
+                {language === 'en'
+                  ? 'Local Market Safety: Free community board. Always inspect items in person before paying. Kurnool One does not sell items or handle payments.'
+                  : 'లోకల్ మార్కెట్ భద్రత: వస్తువును నేరుగా పరిశీలించిన తర్వాతే చెల్లించండి. తెలియని వ్యక్తులకు ముందస్తు యూపీఐ చెల్లింపులు చేయవద్దు.'}
+              </Text>
+            </View>
+          }
           ListEmptyComponent={
             <View style={styles.emptyContainer}>
               <View style={[styles.emptyIconCircle, { backgroundColor: '#ECFDF5' }]}>
@@ -986,7 +1002,7 @@ export default function OffersScreen({ route, navigation }: any) {
         style={{
           position: 'absolute',
           right: 16,
-          bottom: 108,
+          bottom: 124,
           backgroundColor: activeTab === 'offers' ? '#DC2626' : '#059669',
           flexDirection: 'row',
           alignItems: 'center',
@@ -1010,40 +1026,8 @@ export default function OffersScreen({ route, navigation }: any) {
         </Text>
       </TouchableOpacity>
 
-      {/* Sticky Bottom Community Disclaimer Banner */}
-      <View style={styles.stickyDisclaimerWrap}>
-        <TouchableOpacity
-          onPress={() => setDisclaimerExpanded(!disclaimerExpanded)}
-          activeOpacity={0.8}
-          style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}
-        >
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1, paddingRight: 6 }}>
-            <Ionicons name="shield-checkmark-outline" size={13} color="#475569" />
-            <Text style={styles.stickyDisclaimerText} numberOfLines={disclaimerExpanded ? undefined : 1}>
-              {activeTab === 'offers'
-                ? (language === 'en'
-                  ? (disclaimerExpanded
-                    ? 'Merchant Hot Deals: Discounts, pricing, and availability are set directly by respective local stores. Please verify offer terms in-store before purchase.'
-                    : 'Merchant Hot Deals · Local store terms apply')
-                  : (disclaimerExpanded
-                    ? 'వ్యాపార నిబంధనలు వర్తిస్తాయి. తగ్గింపులు మరియు లభ్యత సంబంధిత దుకాణం ద్వారా నిర్ణయించబడతాయి. కొనుగోలుకు ముందు నేరుగా ధృవీకరించుకోండి.'
-                    : 'వ్యాపార ఆఫర్లు · దుకాణ నిబంధనలు వర్తిస్తాయి'))
-                : (language === 'en'
-                  ? (disclaimerExpanded
-                    ? 'Local Market Safety: Free Local Market board. Inspect items in person before paying. Kurnool One does not sell items or handle payments.'
-                    : 'Local Market · Inspect in person · Free board')
-                  : (disclaimerExpanded
-                    ? 'కర్నూలు బజార్ భద్రత: వస్తువును నేరుగా పరిశీలించిన తర్వాతే చెల్లించండి. తెలియని వ్యక్తులకు ముందస్తు యూపీఐ చెల్లింపులు చేయవద్దు.'
-                    : 'కర్నూలు బజార్ · ముందస్తు యూపీఐ వద్దు · పరిశీలించి కొనండి'))
-              }
-            </Text>
-          </View>
-          <Ionicons name={disclaimerExpanded ? "chevron-down" : "chevron-up"} size={13} color="#64748B" />
-        </TouchableOpacity>
-      </View>
-
-      {/* Offers Bottom Banner Ad */}
-      <View style={{ alignItems: 'center', backgroundColor: '#FFFFFF', borderTopWidth: 1, borderTopColor: '#F3F4F6', paddingVertical: 4 }}>
+      {/* Offers Bottom Banner Ad (Cleared Above Floating Tab Bar) */}
+      <View style={{ alignItems: 'center', backgroundColor: '#FFFFFF', borderTopWidth: 1, borderTopColor: '#F3F4F6', paddingTop: 4, paddingBottom: 68 }}>
         <SafeBannerAd unitId={BANNER_AD_UNIT} />
       </View>
 
@@ -1216,6 +1200,16 @@ export default function OffersScreen({ route, navigation }: any) {
                   {language === 'en' ? 'Report issue with this deal' : 'ఈ ఆఫర్‌పై రిపోర్ట్ చేయండి'}
                 </Text>
               </TouchableOpacity>
+
+              {/* Deal Terms Disclaimer */}
+              <View style={{ marginTop: 14, backgroundColor: '#FFFBEB', borderWidth: 1, borderColor: '#FDE68A', borderRadius: 12, padding: 12, flexDirection: 'row', alignItems: 'flex-start', gap: 8 }}>
+                <Ionicons name="shield-checkmark" size={16} color="#B45309" style={{ marginTop: 1 }} />
+                <Text style={{ flex: 1, fontSize: 12, color: '#78350F', lineHeight: 17 }}>
+                  {language === 'en'
+                    ? 'Disclaimer: Discounts, pricing, and stock availability are managed solely by the merchant. Please confirm terms in-store before purchase.'
+                    : 'గమనిక: తగ్గింపులు, ధరలు మరియు లభ్యత సంబంధిత వ్యాపారి ద్వారా నిర్ణయించబడతాయి. కొనుగోలుకు ముందు నేరుగా ధృవీకరించండి.'}
+                </Text>
+              </View>
 
               {/* Real AdMob Native Advanced Ad */}
               <View style={{ marginTop: 14 }}>
@@ -1428,6 +1422,16 @@ export default function OffersScreen({ route, navigation }: any) {
                   {language === 'en' ? 'Report issue with this listing' : 'ఈ ప్రకటనపై రిపోర్ట్ చేయండి'}
                 </Text>
               </TouchableOpacity>
+
+              {/* Local Market Safety Disclaimer */}
+              <View style={{ marginTop: 12, backgroundColor: '#ECFDF5', borderWidth: 1, borderColor: '#A7F3D0', borderRadius: 12, padding: 12, flexDirection: 'row', alignItems: 'flex-start', gap: 8 }}>
+                <Ionicons name="shield-checkmark" size={16} color="#047857" style={{ marginTop: 1 }} />
+                <Text style={{ flex: 1, fontSize: 12, color: '#064E3B', lineHeight: 17 }}>
+                  {language === 'en'
+                    ? 'Safety Notice: Inspect the item in person before paying. Never send advance UPI payments to strangers. Kurnool One does not sell items or handle payments.'
+                    : 'భద్రతా గమనిక: వస్తువును నేరుగా పరిశీలించిన తర్వాతే చెల్లించండి. తెలియని వ్యక్తులకు ముందస్తు యూపీఐ చెల్లింపులు చేయవద్దు.'}
+                </Text>
+              </View>
 
               {/* Native Advanced Ad Container */}
               <View style={{ marginTop: 14 }}>

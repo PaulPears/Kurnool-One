@@ -2,6 +2,7 @@ import React from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { MapPin, Phone, Mail, Heart, MessageCircle } from 'lucide-react';
+import { SUPPORT_CONTACT, getPrimaryWhatsAppUrl, getSecondaryWhatsAppUrl } from '@/config/contact';
 
 export default function Footer() {
   return (
@@ -123,20 +124,21 @@ export default function Footer() {
               <div className="flex items-start gap-2.5">
                 <Phone className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
                 <div className="flex flex-col gap-1">
-                  <a href="tel:+917780533086" className="hover:text-blue-600 transition whitespace-nowrap">+91 77805 33086</a>
-                  <a href="tel:+919063367768" className="hover:text-blue-600 transition whitespace-nowrap">+91 90633 67768</a>
+                  <a href={`tel:${SUPPORT_CONTACT.primaryMobile.e164}`} className="hover:text-blue-600 transition whitespace-nowrap">{SUPPORT_CONTACT.primaryMobile.display}</a>
+                  <a href={`tel:${SUPPORT_CONTACT.secondMobile.e164}`} className="hover:text-blue-600 transition whitespace-nowrap">{SUPPORT_CONTACT.secondMobile.display}</a>
+                  <a href={`tel:${SUPPORT_CONTACT.thirdMobile.e164}`} className="hover:text-blue-600 transition whitespace-nowrap">{SUPPORT_CONTACT.thirdMobile.display}</a>
                 </div>
               </div>
               <div className="flex items-center gap-2.5">
                 <Mail className="w-4 h-4 text-blue-600 shrink-0" />
-                <a href="mailto:kurnoolone1@gmail.com" className="hover:text-blue-600 transition whitespace-nowrap">kurnoolone1@gmail.com</a>
+                <a href={`mailto:${SUPPORT_CONTACT.email}`} className="hover:text-blue-600 transition whitespace-nowrap">{SUPPORT_CONTACT.email}</a>
               </div>
               {/* Official Kurnool One WhatsApp & Social Channels */}
               <div className="pt-3 border-t border-slate-100">
                 <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-2">Connect With Kurnool One</p>
                 <div className="flex flex-wrap gap-2">
                   <a
-                    href="https://wa.me/917780533086?text=Hi%20Kurnool%20One%20Support%2C%20I%20need%20help"
+                    href={getPrimaryWhatsAppUrl('Hi Kurnool One Support, I need help')}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-bold transition"
@@ -145,7 +147,7 @@ export default function Footer() {
                     <span>WhatsApp 1</span>
                   </a>
                   <a
-                    href="https://wa.me/919063367768?text=Hi%20Kurnool%20One%20Support%2C%20I%20need%20help"
+                    href={getSecondaryWhatsAppUrl('Hi Kurnool One Support, I need help')}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-bold transition"

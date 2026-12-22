@@ -1,5 +1,6 @@
 import React from 'react';
 import Link from 'next/link';
+import { SUPPORT_CONTACT } from '@/config/contact';
 import { ShieldCheck, Lock, ArrowLeft, Eye, FileText, Trash2 } from 'lucide-react';
 
 export const metadata = {
@@ -122,7 +123,7 @@ export default function PrivacyPolicyPage() {
                 <strong>Google AdMob (Android App Only):</strong> Serves in-app advertisements and may process Android Advertising ID and device diagnostics under Google’s Privacy Policy.
               </li>
               <li>
-                <strong>RBI-Regulated Payment Gateway Partners (Website Listing Plans):</strong> Processes paid business and professional digital listing plans securely on KurnoolOne.com. Kurnool One never collects or stores your card numbers, CVV, or UPI PINs.
+                <strong>RBI-Regulated Payment Gateway Partners &amp; App Store Billing:</strong> Website listing plans are processed securely via Cashfree Payments on KurnoolOne.com; optional Android in-app upgrades (when enabled) are processed via Google Play Billing. Kurnool One never collects or stores your card numbers, CVV, or UPI PINs (only order IDs, purchase status, and active tier metadata are stored).
               </li>
             </ul>
           </section>
@@ -135,7 +136,8 @@ export default function PrivacyPolicyPage() {
               <p><strong>Entity:</strong> Virtual Net Hub (Kurnool One) • Udyam Reg: UDYAM-AP-07-0117005</p>
               <p><strong>Address:</strong> 44-72-A2, Cross Road 3, Prakash Nagar, Kurnool, Andhra Pradesh – 518004, India</p>
               <p><strong>Email:</strong> <a href="mailto:kurnoolone1@gmail.com" className="text-blue-600 hover:underline">kurnoolone1@gmail.com</a></p>
-              <p><strong>Support Phone / WhatsApp:</strong> +91 77805 33086 / +91 90633 67768</p>
+              <p><strong>Support Mobile:</strong> {SUPPORT_CONTACT.allMobilesDisplay}</p>
+              <p><strong>WhatsApp Support:</strong> {SUPPORT_CONTACT.whatsappNumbersDisplay}</p>
               <p><strong>Response SLA:</strong> Acknowledged within 24 hours, resolved within 15 days.</p>
             </div>
           </section>

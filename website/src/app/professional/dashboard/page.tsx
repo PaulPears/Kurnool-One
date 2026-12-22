@@ -138,6 +138,7 @@ export default function ProfessionalDashboardPage() {
   const [leadsCursor, setLeadsCursor] = useState<any>(null);
   const [leadsHasMore, setLeadsHasMore] = useState(false);
   const [loadingMoreLeads, setLoadingMoreLeads] = useState(false);
+  const [showAllLeadsModal, setShowAllLeadsModal] = useState(false);
   const [myProducts, setMyProducts] = useState<MarketplaceItem[]>([]);
   const [offerTitle, setOfferTitle] = useState('');
   const [discountTag, setDiscountTag] = useState('FREE INSPECTION');
@@ -694,11 +695,76 @@ export default function ProfessionalDashboardPage() {
               </div>
             </div>
 
+            {/* Quick Manage Hub (Consistent Manage All Shortcuts Across Dashboard) */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-xs font-black text-slate-900 truncate">Service Offers ({myOffers.length})</p>
+                  <p className="text-[11px] text-slate-500 mt-0.5">Post or remove offers</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('offers')}
+                  className="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold whitespace-nowrap shrink-0 cursor-pointer transition"
+                >
+                  Manage All →
+                </button>
+              </div>
+              <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-xs font-black text-slate-900 truncate">Products ({myProducts.length})</p>
+                  <p className="text-[11px] text-slate-500 mt-0.5">Mark sold or edit items</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('products')}
+                  className="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold whitespace-nowrap shrink-0 cursor-pointer transition"
+                >
+                  Manage All →
+                </button>
+              </div>
+              <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-xs font-black text-slate-900 truncate">Portfolio ({profile?.portfolioPhotos?.length || 0}/4)</p>
+                  <p className="text-[11px] text-slate-500 mt-0.5">Photos, rates &amp; hours</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('rates')}
+                  className="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold whitespace-nowrap shrink-0 cursor-pointer transition"
+                >
+                  Manage All →
+                </button>
+              </div>
+              <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-xs font-black text-slate-900 truncate">Inquiries ({myLeads.length})</p>
+                  <p className="text-[11px] text-slate-500 mt-0.5">Call &amp; WhatsApp leads</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => (isProPaidActive ? setShowAllLeadsModal(true) : setActiveTab('plan'))}
+                  className="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold whitespace-nowrap shrink-0 cursor-pointer transition"
+                >
+                  Manage All →
+                </button>
+              </div>
+            </div>
+
             {/* Client Leads (Gated to Paid Plans) */}
             <div className="bg-white rounded-3xl border border-slate-200 p-4 sm:p-6 shadow-sm space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="text-base font-black text-slate-900">Inquiries ({myLeads.length})</h3>
                 <div className="flex items-center gap-2">
+                  {isProPaidActive && myLeads.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setShowAllLeadsModal(true)}
+                      className="px-3 py-1 rounded-full bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold transition cursor-pointer"
+                    >
+                      Manage All →
+                    </button>
+                  )}
                   {isProPaidActive && profile && (
                     <button
                       type="button"
@@ -1302,7 +1368,10 @@ export default function ProfessionalDashboardPage() {
               )}
             </div>
             <div className="lg:col-span-6 bg-white rounded-3xl border border-slate-200 p-6 shadow-sm space-y-4">
-              <h3 className="text-base font-black text-slate-900">Your Active Offers ({myOffers.length})</h3>
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-base font-black text-slate-900">Your Active Offers ({myOffers.length})</h3>
+                <span className="px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 text-[11px] font-bold">Manage All ({myOffers.length})</span>
+              </div>
               {myOffers.length === 0 ? (
                 <p className="text-xs text-slate-500 py-8 text-center">No active offers yet.</p>
               ) : (
@@ -1453,7 +1522,7 @@ export default function ProfessionalDashboardPage() {
                   active: isProPaidActive && !isProElite,
                 },
                 {
-                  id: 'pro_elite' as const,
+                  id: 'pro_premium' as const,
                   name: 'Elite Pro',
                   price: '₹499 / yr',
                   desc: 'Gold Crown, Homepage spotlight, Unlimited Offers & 50 Local Market items',
@@ -1544,6 +1613,62 @@ export default function ProfessionalDashboardPage() {
                 </button>
               </div>
             )}
+          </div>
+        )}
+
+        {showAllLeadsModal && (
+          <div className="fixed inset-0 z-[70] bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4" onClick={() => setShowAllLeadsModal(false)}>
+            <div className="bg-white rounded-3xl max-w-2xl w-full max-h-[85vh] flex flex-col overflow-hidden shadow-2xl border border-slate-200" onClick={(e) => e.stopPropagation()}>
+              <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-3">
+                <div>
+                  <h3 className="text-base font-black text-slate-900">All Client Inquiries ({myLeads.length})</h3>
+                  <p className="text-xs text-slate-500">Direct Call &amp; WhatsApp leads for {profile?.fullName}</p>
+                </div>
+                <button type="button" onClick={() => setShowAllLeadsModal(false)} className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold cursor-pointer">Close</button>
+              </div>
+              <div className="p-5 overflow-y-auto divide-y divide-slate-100">
+                {myLeads.length === 0 ? (
+                  <p className="text-xs text-slate-500 text-center py-8">No inquiries recorded yet.</p>
+                ) : (
+                  myLeads.map((lead) => {
+                    const leadName = lead.citizenName || lead.userName || 'Kurnool Client';
+                    const leadPhone = lead.citizenPhone || lead.userPhone || '';
+                    const cleanDigits = String(leadPhone).replace(/\D/g, '').slice(-10);
+                    return (
+                      <div key={lead.id} className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                        <div>
+                          <span className="font-bold text-slate-900">{leadName}</span>
+                          <span className="ml-2 px-2 py-0.5 rounded-full bg-teal-50 text-teal-700 text-[10px] font-bold uppercase">{lead.actionType || 'inquiry'}</span>
+                          {(lead.citizenArea || (lead as any).citizenGender) && (
+                            <p className="text-[11px] text-slate-500 mt-0.5">{[lead.citizenArea, (lead as any).citizenGender].filter(Boolean).join(' • ')}</p>
+                          )}
+                        </div>
+                        {leadPhone && (
+                          <div className="flex items-center gap-2">
+                            <a href={`tel:${leadPhone}`} className="px-3 py-1.5 rounded-xl bg-teal-600 text-white font-bold">Call</a>
+                            {cleanDigits.length === 10 && (
+                              <a href={`https://wa.me/91${cleanDigits}`} target="_blank" rel="noopener noreferrer" className="px-3 py-1.5 rounded-xl bg-emerald-600 text-white font-bold">WhatsApp</a>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })
+                )}
+                {leadsHasMore && (
+                  <div className="pt-4 text-center">
+                    <button
+                      type="button"
+                      onClick={handleLoadMoreLeads}
+                      disabled={loadingMoreLeads}
+                      className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-teal-50 text-teal-700 font-bold text-xs border border-slate-200 transition cursor-pointer disabled:opacity-50"
+                    >
+                      {loadingMoreLeads ? 'Loading more...' : 'Load More Leads'}
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
           </div>
         )}
 

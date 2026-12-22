@@ -1,5 +1,6 @@
 import React from 'react';
 import Link from 'next/link';
+import { SUPPORT_CONTACT } from '@/config/contact';
 import { Truck, ArrowLeft, Zap, Mail, Phone, MapPin, ShieldCheck } from 'lucide-react';
 
 export const metadata = {
@@ -87,7 +88,7 @@ export default function ShippingPolicyPage() {
             </p>
             <p className="flex items-center gap-2">
               <Phone className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-              <span>+91 77805 33086 / +91 90633 67768 (9:00 AM – 9:00 PM IST)</span>
+              <span>Mobile: {SUPPORT_CONTACT.allMobilesDisplay} • WhatsApp: {SUPPORT_CONTACT.whatsappNumbersDisplay} (9:00 AM – 9:00 PM IST)</span>
             </p>
           </section>
         </div>

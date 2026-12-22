@@ -3,6 +3,7 @@ import "./globals.css";
 import LayoutWrapper from "@/components/LayoutWrapper";
 import { AuthProvider } from "@/context/AuthContext";
 import { LanguageProvider } from "@/context/LanguageContext";
+import { SUPPORT_CONTACT } from "@/config/contact";
 
 export const metadata: Metadata = {
   title: "Kurnool One | City Business Directory & Local Services",
@@ -64,8 +65,8 @@ export default function RootLayout({
                   legalName: "Virtual Net Hub",
                   url: "https://kurnoolone.com",
                   logo: "https://kurnoolone.com/logo.png",
-                  email: "kurnoolone1@gmail.com",
-                  telephone: "+91-7780533086",
+                  email: SUPPORT_CONTACT.email,
+                  telephone: SUPPORT_CONTACT.primaryMobile.schema,
                   sameAs: [
                     "https://youtube.com/@kurnoolone?si=zeRP0RR5wl8KR6F3",
                     "https://instagram.com/kurnoolone",
@@ -74,14 +75,21 @@ export default function RootLayout({
                   contactPoint: [
                     {
                       "@type": "ContactPoint",
-                      telephone: "+91-7780533086",
+                      telephone: SUPPORT_CONTACT.primaryMobile.schema,
                       contactType: "customer support",
                       areaServed: "IN",
                       availableLanguage: ["English", "Telugu"],
                     },
                     {
                       "@type": "ContactPoint",
-                      telephone: "+91-9063367768",
+                      telephone: SUPPORT_CONTACT.secondMobile.schema,
+                      contactType: "customer support",
+                      areaServed: "IN",
+                      availableLanguage: ["English", "Telugu"],
+                    },
+                    {
+                      "@type": "ContactPoint",
+                      telephone: SUPPORT_CONTACT.thirdMobile.schema,
                       contactType: "customer support",
                       areaServed: "IN",
                       availableLanguage: ["English", "Telugu"],

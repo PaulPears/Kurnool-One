@@ -40,6 +40,8 @@ interface LedgerRow {
   startDate: string;
   expiresAt: string;
   refundId: string;
+  refundType: string;
+  partialRefundAmount: number;
   failureReason: string;
   partnerCode: string;
   createdAtMs: number;
@@ -131,6 +133,8 @@ export default function RevenueLedgerPanel() {
           startDate: createdDateStr,
           expiresAt: String(p.expiresAt || ''),
           refundId: String(p.refundId || ''),
+          refundType: String(p.refundType || ''),
+          partialRefundAmount: Number(p.partialRefundAmount || 0),
           failureReason: String(p.failureReason || ''),
           partnerCode: String(p.partnerCode || ''),
           createdAtMs: ms,
@@ -181,6 +185,8 @@ export default function RevenueLedgerPanel() {
             startDate: String(s.startDate || createdDateStr),
             expiresAt: String(s.expiresAt || ''),
             refundId: String(s.refundId || ''),
+            refundType: String(s.refundType || ''),
+            partialRefundAmount: Number(s.partialRefundAmount || 0),
             failureReason: '',
             partnerCode: String(s.partnerCode || ''),
             createdAtMs: ms,
@@ -241,7 +247,7 @@ export default function RevenueLedgerPanel() {
       if (statusFilter === 'failed' && r.status !== 'failed') return false;
       if (statusFilter === 'dropped' && r.status !== 'dropped' && r.status !== 'user_dropped') return false;
       if (statusFilter === 'created' && r.status !== 'created') return false;
-      if (statusFilter === 'refunded' && r.status !== 'refunded') return false;
+      if (statusFilter === 'refunded' && r.status !== 'refunded' && r.refundType !== 'PARTIAL') return false;
       if (statusFilter === 'expired' && !isExpired) return false;
       if (statusFilter === 'expiring_7' && !(daysLeft !== null && daysLeft >= 0 && daysLeft <= 7)) return false;
       if (statusFilter === 'expiring_30' && !(daysLeft !== null && daysLeft >= 0 && daysLeft <= 30)) return false;
@@ -280,11 +286,14 @@ export default function RevenueLedgerPanel() {
     // Compute KPIs across all statuses within active date/gateway/search filters
     baseFilteredRows.forEach((r) => {
       const amt = Number(r.amount) || 0;
+      const partialRef = Number(r.partialRefundAmount) || 0;
       if (r.status === 'paid' || r.status === 'active') {
         paidCount += 1;
         if (r.isRenewal) renewalCount += 1;
-        if (r.gateway === 'manual_admin') manualGross += amt;
-        else cashfreeGross += amt;
+        const netAmt = Math.max(0, amt - partialRef);
+        if (r.gateway === 'manual_admin') manualGross += netAmt;
+        else cashfreeGross += netAmt;
+        if (partialRef > 0) refundedTotal += partialRef;
       } else if (r.status === 'refunded') {
         refundedTotal += amt;
       } else if (r.status === 'failed' || r.status === 'dropped' || r.status === 'user_dropped') {
@@ -774,9 +783,14 @@ export default function RevenueLedgerPanel() {
 
                       <td className="py-3 px-4">
                         <span className="font-black text-emerald-400 text-sm block">₹{r.amount.toLocaleString('en-IN')}</span>
+                        {r.partialRefundAmount > 0 && (
+                          <span className="text-[10px] font-bold text-amber-400 block">
+                            Partial Refund: -₹{r.partialRefundAmount.toLocaleString('en-IN')}
+                          </span>
+                        )}
                         <span className="text-[10px] text-slate-300 block">{r.planName}</span>
                         <span className="text-[10px] text-slate-500 block">
-                          {r.gateway === 'manual_admin' ? 'Manual Grant' : 'Cashfree PG'} • {r.isRenewal ? 'Renewal' : 'New'}
+                          {r.gateway === 'manual_admin' ? 'Manual Grant' : r.gateway === 'google_play' ? 'Google Play' : 'Cashfree PG'} • {r.isRenewal ? 'Renewal' : 'New'}
                         </span>
                       </td>
 
@@ -818,6 +832,11 @@ export default function RevenueLedgerPanel() {
                         <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border uppercase ${statusBadgeClass}`}>
                           ● {isExpired ? 'EXPIRED' : r.status}
                         </span>
+                        {r.refundType === 'PARTIAL' && r.status !== 'refunded' && (
+                          <span className="block mt-1 px-2 py-0.5 rounded-full text-[9px] font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30 w-fit uppercase">
+                            Partial Refund
+                          </span>
+                        )}
                       </td>
 
                       <td className="py-3 px-4 text-right">

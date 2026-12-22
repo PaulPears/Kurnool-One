@@ -15,7 +15,9 @@ import {
   Alert,
   RefreshControl,
   BackHandler,
+  Linking,
 } from 'react-native';
+import { useVideoPlayer, VideoView } from 'expo-video';
 import { useFocusEffect } from '@react-navigation/native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -25,6 +27,55 @@ import { fetchNews, submitNewsStory, uploadNewsImage, NewsItem } from '../servic
 import { pickImageWithFreeStyleCrop } from '../utils/imageUploadHelper';
 import { showInterstitialAd } from '../services/adService';
 import { ReportModal } from '../components/ReportModal';
+
+const extractYouTubeId = (url?: string): string | null => {
+  if (!url) return null;
+  const match = url.match(
+    /(?:youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|embed\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/
+  );
+  return match ? match[1] : null;
+};
+
+function NewsVideoPlayer({
+  videoUrl,
+  aspectRatio,
+}: {
+  videoUrl: string;
+  aspectRatio?: '9:16' | '16:9' | '1:1';
+}) {
+  const player = useVideoPlayer(videoUrl, (p) => {
+    p.loop = false;
+  });
+  useEffect(() => {
+    return () => {
+      try {
+        player.pause();
+      } catch {}
+    };
+  }, [player]);
+  const isReel = aspectRatio === '9:16';
+  const isSquare = aspectRatio === '1:1';
+  return (
+    <View
+      style={{
+        width: '100%',
+        height: isReel ? 440 : isSquare ? 320 : 220,
+        borderRadius: 16,
+        overflow: 'hidden',
+        backgroundColor: '#000000',
+        marginBottom: 14,
+      }}
+    >
+      <VideoView
+        player={player}
+        style={{ width: '100%', height: '100%' }}
+        contentFit="contain"
+        nativeControls
+        allowsFullscreen
+      />
+    </View>
+  );
+}
 
 export default function NewsScreen({ navigation }: any) {
   const { language } = useLanguage();
@@ -222,6 +273,9 @@ export default function NewsScreen({ navigation }: any) {
   const renderNewsItem = ({ item }: { item: NewsItem }) => {
     const title = language === 'en' ? item.title_en : (item.title_te || item.title_en);
     const content = language === 'en' ? item.content_en : (item.content_te || item.content_en);
+    const hasVideo = item.mediaType === 'video' || Boolean(item.videoUrl || item.youtubeUrl);
+    const ytId = extractYouTubeId(item.youtubeUrl);
+    const posterUri = item.videoThumbnailUrl || item.imageUrl || (ytId ? `https://img.youtube.com/vi/${ytId}/hqdefault.jpg` : undefined);
 
     return (
       <TouchableOpacity
@@ -229,13 +283,38 @@ export default function NewsScreen({ navigation }: any) {
         onPress={() => setSelectedArticle(item)}
         style={styles.card}
       >
-        {item.imageUrl ? (
-          <Image source={{ uri: item.imageUrl }} style={styles.cardImage} resizeMode="cover" />
-        ) : (
-          <View style={[styles.cardImage, styles.placeholderImage]}>
-            <Ionicons name="newspaper-outline" size={36} color="#2563EB" />
-          </View>
-        )}
+        <View style={{ position: 'relative' }}>
+          {posterUri ? (
+            <Image source={{ uri: posterUri }} style={styles.cardImage} resizeMode="cover" />
+          ) : (
+            <View style={[styles.cardImage, styles.placeholderImage, hasVideo && { backgroundColor: '#0F172A' }]}>
+              <Ionicons name={hasVideo ? 'videocam' : 'newspaper-outline'} size={36} color={hasVideo ? '#FFFFFF' : '#2563EB'} />
+            </View>
+          )}
+          {hasVideo && (
+            <View
+              style={{
+                position: 'absolute',
+                top: 0,
+                left: 0,
+                right: 0,
+                bottom: 0,
+                backgroundColor: 'rgba(0,0,0,0.28)',
+                justifyContent: 'center',
+                alignItems: 'center',
+              }}
+            >
+              <View style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: 'rgba(255,255,255,0.95)', justifyContent: 'center', alignItems: 'center' }}>
+                <Ionicons name="play" size={22} color="#1D4ED8" style={{ marginLeft: 3 }} />
+              </View>
+              <View style={{ position: 'absolute', bottom: 8, right: 10, backgroundColor: 'rgba(15,23,42,0.85)', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 10 }}>
+                <Text style={{ color: '#FFFFFF', fontSize: 10, fontWeight: '800' }}>
+                  {item.videoAspectRatio === '9:16' ? 'REEL VIDEO' : 'VIDEO'}
+                </Text>
+              </View>
+            </View>
+          )}
+        </View>
 
         <View style={styles.cardBody}>
           <View style={styles.metaRow}>
@@ -375,7 +454,40 @@ export default function NewsScreen({ navigation }: any) {
 
           {selectedArticle && (
             <ScrollView contentContainerStyle={styles.modalContent} showsVerticalScrollIndicator={false}>
-              {selectedArticle.imageUrl ? (
+              {selectedArticle.videoUrl ? (
+                <NewsVideoPlayer
+                  key={selectedArticle.id}
+                  videoUrl={selectedArticle.videoUrl}
+                  aspectRatio={selectedArticle.videoAspectRatio}
+                />
+              ) : selectedArticle.youtubeUrl ? (() => {
+                const ytId = extractYouTubeId(selectedArticle.youtubeUrl);
+                const ytThumb = selectedArticle.videoThumbnailUrl || selectedArticle.imageUrl || (ytId ? `https://img.youtube.com/vi/${ytId}/hqdefault.jpg` : undefined);
+                const safeYtUrl = /^https?:\/\//i.test(selectedArticle.youtubeUrl) ? selectedArticle.youtubeUrl : `https://${selectedArticle.youtubeUrl}`;
+                return (
+                <TouchableOpacity
+                  activeOpacity={0.9}
+                  onPress={() => Linking.openURL(safeYtUrl).catch(() => {})}
+                  style={{ position: 'relative', marginBottom: 14, borderRadius: 16, overflow: 'hidden', backgroundColor: '#0F172A' }}
+                >
+                  {ytThumb ? (
+                    <Image
+                      source={{ uri: ytThumb }}
+                      style={styles.modalImage}
+                      resizeMode="cover"
+                    />
+                  ) : (
+                    <View style={[styles.modalImage, { justifyContent: 'center', alignItems: 'center', backgroundColor: '#0F172A' }]}>
+                      <Ionicons name="logo-youtube" size={52} color="#EF4444" />
+                    </View>
+                  )}
+                  <View style={{ position: 'absolute', bottom: 12, alignSelf: 'center', backgroundColor: '#DC2626', paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                    <Ionicons name="play" size={14} color="#FFFFFF" />
+                    <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 12 }}>Watch Video on YouTube ↗</Text>
+                  </View>
+                </TouchableOpacity>
+                );
+              })() : selectedArticle.imageUrl ? (
                 <TouchableOpacity
                   activeOpacity={0.92}
                   onPress={() => setFullScreenNewsImage(selectedArticle.imageUrl!)}

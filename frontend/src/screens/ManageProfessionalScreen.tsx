@@ -200,6 +200,7 @@ export default function ManageProfessionalScreen({ navigation, route }: any) {
   const [bazaarModalVisible, setBazaarModalVisible] = useState(false);
   const [showOffersManagerModal, setShowOffersManagerModal] = useState(false);
   const [showProductsManagerModal, setShowProductsManagerModal] = useState(false);
+  const [showPortfolioManagerModal, setShowPortfolioManagerModal] = useState(false);
   const [myBazaarItems, setMyBazaarItems] = useState<MarketplaceItem[]>([]);
   const [myOffers, setMyOffers] = useState<OfferItem[]>([]);
   const [bazaarTitle, setBazaarTitle] = useState('');
@@ -393,6 +394,20 @@ export default function ManageProfessionalScreen({ navigation, route }: any) {
   };
 
   const handlePublishBazaarItem = async () => {
+    if (!planMeta.isPaidActive) {
+      Alert.alert(
+        'Paid Tier Required',
+        'Local Market product listings are available with active Standard Pro (15 items) or Elite Pro (50 items) tiers.'
+      );
+      return;
+    }
+    if (myBazaarItems.length >= planMeta.maxProducts) {
+      Alert.alert(
+        'Product Limit Reached',
+        `Your current account tier allows up to ${planMeta.maxProducts} listed products. Remove an older item to add a new one.`
+      );
+      return;
+    }
     if (!profile || !bazaarTitle.trim() || !bazaarPrice.trim()) {
       Alert.alert('Required', 'Please enter item title and price');
       return;
@@ -629,6 +644,20 @@ export default function ManageProfessionalScreen({ navigation, route }: any) {
   };
 
   const handlePublishOffer = async () => {
+    if (!planMeta.isPaidActive) {
+      Alert.alert(
+        'Paid Tier Required',
+        'Publishing Service Offers is available with active Standard Pro or Elite Pro tiers.'
+      );
+      return;
+    }
+    if (!planMeta.isElite && myOffers.length >= 3) {
+      Alert.alert(
+        'Offer Limit Reached',
+        'Standard Pro tier allows up to 3 active offers at a time. Remove an existing offer to post a new one.'
+      );
+      return;
+    }
     if (!profile || !offerTitle.trim()) {
       Alert.alert('Required', 'Please enter a special offer headline');
       return;
@@ -944,32 +973,40 @@ export default function ManageProfessionalScreen({ navigation, route }: any) {
         </TouchableOpacity>
 
         {/* Compact Active Offers Summary Card (Opens Dedicated Manage All Modal) */}
-        {myOffers.length > 0 && (
-          <View style={{ marginTop: 12, marginBottom: 4, backgroundColor: '#FFFFFF', borderRadius: 16, padding: 14, borderWidth: 1, borderColor: '#E2E8F0', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-            <View style={{ flex: 1 }}>
-              <Text style={{ fontSize: 14, fontWeight: '800', color: '#0F172A' }}>
-                🔥 {language === 'en' ? 'Active Offers' : 'యాక్టివ్ ఆఫర్లు'} ({myOffers.length})
-              </Text>
-              <Text style={{ fontSize: 11, color: '#64748B', marginTop: 2 }}>
-                {language === 'en' ? 'View, post or remove active offers' : 'మీ ఆఫర్లను నిర్వహించండి'}
-              </Text>
-            </View>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <TouchableOpacity
-                onPress={() => setOfferModalVisible(true)}
-                style={{ backgroundColor: '#FFFBEB', paddingHorizontal: 10, paddingVertical: 7, borderRadius: 8, borderWidth: 1, borderColor: '#FDE68A' }}
-              >
-                <Text style={{ fontSize: 11, fontWeight: '800', color: '#B45309' }}>+ Post</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                onPress={() => setShowOffersManagerModal(true)}
-                style={{ backgroundColor: '#0F172A', paddingHorizontal: 10, paddingVertical: 7, borderRadius: 8 }}
-              >
-                <Text style={{ fontSize: 11, fontWeight: '800', color: '#FFFFFF' }}>Manage All →</Text>
-              </TouchableOpacity>
-            </View>
+        <View style={{ marginTop: 12, marginBottom: 4, backgroundColor: '#FFFFFF', borderRadius: 16, padding: 14, borderWidth: 1, borderColor: '#E2E8F0', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontSize: 14, fontWeight: '800', color: '#0F172A' }}>
+              🔥 {language === 'en' ? 'Active Offers' : 'యాక్టివ్ ఆఫర్లు'} ({myOffers.length})
+            </Text>
+            <Text style={{ fontSize: 11, color: '#64748B', marginTop: 2 }}>
+              {language === 'en' ? 'View, post or remove active offers' : 'మీ ఆఫర్లను నిర్వహించండి'}
+            </Text>
           </View>
-        )}
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <TouchableOpacity
+              onPress={() => {
+                if (!planMeta.isPaidActive) {
+                  Alert.alert('Paid Tier Required', 'Publishing Service Offers is included with active Standard Pro or Elite Pro tiers.');
+                  return;
+                }
+                if (!planMeta.isElite && myOffers.length >= 3) {
+                  Alert.alert('Offer Limit Reached', 'Standard Pro tier allows up to 3 active offers. Remove an existing offer to post a new one.');
+                  return;
+                }
+                setOfferModalVisible(true);
+              }}
+              style={{ backgroundColor: '#FFFBEB', paddingHorizontal: 10, paddingVertical: 7, borderRadius: 8, borderWidth: 1, borderColor: '#FDE68A' }}
+            >
+              <Text style={{ fontSize: 11, fontWeight: '800', color: '#B45309' }}>+ Post</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={() => setShowOffersManagerModal(true)}
+              style={{ backgroundColor: '#0F172A', paddingHorizontal: 10, paddingVertical: 7, borderRadius: 8 }}
+            >
+              <Text style={{ fontSize: 11, fontWeight: '800', color: '#FFFFFF' }}>Manage All →</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
 
         {/* Dedicated Active Offers Manager Modal */}
         <Modal
@@ -990,6 +1027,14 @@ export default function ManageProfessionalScreen({ navigation, route }: any) {
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                 <TouchableOpacity
                   onPress={() => {
+                    if (!planMeta.isPaidActive) {
+                      Alert.alert('Paid Tier Required', 'Publishing Service Offers is included with active Standard Pro or Elite Pro tiers.');
+                      return;
+                    }
+                    if (!planMeta.isElite && myOffers.length >= 3) {
+                      Alert.alert('Offer Limit Reached', 'Standard Pro tier allows up to 3 active offers. Remove an existing offer to post a new one.');
+                      return;
+                    }
                     setShowOffersManagerModal(false);
                     setOfferModalVisible(true);
                   }}
@@ -1097,22 +1142,28 @@ export default function ManageProfessionalScreen({ navigation, route }: any) {
         </TouchableOpacity>
 
         {/* Compact My Products Summary Card (Opens Dedicated Manager Modal) */}
-        {myBazaarItems.length > 0 && (() => {
+        {(() => {
           const maxProducts = planMeta.isPaidActive ? planMeta.maxProducts : 0;
           const activeCount = myBazaarItems.filter(i => i.status !== 'sold').length;
           return (
             <View style={{ marginTop: 12, marginBottom: 12, backgroundColor: '#FFFFFF', borderRadius: 16, padding: 14, borderWidth: 1, borderColor: '#E2E8F0', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
               <View style={{ flex: 1 }}>
                 <Text style={{ fontSize: 14, fontWeight: '800', color: '#0F172A' }}>
-                  🛍️ {language === 'en' ? 'My Products' : 'నా ఉత్పత్తులు'} ({myBazaarItems.length} / {maxProducts})
+                  🛍️ {language === 'en' ? 'My Products' : 'నా ఉత్పత్తులు'} ({planMeta.isPaidActive ? `${myBazaarItems.length} / ${maxProducts}` : myBazaarItems.length})
                 </Text>
                 <Text style={{ fontSize: 11, color: '#64748B', marginTop: 2 }}>
-                  {activeCount} Active • Mark sold or delete anytime
+                  {planMeta.isPaidActive
+                    ? `${activeCount} Active • Mark sold or delete anytime`
+                    : 'Included with active Standard Pro (15) or Elite Pro (50) tiers'}
                 </Text>
               </View>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                 <TouchableOpacity
                   onPress={() => {
+                    if (!planMeta.isPaidActive) {
+                      Alert.alert('Paid Tier Required', 'Local Market product listings are included with active Standard Pro (15 items) or Elite Pro (50 items) tiers.');
+                      return;
+                    }
                     if (myBazaarItems.length >= maxProducts) {
                       Alert.alert(
                         'Product Limit Reached',
@@ -1156,6 +1207,14 @@ export default function ManageProfessionalScreen({ navigation, route }: any) {
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                 <TouchableOpacity
                   onPress={() => {
+                    if (!planMeta.isPaidActive) {
+                      Alert.alert('Paid Tier Required', 'Local Market product listings are included with active Standard Pro (15 items) or Elite Pro (50 items) tiers.');
+                      return;
+                    }
+                    if (myBazaarItems.length >= planMeta.maxProducts) {
+                      Alert.alert('Product Limit Reached', `Your current account tier allows up to ${planMeta.maxProducts} listed products. Remove an older item to add a new one.`);
+                      return;
+                    }
                     setShowProductsManagerModal(false);
                     setBazaarModalVisible(true);
                   }}
@@ -1416,7 +1475,7 @@ export default function ManageProfessionalScreen({ navigation, route }: any) {
 
           {/* 4 Additional Portfolio Photos (Standard & Elite Accounts) */}
           <View style={{ marginTop: 14, paddingTop: 14, borderTopWidth: 1, borderTopColor: '#F1F5F9' }}>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, gap: 8 }}>
               <View style={{ flex: 1, paddingRight: 8 }}>
                 <Text style={{ fontSize: 13, fontWeight: '800', color: '#0F172A' }}>
                   Work Portfolio Gallery ({portfolioPhotos.length}/4)
@@ -1427,14 +1486,57 @@ export default function ManageProfessionalScreen({ navigation, route }: any) {
                     : 'Included with Standard Pro & Elite Pro accounts (syncs automatically)'}
                 </Text>
               </View>
-              {!planMeta.isPaidActive && (
-                <View
-                  style={{ backgroundColor: '#FEF3C7', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8, borderWidth: 1, borderColor: '#FDE68A' }}
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                {!planMeta.isPaidActive && (
+                  <View
+                    style={{ backgroundColor: '#FEF3C7', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8, borderWidth: 1, borderColor: '#FDE68A' }}
+                  >
+                    <Text style={{ fontSize: 10, fontWeight: '800', color: '#B45309' }}>STANDARD+</Text>
+                  </View>
+                )}
+                <TouchableOpacity
+                  onPress={() => setShowPortfolioManagerModal(true)}
+                  style={{ backgroundColor: '#0F172A', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8 }}
                 >
-                  <Text style={{ fontSize: 10, fontWeight: '800', color: '#B45309' }}>STANDARD+</Text>
-                </View>
-              )}
+                  <Text style={{ fontSize: 10, fontWeight: '800', color: '#FFFFFF' }}>Manage All →</Text>
+                </TouchableOpacity>
+              </View>
             </View>
+
+            <Modal visible={showPortfolioManagerModal} animationType="slide" onRequestClose={() => setShowPortfolioManagerModal(false)}>
+              <SafeAreaView style={{ flex: 1, backgroundColor: '#F8FAFC' }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 14, backgroundColor: '#FFFFFF', borderBottomWidth: 1, borderBottomColor: '#E2E8F0' }}>
+                  <View>
+                    <Text style={{ fontSize: 16, fontWeight: '900', color: '#0F172A' }}>Work Portfolio ({portfolioPhotos.length}/4)</Text>
+                    <Text style={{ fontSize: 11, color: '#64748B', marginTop: 1 }}>Add or remove work showcase photos</Text>
+                  </View>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                    {portfolioPhotos.length < 4 && (
+                      <TouchableOpacity onPress={pickAndUploadPortfolioPhoto} disabled={uploadingPortfolio} style={{ backgroundColor: '#0D9488', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 }}>
+                        <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '800' }}>+ Add</Text>
+                      </TouchableOpacity>
+                    )}
+                    <TouchableOpacity onPress={() => setShowPortfolioManagerModal(false)} style={{ padding: 6 }}>
+                      <Ionicons name="close" size={24} color="#0F172A" />
+                    </TouchableOpacity>
+                  </View>
+                </View>
+                <ScrollView contentContainerStyle={{ padding: 16, flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
+                  {portfolioPhotos.length === 0 ? (
+                    <Text style={{ fontSize: 12, color: '#64748B', textAlign: 'center', width: '100%', paddingVertical: 40 }}>No portfolio photos uploaded yet.</Text>
+                  ) : (
+                    portfolioPhotos.map((url, idx) => (
+                      <View key={idx} style={{ width: '47%', aspectRatio: 1.2, borderRadius: 14, overflow: 'hidden', borderWidth: 1, borderColor: '#CBD5E1', position: 'relative' }}>
+                        <Image source={{ uri: url }} style={{ width: '100%', height: '100%' }} />
+                        <TouchableOpacity onPress={() => handleRemovePortfolioPhoto(idx)} style={{ position: 'absolute', top: 8, right: 8, backgroundColor: 'rgba(220,38,38,0.9)', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8 }}>
+                          <Text style={{ color: '#FFFFFF', fontSize: 10, fontWeight: '800' }}>Remove</Text>
+                        </TouchableOpacity>
+                      </View>
+                    ))
+                  )}
+                </ScrollView>
+              </SafeAreaView>
+            </Modal>
 
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
               {portfolioPhotos.map((url, idx) => (
@@ -2066,6 +2168,28 @@ export default function ManageProfessionalScreen({ navigation, route }: any) {
                       ) : null}
                     </View>
                   ))}
+                {leadsHasMore && (
+                  <TouchableOpacity
+                    onPress={handleLoadMoreLeads}
+                    disabled={loadingMoreLeads}
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      backgroundColor: '#F0FDFA',
+                      paddingVertical: 10,
+                      borderRadius: 10,
+                      borderWidth: 1,
+                      borderColor: '#99F6E4',
+                      marginTop: 8,
+                      opacity: loadingMoreLeads ? 0.6 : 1,
+                    }}
+                  >
+                    <Text style={{ fontSize: 12, fontWeight: '800', color: '#0F766E' }}>
+                      {loadingMoreLeads ? 'Loading more...' : 'Load More Leads'}
+                    </Text>
+                  </TouchableOpacity>
+                )}
               </View>
             </ScrollView>
           </View>

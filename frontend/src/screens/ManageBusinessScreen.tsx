@@ -180,6 +180,7 @@ export default function ManageBusinessScreen({ navigation, route }: any) {
   const [uploadingCover, setUploadingCover] = useState(false);
   const [galleryPhotos, setGalleryPhotos] = useState<string[]>([]);
   const [uploadingGallery, setUploadingGallery] = useState(false);
+  const [showGalleryManagerModal, setShowGalleryManagerModal] = useState(false);
   const [selectedAmenities, setSelectedAmenities] = useState<string[]>([]);
 
   const toggleAmenity = (name: string) => {
@@ -397,6 +398,20 @@ export default function ManageBusinessScreen({ navigation, route }: any) {
   };
 
   const handlePublishBazaarItem = async () => {
+    if (!planMeta.isPaidActive) {
+      Alert.alert(
+        'Paid Tier Required',
+        'Local Market product slots are available with active Standard (15 items) or Featured (50 items) business tiers.'
+      );
+      return;
+    }
+    if (myBazaarItems.length >= planMeta.maxProducts) {
+      Alert.alert(
+        'Product Limit Reached',
+        `Your current account tier allows up to ${planMeta.maxProducts} listed products. Remove an older item to add a new one.`
+      );
+      return;
+    }
     if (!business || !bazaarTitle.trim() || !bazaarPrice.trim()) {
       Alert.alert('Required', 'Please enter product title and price');
       return;
@@ -647,6 +662,20 @@ export default function ManageBusinessScreen({ navigation, route }: any) {
   };
 
   const handlePublishOffer = async () => {
+    if (!planMeta.isPaidActive) {
+      Alert.alert(
+        'Paid Tier Required',
+        'Publishing Hot Deals is available with active Standard or Featured business tiers.'
+      );
+      return;
+    }
+    if (!planMeta.isFeatured && myOffers.length >= 3) {
+      Alert.alert(
+        'Offer Limit Reached',
+        'Standard tier allows up to 3 active offers at a time. Remove an existing offer to post a new one.'
+      );
+      return;
+    }
     if (!business || !offerTitle.trim()) {
       Alert.alert('Required', 'Please enter an offer headline');
       return;
@@ -956,32 +985,40 @@ export default function ManageBusinessScreen({ navigation, route }: any) {
         </TouchableOpacity>
 
         {/* Compact Active Offers Summary Card (Opens Dedicated Manage All Modal) */}
-        {myOffers.length > 0 && (
-          <View style={{ marginTop: 12, marginBottom: 4, backgroundColor: '#FFFFFF', borderRadius: 16, padding: 14, borderWidth: 1, borderColor: '#E2E8F0', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-            <View style={{ flex: 1 }}>
-              <Text style={{ fontSize: 14, fontWeight: '800', color: '#0F172A' }}>
-                🔥 {language === 'en' ? 'Active Offers' : 'యాక్టివ్ ఆఫర్లు'} ({myOffers.length})
-              </Text>
-              <Text style={{ fontSize: 11, color: '#64748B', marginTop: 2 }}>
-                {language === 'en' ? 'View, post or remove active offers' : 'మీ ఆఫర్లను నిర్వహించండి'}
-              </Text>
-            </View>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <TouchableOpacity
-                onPress={() => setOfferModalVisible(true)}
-                style={{ backgroundColor: '#FFFBEB', paddingHorizontal: 10, paddingVertical: 7, borderRadius: 8, borderWidth: 1, borderColor: '#FDE68A' }}
-              >
-                <Text style={{ fontSize: 11, fontWeight: '800', color: '#B45309' }}>+ Post</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                onPress={() => setShowOffersManagerModal(true)}
-                style={{ backgroundColor: '#0F172A', paddingHorizontal: 10, paddingVertical: 7, borderRadius: 8 }}
-              >
-                <Text style={{ fontSize: 11, fontWeight: '800', color: '#FFFFFF' }}>Manage All →</Text>
-              </TouchableOpacity>
-            </View>
+        <View style={{ marginTop: 12, marginBottom: 4, backgroundColor: '#FFFFFF', borderRadius: 16, padding: 14, borderWidth: 1, borderColor: '#E2E8F0', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontSize: 14, fontWeight: '800', color: '#0F172A' }}>
+              🔥 {language === 'en' ? 'Active Offers' : 'యాక్టివ్ ఆఫర్లు'} ({myOffers.length})
+            </Text>
+            <Text style={{ fontSize: 11, color: '#64748B', marginTop: 2 }}>
+              {language === 'en' ? 'View, post or remove active offers' : 'మీ ఆఫర్లను నిర్వహించండి'}
+            </Text>
           </View>
-        )}
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <TouchableOpacity
+              onPress={() => {
+                if (!planMeta.isPaidActive) {
+                  Alert.alert('Paid Tier Required', 'Publishing Hot Deals is included with active Standard or Featured business tiers.');
+                  return;
+                }
+                if (!planMeta.isFeatured && myOffers.length >= 3) {
+                  Alert.alert('Offer Limit Reached', 'Standard tier allows up to 3 active offers. Remove an existing offer to post a new one.');
+                  return;
+                }
+                setOfferModalVisible(true);
+              }}
+              style={{ backgroundColor: '#FFFBEB', paddingHorizontal: 10, paddingVertical: 7, borderRadius: 8, borderWidth: 1, borderColor: '#FDE68A' }}
+            >
+              <Text style={{ fontSize: 11, fontWeight: '800', color: '#B45309' }}>+ Post</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={() => setShowOffersManagerModal(true)}
+              style={{ backgroundColor: '#0F172A', paddingHorizontal: 10, paddingVertical: 7, borderRadius: 8 }}
+            >
+              <Text style={{ fontSize: 11, fontWeight: '800', color: '#FFFFFF' }}>Manage All →</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
 
         {/* Dedicated Active Offers Manager Modal */}
         <Modal
@@ -1002,6 +1039,14 @@ export default function ManageBusinessScreen({ navigation, route }: any) {
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                 <TouchableOpacity
                   onPress={() => {
+                    if (!planMeta.isPaidActive) {
+                      Alert.alert('Paid Tier Required', 'Publishing Hot Deals is included with active Standard or Featured business tiers.');
+                      return;
+                    }
+                    if (!planMeta.isFeatured && myOffers.length >= 3) {
+                      Alert.alert('Offer Limit Reached', 'Standard tier allows up to 3 active offers. Remove an existing offer to post a new one.');
+                      return;
+                    }
                     setShowOffersManagerModal(false);
                     setOfferModalVisible(true);
                   }}
@@ -1101,22 +1146,28 @@ export default function ManageBusinessScreen({ navigation, route }: any) {
         </TouchableOpacity>
 
         {/* ─── COMPACT MY PRODUCTS SUMMARY CARD (OPENS DEDICATED MANAGER MODAL) ─── */}
-        {myBazaarItems.length > 0 && (() => {
+        {(() => {
           const maxProducts = planMeta.isPaidActive ? planMeta.maxProducts : 0;
           const activeCount = myBazaarItems.filter(i => i.status !== 'sold').length;
           return (
             <View style={{ marginTop: 14, backgroundColor: '#FFFFFF', borderRadius: 16, padding: 14, borderWidth: 1, borderColor: '#E2E8F0', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
               <View style={{ flex: 1 }}>
                 <Text style={{ fontSize: 14, fontWeight: '800', color: '#0F172A' }}>
-                  🛍️ Store Products ({myBazaarItems.length} / {maxProducts})
+                  🛍️ Store Products ({planMeta.isPaidActive ? `${myBazaarItems.length} / ${maxProducts}` : myBazaarItems.length})
                 </Text>
                 <Text style={{ fontSize: 11, color: '#64748B', marginTop: 2 }}>
-                  {activeCount} Active • Tap Manage All to mark sold or delete
+                  {planMeta.isPaidActive
+                    ? `${activeCount} Active • Tap Manage All to mark sold or delete`
+                    : 'Included with active Standard (15) or Featured (50) tiers'}
                 </Text>
               </View>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                 <TouchableOpacity
                   onPress={() => {
+                    if (!planMeta.isPaidActive) {
+                      Alert.alert('Paid Tier Required', 'Local Market product listings are included with active Standard (15 items) or Featured (50 items) tiers.');
+                      return;
+                    }
                     if (myBazaarItems.length >= maxProducts) {
                       Alert.alert(
                         'Product Limit Reached',
@@ -1298,6 +1349,14 @@ export default function ManageBusinessScreen({ navigation, route }: any) {
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                 <TouchableOpacity
                   onPress={() => {
+                    if (!planMeta.isPaidActive) {
+                      Alert.alert('Paid Tier Required', 'Local Market product listings are included with active Standard (15 items) or Featured (50 items) tiers.');
+                      return;
+                    }
+                    if (myBazaarItems.length >= planMeta.maxProducts) {
+                      Alert.alert('Product Limit Reached', `Your current account tier allows up to ${planMeta.maxProducts} listed products. Remove an older item to add a new one.`);
+                      return;
+                    }
                     setShowProductsManagerModal(false);
                     setBazaarModalVisible(true);
                   }}
@@ -1418,16 +1477,59 @@ export default function ManageBusinessScreen({ navigation, route }: any) {
 
           {/* Business Gallery Photos (Up to 10 for Paid) */}
           <View style={{ marginTop: 14 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
-              <Text style={{ fontSize: 13, fontWeight: '800', color: '#1E293B' }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8, gap: 8 }}>
+              <Text style={{ fontSize: 13, fontWeight: '800', color: '#1E293B', flex: 1 }}>
                 {language === 'en' ? 'Storefront & Product Gallery Photos' : 'వ్యాపార గ్యాలరీ ఫోటోలు'} ({galleryPhotos.length}/10)
               </Text>
-              {!planMeta.isPaidActive && (
-                <View style={{ backgroundColor: '#FEF3C7', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6 }}>
-                  <Text style={{ fontSize: 10, fontWeight: '800', color: '#B45309' }}>1 Free Photo</Text>
-                </View>
-              )}
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                {!planMeta.isPaidActive && (
+                  <View style={{ backgroundColor: '#FEF3C7', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6 }}>
+                    <Text style={{ fontSize: 10, fontWeight: '800', color: '#B45309' }}>1 Free Photo</Text>
+                  </View>
+                )}
+                <TouchableOpacity
+                  onPress={() => setShowGalleryManagerModal(true)}
+                  style={{ backgroundColor: '#0F172A', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8 }}
+                >
+                  <Text style={{ fontSize: 10, fontWeight: '800', color: '#FFFFFF' }}>Manage All →</Text>
+                </TouchableOpacity>
+              </View>
             </View>
+
+            <Modal visible={showGalleryManagerModal} animationType="slide" onRequestClose={() => setShowGalleryManagerModal(false)}>
+              <SafeAreaView style={{ flex: 1, backgroundColor: '#F8FAFC' }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 14, backgroundColor: '#FFFFFF', borderBottomWidth: 1, borderBottomColor: '#E2E8F0' }}>
+                  <View>
+                    <Text style={{ fontSize: 16, fontWeight: '900', color: '#0F172A' }}>Storefront Gallery ({galleryPhotos.length}/10)</Text>
+                    <Text style={{ fontSize: 11, color: '#64748B', marginTop: 1 }}>Add or remove storefront &amp; product photos</Text>
+                  </View>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                    {galleryPhotos.length < 10 && (
+                      <TouchableOpacity onPress={pickAndUploadGalleryPhoto} disabled={uploadingGallery} style={{ backgroundColor: '#2563EB', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 }}>
+                        <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '800' }}>+ Add</Text>
+                      </TouchableOpacity>
+                    )}
+                    <TouchableOpacity onPress={() => setShowGalleryManagerModal(false)} style={{ padding: 6 }}>
+                      <Ionicons name="close" size={24} color="#0F172A" />
+                    </TouchableOpacity>
+                  </View>
+                </View>
+                <ScrollView contentContainerStyle={{ padding: 16, flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
+                  {galleryPhotos.length === 0 ? (
+                    <Text style={{ fontSize: 12, color: '#64748B', textAlign: 'center', width: '100%', paddingVertical: 40 }}>No gallery photos uploaded yet. Tap + Add above.</Text>
+                  ) : (
+                    galleryPhotos.map((imgUri, idx) => (
+                      <View key={idx} style={{ width: '47%', aspectRatio: 1.2, borderRadius: 14, overflow: 'hidden', borderWidth: 1, borderColor: '#CBD5E1', position: 'relative' }}>
+                        <Image source={{ uri: imgUri }} style={{ width: '100%', height: '100%' }} />
+                        <TouchableOpacity onPress={() => handleRemoveGalleryPhoto(idx)} style={{ position: 'absolute', top: 8, right: 8, backgroundColor: 'rgba(220,38,38,0.9)', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8 }}>
+                          <Text style={{ color: '#FFFFFF', fontSize: 10, fontWeight: '800' }}>Remove</Text>
+                        </TouchableOpacity>
+                      </View>
+                    ))
+                  )}
+                </ScrollView>
+              </SafeAreaView>
+            </Modal>
 
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
               {galleryPhotos.map((imgUri, idx) => (
@@ -2058,6 +2160,28 @@ export default function ManageBusinessScreen({ navigation, route }: any) {
                       ) : null}
                     </View>
                   ))}
+                {leadsHasMore && (
+                  <TouchableOpacity
+                    onPress={handleLoadMoreLeads}
+                    disabled={loadingMoreLeads}
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      backgroundColor: '#EFF6FF',
+                      paddingVertical: 10,
+                      borderRadius: 10,
+                      borderWidth: 1,
+                      borderColor: '#BFDBFE',
+                      marginTop: 8,
+                      opacity: loadingMoreLeads ? 0.6 : 1,
+                    }}
+                  >
+                    <Text style={{ fontSize: 12, fontWeight: '800', color: '#1D4ED8' }}>
+                      {loadingMoreLeads ? 'Loading more...' : 'Load More Leads'}
+                    </Text>
+                  </TouchableOpacity>
+                )}
               </View>
             </ScrollView>
           </View>

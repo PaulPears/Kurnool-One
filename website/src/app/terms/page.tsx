@@ -1,5 +1,6 @@
 import React from 'react';
 import Link from 'next/link';
+import { SUPPORT_CONTACT } from '@/config/contact';
 import { FileText, ArrowLeft } from 'lucide-react';
 
 export const metadata = {
@@ -78,7 +79,7 @@ export default function TermsPage() {
           <section className="space-y-2">
             <h2 className="text-base font-bold text-slate-900">6. Paid Listing Plans, Taxes &amp; Refunds</h2>
             <p className="text-xs text-slate-600 leading-relaxed">
-              Paid Business listing plans (₹399 / 6 months; ₹999 / 1 year) and Professional listing plans (₹199 / 6 months; ₹499 / 1 year) are one-time, non-recurring digital visibility plans (prices inclusive of all applicable taxes; currently exempt from GST under statutory threshold limits) processed securely online on KurnoolOne.com and governed by our{' '}
+              Paid Business listing plans (₹399 / 6 months; ₹999 / 1 year on KurnoolOne.com) and Professional listing plans (₹199 / 6 months; ₹499 / 1 year on KurnoolOne.com) are one-time, non-recurring digital visibility plans processed securely via Cashfree Payments (prices inclusive of all applicable taxes; currently exempt from GST under statutory threshold limits). Optional in-app listing upgrades on Android (when enabled) are processed via Google Play Billing at the prices displayed in Google Play and are governed by Google Play&apos;s billing and refund policies. Once activated, paid tiers sync automatically across both the Website and Mobile App. See our{' '}
               <Link href="/refund-policy" className="text-blue-600 font-bold hover:underline">
                 Refund &amp; Cancellation Policy
               </Link>{' '}
@@ -116,7 +117,7 @@ export default function TermsPage() {
               These Terms are governed by the laws of India. Any dispute arising out of or relating to Kurnool One (Android App or Website) shall be subject to the exclusive jurisdiction of the competent courts in <strong>Kurnool, Andhra Pradesh, India</strong>.
             </p>
             <p className="text-xs text-slate-500">
-              <strong>Operated by:</strong> Virtual Net Hub (Proprietor: M Paul Pears) • Udyam Reg: UDYAM-AP-07-0117005 • 44-72-A2, Cross Road 3, Prakash Nagar, Kurnool, Andhra Pradesh – 518004, India • Email: <a href="mailto:kurnoolone1@gmail.com" className="text-blue-600 font-semibold hover:underline">kurnoolone1@gmail.com</a> • Support: +91 77805 33086 / +91 90633 67768
+              <strong>Operated by:</strong> Virtual Net Hub (Proprietor: M Paul Pears) • Udyam Reg: UDYAM-AP-07-0117005 • 44-72-A2, Cross Road 3, Prakash Nagar, Kurnool, Andhra Pradesh – 518004, India • Email: <a href={`mailto:${SUPPORT_CONTACT.email}`} className="text-blue-600 font-semibold hover:underline">{SUPPORT_CONTACT.email}</a> • Mobile: {SUPPORT_CONTACT.allMobilesDisplay} • WhatsApp: {SUPPORT_CONTACT.whatsappNumbersDisplay}
             </p>
           </section>
         </div>

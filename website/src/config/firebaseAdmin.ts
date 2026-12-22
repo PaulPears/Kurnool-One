@@ -36,17 +36,18 @@ export function getAdminAuth() {
 export { FieldValue };
 
 /**
- * Option A — Tiered Partner Commission Model:
- * - Business Standard (₹399 / 6mo): ₹100 initial, ₹50 renewal
- * - Business Featured (₹999 / 1yr): ₹250 initial, ₹150 renewal
- * - Pro Standard (₹199 / 6mo): ₹50 initial, ₹25 renewal
- * - Pro Elite (₹499 / 1yr): ₹150 initial, ₹75 renewal
+ * Tiered Partner Commission Model (Strictly One-Time Initial Onboarding Only; ₹0 on Renewals):
+ * - Business Standard (₹399 / 6mo): ₹100 initial
+ * - Business Featured (₹999 / 1yr): ₹250 initial
+ * - Pro Standard (₹199 / 6mo): ₹50 initial
+ * - Pro Elite (₹499 / 1yr): ₹150 initial
  */
 export function calculatePartnerCommission(
   entityType: 'business' | 'professional',
   planId: string,
   isRenewal: boolean
 ): number {
+  if (isRenewal) return 0;
   const normalized = (planId || '').toLowerCase();
   const isStandard =
     normalized === 'biz_standard' ||
@@ -61,7 +62,7 @@ export function calculatePartnerCommission(
     normalized === 'monthly';
 
   if (entityType === 'business') {
-    return isRenewal ? (isStandard ? 50 : 150) : (isStandard ? 100 : 250);
+    return isStandard ? 100 : 250;
   }
-  return isRenewal ? (isStandard ? 25 : 75) : (isStandard ? 50 : 150);
+  return isStandard ? 50 : 150;
 }

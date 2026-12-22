@@ -1284,6 +1284,62 @@ export const uploadBusinessImage = async (file: File): Promise<string> => {
   return await getDownloadURL(task.ref);
 };
 
+const ALLOWED_VIDEO_MIMES = new Set(['video/mp4', 'video/webm', 'video/quicktime']);
+const MAX_ADMIN_VIDEO_BYTES = 25 * 1024 * 1024; // 25MB admin cap
+
+export const uploadAdminNewsImage = async (file: File): Promise<string> => {
+  validateUploadFile(file);
+  if (file.type && !file.type.toLowerCase().startsWith('image/')) {
+    throw new Error('Please upload an image file (JPG, PNG, WebP, or GIF).');
+  }
+  const filename = `news_${Date.now()}_${Math.random().toString(36).substring(7)}_${file.name.replace(/[^a-zA-Z0-9.]/g, '_')}`;
+  const storageRef = ref(storage, `news/${filename}`);
+  const task = await uploadBytesResumable(storageRef, file, {
+    contentType: file.type || 'image/jpeg',
+    cacheControl: 'public, max-age=604800',
+  });
+  return await getDownloadURL(task.ref);
+};
+
+export const uploadAdminNewsVideo = async (
+  file: File,
+  onProgress?: (pct: number) => void
+): Promise<string> => {
+  if (file.size > MAX_ADMIN_VIDEO_BYTES) {
+    throw new Error('Video exceeds the 25MB limit. Please compress to 720p MP4 (under 25MB) or paste a YouTube link instead.');
+  }
+  const mime = (file.type || '').toLowerCase();
+  if (mime && !ALLOWED_VIDEO_MIMES.has(mime)) {
+    throw new Error('Unsupported video format. Please upload an MP4, WebM, or MOV video.');
+  }
+  const safeName = file.name.replace(/[^a-zA-Z0-9.]/g, '_');
+  const filename = `news_vid_${Date.now()}_${Math.random().toString(36).substring(7)}_${safeName}`;
+  const storageRef = ref(storage, `news/videos/${filename}`);
+  return await new Promise<string>((resolve, reject) => {
+    const uploadTask = uploadBytesResumable(storageRef, file, {
+      contentType: mime || 'video/mp4',
+      cacheControl: 'public, max-age=604800',
+    });
+    uploadTask.on(
+      'state_changed',
+      (snapshot) => {
+        if (onProgress && snapshot.totalBytes > 0) {
+          onProgress(Math.round((snapshot.bytesTransferred / snapshot.totalBytes) * 100));
+        }
+      },
+      (err) => reject(err),
+      async () => {
+        try {
+          const url = await getDownloadURL(uploadTask.snapshot.ref);
+          resolve(url);
+        } catch (err) {
+          reject(err);
+        }
+      }
+    );
+  });
+};
+
 export function sanitizeFirestoreData<T>(obj: T): T {
   if (obj === null || obj === undefined) return obj;
   if (Array.isArray(obj)) {
@@ -2103,6 +2159,11 @@ export interface NewsItem {
   source?: string;
   sourceUrl?: string;
   imageUrl?: string;
+  mediaType?: 'image' | 'video';
+  videoUrl?: string;
+  videoThumbnailUrl?: string;
+  videoAspectRatio?: '9:16' | '16:9' | '1:1';
+  youtubeUrl?: string;
   publishedAt: string;
   dateStr?: string;
   category?: string;

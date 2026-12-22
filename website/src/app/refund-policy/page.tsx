@@ -1,5 +1,6 @@
 import React from 'react';
 import Link from 'next/link';
+import { SUPPORT_CONTACT } from '@/config/contact';
 import { CreditCard, ArrowLeft } from 'lucide-react';
 
 export const metadata = {
@@ -97,7 +98,10 @@ export default function RefundPolicyPage() {
               Once a paid listing is activated, subscription fees are generally non-refundable. However, a full refund will be issued if you experience a <strong>duplicate charge</strong> or a <strong>verified technical activation failure</strong> and report it within <strong>7 days of payment</strong> to <a href="mailto:kurnoolone1@gmail.com" className="text-blue-600 font-bold hover:underline">kurnoolone1@gmail.com</a> with your Payment ID.
             </p>
             <p className="text-xs text-slate-600 leading-relaxed">
-              Approved refunds are credited to the original payment method (UPI / Netbanking / Card) within 5–7 business days.
+              Approved website (Cashfree) refunds are credited to the original payment method via Standard Refund: <strong>up to 5 working days for UPI</strong>, <strong>5–7 working days for Cards</strong>, and <strong>7–10 working days for Net Banking / Wallets</strong> (within Cashfree&apos;s 180-day refund window).
+            </p>
+            <p className="text-xs text-slate-600 leading-relaxed">
+              <strong>Android In-App Purchases (Google Play Billing):</strong> For listing plans purchased inside the Android app via Google Play Billing, prices include applicable platform fees/taxes and refunds must be requested directly through Google Play in accordance with Google Play&apos;s refund policy. Upon any approved full refund or chargeback on either Cashfree or Google Play, the corresponding paid listing tier automatically reverts to the Free tier.
             </p>
           </section>
 
@@ -111,7 +115,7 @@ export default function RefundPolicyPage() {
           <section className="space-y-2 border-t border-slate-100 pt-5 text-xs text-slate-600">
             <p><strong>Merchant / Operator:</strong> Virtual Net Hub (Proprietor: M Paul Pears) • Udyam Reg: UDYAM-AP-07-0117005</p>
             <p><strong>Operating Address:</strong> 44-72-A2, Cross Road 3, Prakash Nagar, Kurnool, Andhra Pradesh – 518004, India</p>
-            <p><strong>Support Email:</strong> <a href="mailto:kurnoolone1@gmail.com" className="text-blue-600 font-bold hover:underline">kurnoolone1@gmail.com</a> • <strong>Phone / WhatsApp:</strong> +91 77805 33086 / +91 90633 67768</p>
+            <p><strong>Support Email:</strong> <a href={`mailto:${SUPPORT_CONTACT.email}`} className="text-blue-600 font-bold hover:underline">{SUPPORT_CONTACT.email}</a> • <strong>Mobile:</strong> {SUPPORT_CONTACT.allMobilesDisplay} • <strong>WhatsApp:</strong> {SUPPORT_CONTACT.whatsappNumbersDisplay}</p>
           </section>
         </div>
       </div>

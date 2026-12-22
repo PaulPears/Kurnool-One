@@ -540,6 +540,9 @@ export default function AdminDashboardScreen({ navigation }: any) {
             <View className="flex-1">
               <Text className="font-bold text-lg text-gray-900" numberOfLines={1}>{item.name_en || item.name_te}</Text>
               <Text className="text-gray-500 text-xs mt-0.5">📞 {item.phone}</Text>
+              {(item.ownerEmail || item.email) ? (
+                <Text className="text-blue-600 text-[11px] mt-0.5" numberOfLines={1}>✉️ {item.ownerEmail || item.email}</Text>
+              ) : null}
               <View className="flex-row items-center gap-1.5 mt-1.5">
                 <View className={`px-2 py-0.5 rounded-md ${item.planId === 'premium' || item.planId === 'biz_premium' || item.planId === 'pro_premium' || item.planId === 'yearly' ? 'bg-amber-100' : item.planId === 'verified' || item.planId === 'biz_standard' || item.planId === 'pro_standard' || item.paymentStatus === 'paid' ? 'bg-emerald-100' : 'bg-gray-100'}`}>
                   <Text className={`text-[9px] font-black uppercase ${item.planId === 'premium' || item.planId === 'biz_premium' || item.planId === 'pro_premium' || item.planId === 'yearly' ? 'text-amber-800' : item.planId === 'verified' || item.planId === 'biz_standard' || item.planId === 'pro_standard' || item.paymentStatus === 'paid' ? 'text-emerald-800' : 'text-gray-600'}`}>

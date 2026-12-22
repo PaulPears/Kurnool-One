@@ -31,6 +31,14 @@ import { getISTDateString } from '@/utils/workingHoursHelper';
 
 const NEWS_CATEGORIES = ['All', 'Development', 'Civic', 'Traffic', 'Culture & Tourism', 'Energy', 'General'];
 
+const extractYouTubeId = (url?: string): string | null => {
+  if (!url) return null;
+  const match = url.match(
+    /(?:youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|embed\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/
+  );
+  return match ? match[1] : null;
+};
+
 export default function NewsClient({ initialNews = [] }: { initialNews?: NewsItem[] }) {
   const { language, t } = useLanguage();
   const { user } = useAuth();
@@ -242,7 +250,11 @@ export default function NewsClient({ initialNews = [] }: { initialNews?: NewsIte
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {filteredNews.map((item) => (
+          {filteredNews.map((item) => {
+            const hasVideo = item.mediaType === 'video' || Boolean(item.videoUrl || item.youtubeUrl);
+            const ytId = extractYouTubeId(item.youtubeUrl);
+            const posterSrc = item.videoThumbnailUrl || item.imageUrl || (ytId ? `https://img.youtube.com/vi/${ytId}/hqdefault.jpg` : '');
+            return (
             <div
               key={item.id}
               onClick={() => {
@@ -252,16 +264,32 @@ export default function NewsClient({ initialNews = [] }: { initialNews?: NewsIte
               className="bg-white rounded-3xl border border-slate-200 overflow-hidden shadow-xs hover:shadow-xl transition flex flex-col justify-between cursor-pointer group"
             >
               <div>
-                {item.imageUrl && (
-                  <div className="relative h-48 bg-slate-100 overflow-hidden">
-                    <img
-                      src={item.imageUrl}
-                      alt={item.title_en}
-                      className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
-                    />
+                {(posterSrc || hasVideo) && (
+                  <div className="relative h-48 bg-slate-900 overflow-hidden">
+                    {posterSrc ? (
+                      <img
+                        src={posterSrc}
+                        alt={item.title_en}
+                        className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
+                      />
+                    ) : (
+                      <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-slate-900 to-blue-950 text-white">
+                        <span className="text-xs font-black tracking-wider uppercase opacity-80">Video Update</span>
+                      </div>
+                    )}
                     {item.category && (
                       <div className="absolute top-3 left-3 bg-blue-700/90 backdrop-blur-md text-white text-[11px] font-black px-3 py-1 rounded-full uppercase">
                         {item.category}
+                      </div>
+                    )}
+                    {hasVideo && (
+                      <div className="absolute inset-0 bg-black/25 flex items-center justify-center">
+                        <div className="w-12 h-12 rounded-full bg-white/95 text-blue-700 shadow-lg flex items-center justify-center font-black text-lg pl-0.5">
+                          ▶
+                        </div>
+                        <span className="absolute bottom-3 right-3 bg-slate-950/85 text-white text-[10px] font-black px-2.5 py-1 rounded-full uppercase tracking-wider">
+                          {item.videoAspectRatio === '9:16' ? 'REEL VIDEO' : 'VIDEO'}
+                        </span>
                       </div>
                     )}
                   </div>
@@ -297,11 +325,12 @@ export default function NewsClient({ initialNews = [] }: { initialNews?: NewsIte
               <div className="p-4 bg-slate-50 border-t border-slate-100 flex items-center justify-between text-xs font-bold text-blue-700">
                 <span>{item.source || t('Kurnool One Updates', 'కర్నూలు వన్ అప్‌డేట్స్')}</span>
                 <span className="flex items-center gap-1 text-slate-500 group-hover:text-blue-700 transition">
-                  {t('Read Full Story', 'పూర్తి వివరాలు')} →
+                  {hasVideo ? t('Watch Update', 'వీడియో చూడండి') : t('Read Full Story', 'పూర్తి వివరాలు')} →
                 </span>
               </div>
             </div>
-          ))}
+            );
+          })}
         </div>
       )}
 
@@ -316,15 +345,50 @@ export default function NewsClient({ initialNews = [] }: { initialNews?: NewsIte
               <X className="w-5 h-5" />
             </button>
 
-            {activeStory.imageUrl && (
-              <div className="h-64 rounded-2xl overflow-hidden bg-slate-100">
-                <img
-                  src={activeStory.imageUrl}
-                  alt={activeStory.title_en}
-                  className="w-full h-full object-cover"
-                />
-              </div>
-            )}
+            {(() => {
+              const ytId = extractYouTubeId(activeStory.youtubeUrl);
+              const isReel = activeStory.videoAspectRatio === '9:16';
+              const isSquare = activeStory.videoAspectRatio === '1:1';
+              if (activeStory.videoUrl) {
+                return (
+                  <div className={`rounded-2xl overflow-hidden bg-black flex items-center justify-center ${isReel ? 'max-w-[320px] mx-auto aspect-[9/16]' : isSquare ? 'max-w-md mx-auto aspect-square' : 'w-full aspect-video'}`}>
+                    <video
+                      src={activeStory.videoUrl}
+                      poster={activeStory.videoThumbnailUrl || activeStory.imageUrl || undefined}
+                      controls
+                      playsInline
+                      preload="metadata"
+                      className="w-full h-full max-h-[70vh] object-contain"
+                    />
+                  </div>
+                );
+              }
+              if (ytId) {
+                return (
+                  <div className={`rounded-2xl overflow-hidden bg-black ${isReel ? 'max-w-[320px] mx-auto aspect-[9/16]' : 'w-full aspect-video'}`}>
+                    <iframe
+                      src={`https://www.youtube.com/embed/${ytId}`}
+                      title={activeStory.title_en}
+                      className="w-full h-full border-0"
+                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                      allowFullScreen
+                    />
+                  </div>
+                );
+              }
+              if (activeStory.imageUrl) {
+                return (
+                  <div className="h-64 rounded-2xl overflow-hidden bg-slate-100">
+                    <img
+                      src={activeStory.imageUrl}
+                      alt={activeStory.title_en}
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
+                );
+              }
+              return null;
+            })()}
 
             <div className="space-y-3">
               <div className="flex flex-wrap items-center gap-2 text-xs">

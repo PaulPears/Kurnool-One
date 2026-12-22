@@ -224,7 +224,7 @@ export default function PartnerProgramScreen({ navigation }: any) {
         Alert.alert(
           language === 'en' ? 'Partner Profile Activated!' : 'పార్ట్‌నర్ ప్రొఫైల్ యాక్టివేట్ అయ్యింది!',
           language === 'en'
-            ? `Congratulations! Your Partner Referral Code is: ${code}\nShare this code with local shops & professionals to earn ₹50–₹250 per paid listing + renewal rewards.`
+            ? `Congratulations! Your Partner Referral Code is: ${code}\nShare this code with local shops & professionals to earn ₹50–₹250 one-time onboarding commission per new paid listing.`
             : `అభినందనలు! మీ పార్ట్‌నర్ కోడ్: ${code}\nస్థానిక వ్యాపారులు & నిపుణులతో పంచుకోండి, ప్రతి పెయిడ్ లిస్టింగ్‌పై ₹50–₹250 కమీషన్ పొందండి.`
         );
       }
@@ -509,18 +509,18 @@ export default function PartnerProgramScreen({ navigation }: any) {
                     </Text>
                   </View>
                   <View style={{ alignItems: 'flex-end' }}>
-                    <Text style={[styles.commissionAmt, { color: '#059669' }]}>
-                      +₹{entry.commissionAmount || 0}
+                    <Text style={[styles.commissionAmt, { color: entry.status === 'reversed' ? '#DC2626' : '#059669' }]}>
+                      {entry.status === 'reversed' ? `-₹${entry.commissionAmount || 0}` : `+₹${entry.commissionAmount || 0}`}
                     </Text>
                     <Text
                       style={{
                         fontSize: 10,
                         fontWeight: '800',
-                        color: entry.status === 'paid' ? '#059669' : '#D97706',
+                        color: entry.status === 'paid' ? '#059669' : entry.status === 'reversed' ? '#DC2626' : '#D97706',
                         marginTop: 2,
                       }}
                     >
-                      {entry.status === 'paid' ? 'PAID' : 'PENDING'}
+                      {entry.status === 'paid' ? 'PAID' : entry.status === 'reversed' ? 'REVERSED' : 'PENDING'}
                     </Text>
                   </View>
                 </View>
@@ -546,7 +546,7 @@ export default function PartnerProgramScreen({ navigation }: any) {
           <View style={styles.tableRow}>
             <View style={{ flex: 1 }}>
               <Text style={styles.planName}>Standard Business (6 Months)</Text>
-              <Text style={styles.planSub}>₹399 subscription • ₹50 on renewal</Text>
+              <Text style={styles.planSub}>₹399 subscription • One-time onboarding incentive</Text>
             </View>
             <Text style={styles.commissionAmt}>₹100</Text>
           </View>
@@ -554,7 +554,7 @@ export default function PartnerProgramScreen({ navigation }: any) {
           <View style={[styles.tableRow, { backgroundColor: '#ECFDF5', borderRadius: 8, paddingHorizontal: 8 }]}>
             <View style={{ flex: 1 }}>
               <Text style={[styles.planName, { color: '#065F46' }]}>👑 Yearly Featured Business</Text>
-              <Text style={styles.planSub}>₹999 / 1 Year • ₹150 on renewal</Text>
+              <Text style={styles.planSub}>₹999 / 1 Year • One-time onboarding incentive</Text>
             </View>
             <Text style={[styles.commissionAmt, { color: '#059669', fontSize: 16 }]}>₹250</Text>
           </View>
@@ -562,7 +562,7 @@ export default function PartnerProgramScreen({ navigation }: any) {
           <View style={styles.tableRow}>
             <View style={{ flex: 1 }}>
               <Text style={styles.planName}>Standard Professional (6 Months)</Text>
-              <Text style={styles.planSub}>₹199 subscription • ₹25 on renewal</Text>
+              <Text style={styles.planSub}>₹199 subscription • One-time onboarding incentive</Text>
             </View>
             <Text style={styles.commissionAmt}>₹50</Text>
           </View>
@@ -570,7 +570,7 @@ export default function PartnerProgramScreen({ navigation }: any) {
           <View style={styles.tableRow}>
             <View style={{ flex: 1 }}>
               <Text style={styles.planName}>Professional Elite (1 Year)</Text>
-              <Text style={styles.planSub}>₹499 subscription • ₹75 on renewal</Text>
+              <Text style={styles.planSub}>₹499 subscription • One-time onboarding incentive</Text>
             </View>
             <Text style={styles.commissionAmt}>₹150</Text>
           </View>

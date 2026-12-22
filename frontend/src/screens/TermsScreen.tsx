@@ -10,6 +10,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useLanguage } from '../context/LanguageContext';
+import { SUPPORT_CONTACT } from '../config/contact';
 
 export default function TermsScreen({ navigation }: any) {
   const { language } = useLanguage();
@@ -117,8 +118,8 @@ export default function TermsScreen({ navigation }: any) {
           </Text>
           <Text style={styles.bodyText}>
             {language === 'en'
-              ? 'Users must be 18+ under the Indian Contract Act, 1872. By posting content, you confirm ownership and grant Kurnool One a revocable license to display your listing while active. Listing creation and account management inside this Android app are 100% free. Optional visibility tiers for merchant or professional accounts are managed and billed solely outside this Android application, with no auto-renewal, and sync automatically to your account when active. Billing inquiries or refund requests reported within 7 days to kurnoolone1@gmail.com are processed within 5–7 business days.'
-              : 'వినియోగదారులు 18+ సంవత్సరాలు కలిగి ఉండాలి. ఈ Android యాప్‌లో లిస్టింగ్ నమోదు మరియు నిర్వహణ 100% ఉచితం. ఐచ్ఛిక విజిబిలిటీ టైర్లు ఈ యాప్ వెలుపల మాత్రమే నిర్వహించబడతాయి మరియు యాక్టివ్ అయినప్పుడు మీ ఖాతాకు ఆటోమేటిక్‌గా సింక్ అవుతాయి. 7 రోజులలోపు kurnoolone1@gmail.com కు నివేదించిన బిల్లింగ్ అభ్యర్థనలు 5–7 పనిదినాల్లో పరిష్కరించబడతాయి.'}
+              ? 'Users must be 18+ under the Indian Contract Act, 1872. By posting content, you confirm ownership and grant Kurnool One a revocable license to display your listing while active. Listing creation and account management inside this Android app are free. Optional paid visibility tiers have fixed non-recurring terms (no auto-renewal) and sync automatically across the Android app and KurnoolOne.com once active. In-app upgrades (when enabled) are billed via Google Play Billing and governed by Google Play’s refund policy; website purchases are billed via Cashfree (7-day eligibility window for duplicate charge or activation failure, credited in 5–7 working days for UPI/Cards and up to 10 working days for Net Banking/Wallets).'
+              : 'వినియోగదారులు 18+ సంవత్సరాలు కలిగి ఉండాలి. ఈ Android యాప్‌లో లిస్టింగ్ నమోదు మరియు నిర్వహణ ఉచితం. ఐచ్ఛిక పెయిడ్ విజిబిలిటీ టైర్లు ఆటో-రెన్యువల్ లేకుండా నిర్ణీత కాలానికి ఉంటాయి మరియు యాక్టివ్ అయిన తర్వాత యాప్ మరియు వెబ్‌సైట్ రెండింటిలోనూ సింక్ అవుతాయి. ఇన్-యాప్ కొనుగోళ్లు Google Play Billing ద్వారా మరియు వెబ్‌సైట్ కొనుగోళ్లు Cashfree ద్వారా నిర్వహించబడతాయి.'}
           </Text>
         </View>
 
@@ -141,8 +142,8 @@ export default function TermsScreen({ navigation }: any) {
           </Text>
           <Text style={styles.bodyText}>
             {language === 'en'
-              ? 'These terms are governed by the laws of India, with exclusive jurisdiction of competent courts in Kurnool, Andhra Pradesh. You may delete your account anytime in Settings or at kurnoolone.com/delete-account.\n\nOperator: Virtual Net Hub (Proprietor: M Paul Pears) • Udyam Reg: UDYAM-AP-07-0117005\nResident Grievance Officer (IT Rules 2021): M Paul Pears • Email: kurnoolone1@gmail.com • Support: +91 77805 33086 / +91 90633 67768 (Acknowledged in 24h, resolved in 15 days)\nAddress: 44-72-A2, Cross Road 3, Prakash Nagar, Kurnool, Andhra Pradesh – 518004, India.'
-              : 'ఈ నిబంధనలు భారతదేశ చట్టాలకు మరియు కర్నూలు, ఆంధ్రప్రదేశ్ కోర్టుల పరిధికి లోబడి ఉంటాయి.\n\nనిర్వాహకులు: Virtual Net Hub (ప్రొప్రైటర్: M Paul Pears) • Udyam Reg: UDYAM-AP-07-0117005\nఫిర్యాదుల అధికారి: M Paul Pears • kurnoolone1@gmail.com • +91 77805 33086 / +91 90633 67768 (24 గంటల్లో స్పందన, 15 రోజుల్లో పరిష్కారం).'}
+              ? `These terms are governed by the laws of India, with exclusive jurisdiction of competent courts in Kurnool, Andhra Pradesh. You may delete your account anytime in Settings or at kurnoolone.com/delete-account.\n\nOperator: Virtual Net Hub (Proprietor: M Paul Pears) • Udyam Reg: UDYAM-AP-07-0117005\nResident Grievance Officer (IT Rules 2021): M Paul Pears • Email: ${SUPPORT_CONTACT.email} • Mobile: ${SUPPORT_CONTACT.allMobilesDisplay} • WhatsApp: ${SUPPORT_CONTACT.whatsappNumbersDisplay} (Acknowledged in 24h, resolved in 15 days)\nAddress: 44-72-A2, Cross Road 3, Prakash Nagar, Kurnool, Andhra Pradesh – 518004, India.`
+              : `ఈ నిబంధనలు భారతదేశ చట్టాలకు మరియు కర్నూలు, ఆంధ్రప్రదేశ్ కోర్టుల పరిధికి లోబడి ఉంటాయి.\n\nనిర్వాహకులు: Virtual Net Hub (ప్రొప్రైటర్: M Paul Pears) • Udyam Reg: UDYAM-AP-07-0117005\nఫిర్యాదుల అధికారి: M Paul Pears • ${SUPPORT_CONTACT.email} • మొబైల్: ${SUPPORT_CONTACT.allMobilesDisplay} • వాట్సాప్: ${SUPPORT_CONTACT.whatsappNumbersDisplay} (24 గంటల్లో స్పందన, 15 రోజుల్లో పరిష్కారం).`}
           </Text>
         </View>
       </ScrollView>

@@ -1,33 +1,40 @@
 import { NextRequest, NextResponse } from 'next/server';
 import crypto from 'crypto';
 import { getAdminAuth, getAdminDb, FieldValue } from '@/config/firebaseAdmin';
+import { PLAN_CATALOG } from '@/config/pricing';
 
 const CASHFREE_API_VERSION = '2023-08-01';
+
+const toPriceEntry = (entry: (typeof PLAN_CATALOG)[keyof typeof PLAN_CATALOG]) => ({
+  amount: entry.webAmountInr,
+  name: entry.name,
+  targetType: entry.targetType,
+});
 
 // Authoritative INR Rupee amounts (Cashfree PG uses Rupees, NOT paise)
 const PLAN_PRICES: Record<string, { amount: number; name: string; targetType: 'business' | 'professional' }> = {
   // Primary Business Plans
-  biz_standard: { amount: 399, name: 'Kurnool One Business Listing — 6 months — ₹399', targetType: 'business' },
-  biz_premium: { amount: 999, name: 'Kurnool One Business Listing — 1 year — ₹999', targetType: 'business' },
+  biz_standard: toPriceEntry(PLAN_CATALOG.biz_standard),
+  biz_premium: toPriceEntry(PLAN_CATALOG.biz_premium),
 
   // Primary Professional Plans
-  pro_standard: { amount: 199, name: 'Kurnool One Professional Listing — 6 months — ₹199', targetType: 'professional' },
-  pro_premium: { amount: 499, name: 'Kurnool One Professional Listing — 1 year — ₹499', targetType: 'professional' },
-  pro_elite: { amount: 499, name: 'Kurnool One Professional Listing — 1 year — ₹499', targetType: 'professional' },
+  pro_standard: toPriceEntry(PLAN_CATALOG.pro_standard),
+  pro_premium: toPriceEntry(PLAN_CATALOG.pro_premium),
+  pro_elite: toPriceEntry(PLAN_CATALOG.pro_premium),
 
   // Backward compatibility mappings
-  biz_monthly: { amount: 399, name: 'Kurnool One Business Listing — 6 months — ₹399', targetType: 'business' },
-  biz_half_yearly: { amount: 399, name: 'Kurnool One Business Listing — 6 months — ₹399', targetType: 'business' },
-  biz_yearly: { amount: 999, name: 'Kurnool One Business Listing — 1 year — ₹999', targetType: 'business' },
-  pro_monthly: { amount: 199, name: 'Kurnool One Professional Listing — 6 months — ₹199', targetType: 'professional' },
-  pro_half_yearly: { amount: 199, name: 'Kurnool One Professional Listing — 6 months — ₹199', targetType: 'professional' },
-  pro_yearly: { amount: 499, name: 'Kurnool One Professional Listing — 1 year — ₹499', targetType: 'professional' },
-  monthly: { amount: 399, name: 'Kurnool One Business Listing — 6 months — ₹399', targetType: 'business' },
-  half_yearly: { amount: 399, name: 'Kurnool One Business Listing — 6 months — ₹399', targetType: 'business' },
-  yearly: { amount: 999, name: 'Kurnool One Business Listing — 1 year — ₹999', targetType: 'business' },
-  standard: { amount: 399, name: 'Kurnool One Business Listing — 6 months — ₹399', targetType: 'business' },
-  verified: { amount: 399, name: 'Kurnool One Business Listing — 6 months — ₹399', targetType: 'business' },
-  premium: { amount: 999, name: 'Kurnool One Business Listing — 1 year — ₹999', targetType: 'business' },
+  biz_monthly: toPriceEntry(PLAN_CATALOG.biz_standard),
+  biz_half_yearly: toPriceEntry(PLAN_CATALOG.biz_standard),
+  biz_yearly: toPriceEntry(PLAN_CATALOG.biz_premium),
+  pro_monthly: toPriceEntry(PLAN_CATALOG.pro_standard),
+  pro_half_yearly: toPriceEntry(PLAN_CATALOG.pro_standard),
+  pro_yearly: toPriceEntry(PLAN_CATALOG.pro_premium),
+  monthly: toPriceEntry(PLAN_CATALOG.biz_standard),
+  half_yearly: toPriceEntry(PLAN_CATALOG.biz_standard),
+  yearly: toPriceEntry(PLAN_CATALOG.biz_premium),
+  standard: toPriceEntry(PLAN_CATALOG.biz_standard),
+  verified: toPriceEntry(PLAN_CATALOG.biz_standard),
+  premium: toPriceEntry(PLAN_CATALOG.biz_premium),
 };
 
 const uidOrderHits = new Map<string, { count: number; resetAt: number }>();

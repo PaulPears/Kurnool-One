@@ -318,6 +318,7 @@ export default function RegisterBusinessPage() {
           phone: cleanPhone,
           whatsapp: cleanWhatsapp || cleanPhone,
           email: user?.email || '',
+          ownerEmail: user?.email || '',
           website: website.trim(),
           googleMapsUrl: googleMapsLocation.trim(),
           googleMapsLocation: googleMapsLocation.trim(),

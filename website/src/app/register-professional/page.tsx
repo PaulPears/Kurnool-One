@@ -261,6 +261,7 @@ export default function RegisterProfessionalPage() {
           tier: 'free',
           userId: user?.uid,
           email: user?.email || undefined,
+          ownerEmail: user?.email || undefined,
           ...(partnerCode.trim() ? { partnerCode: partnerCode.trim().toUpperCase() } : {}),
         });
         setCreatedProId(docId);

@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { getPrimaryWhatsAppUrl } from '@/config/contact';
 import {
   User as UserIcon,
   Building2,
@@ -250,7 +251,7 @@ export default function CitizenProfilePage() {
                 <p className="text-[11px] text-slate-500 mt-0.5">Helpline Hours: 9:00 AM – 9:00 PM IST</p>
               </div>
               <a
-                href="https://wa.me/917780533086?text=Hi%20Kurnool%20One%20Support%2C%20I%20need%20help"
+                href={getPrimaryWhatsAppUrl('Hi Kurnool One Support, I need help')}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-bold transition whitespace-nowrap"

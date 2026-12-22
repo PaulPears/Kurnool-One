@@ -1,6 +1,7 @@
 import React from 'react';
 import Link from 'next/link';
 import { Mail, Phone, MapPin, ArrowLeft, ShieldCheck, Clock, MessageCircle } from 'lucide-react';
+import { SUPPORT_CONTACT, getPrimaryWhatsAppUrl, getSecondaryWhatsAppUrl } from '@/config/contact';
 
 export const metadata = {
   title: 'Contact Us & Grievance Redressal | Kurnool One',
@@ -53,20 +54,38 @@ export default function ContactPage() {
                   <Phone className="w-4 h-4 text-emerald-600 shrink-0 mt-1" />
                   <div className="flex flex-col gap-1">
                     <a
-                      href="https://wa.me/917780533086?text=Hello%20Kurnool%20One%20Support"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="font-bold text-emerald-700 hover:underline flex items-center gap-1.5"
+                      href={`tel:${SUPPORT_CONTACT.primaryMobile.e164}`}
+                      className="font-bold text-slate-800 hover:text-blue-600 hover:underline"
                     >
-                      <span>WhatsApp Line 1: +91 77805 33086</span>
+                      Primary Mobile: {SUPPORT_CONTACT.primaryMobile.display}
                     </a>
                     <a
-                      href="https://wa.me/919063367768?text=Hello%20Kurnool%20One%20Support"
+                      href={`tel:${SUPPORT_CONTACT.secondMobile.e164}`}
+                      className="font-bold text-slate-800 hover:text-blue-600 hover:underline"
+                    >
+                      Mobile 2: {SUPPORT_CONTACT.secondMobile.display}
+                    </a>
+                    <a
+                      href={`tel:${SUPPORT_CONTACT.thirdMobile.e164}`}
+                      className="font-bold text-slate-800 hover:text-blue-600 hover:underline"
+                    >
+                      Mobile 3: {SUPPORT_CONTACT.thirdMobile.display}
+                    </a>
+                    <a
+                      href={getPrimaryWhatsAppUrl('Hello Kurnool One Support')}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="font-bold text-emerald-700 hover:underline flex items-center gap-1.5 mt-1"
+                    >
+                      <span>Primary WhatsApp: {SUPPORT_CONTACT.primaryMobile.display}</span>
+                    </a>
+                    <a
+                      href={getSecondaryWhatsAppUrl('Hello Kurnool One Support')}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="font-bold text-emerald-700 hover:underline flex items-center gap-1.5"
                     >
-                      <span>WhatsApp Line 2: +91 90633 67768</span>
+                      <span>Additional WhatsApp: {SUPPORT_CONTACT.thirdMobile.display}</span>
                     </a>
                     <span className="text-[11px] text-slate-500">(9:00 AM – 9:00 PM IST)</span>
                   </div>

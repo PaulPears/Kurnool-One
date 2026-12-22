@@ -9,6 +9,7 @@ export const metadata: Metadata = {
 };
 import Image from 'next/image';
 import { getTodayWorkingHours } from '@/utils/workingHoursHelper';
+import HorizontalAutoCarousel from '@/components/HorizontalAutoCarousel';
 import {
   Search,
   MapPin,
@@ -336,13 +337,18 @@ export default async function HomePage() {
             </Link>
           </div>
 
-          <div className="flex overflow-x-auto snap-x snap-mandatory no-scrollbar gap-4 pb-2 -mx-4 px-4 sm:mx-0 sm:px-0 sm:grid sm:grid-cols-2 lg:grid-cols-3 sm:gap-6 sm:overflow-visible">
+          <HorizontalAutoCarousel
+            itemCount={displayedBusinesses.length}
+            stepPx={328}
+            intervalMs={3000}
+            ariaLabel="Featured Listings"
+          >
             {displayedBusinesses.map((biz) => {
               const imgUrl = biz.coverImage || biz.bannerUrl || (biz as any).thumbnailUrl || (biz as any).logoUrl || (biz.images && biz.images[0]);
               return (
                 <div
                   key={biz.id}
-                  className="w-[82vw] max-w-[320px] shrink-0 snap-start sm:w-auto sm:max-w-none bg-[#FFFDF5] border-2 border-amber-400 rounded-2xl overflow-hidden shadow-sm hover:shadow-md transition flex flex-col justify-between"
+                  className="w-[82vw] max-w-[310px] sm:w-[310px] shrink-0 snap-start bg-[#FFFDF5] border-2 border-amber-400 rounded-2xl overflow-hidden shadow-sm hover:shadow-md transition flex flex-col justify-between"
                 >
                   <Link href={`/business/${biz.id}`} className="block group flex-1">
                     {/* Image / Banner */}
@@ -437,7 +443,7 @@ export default async function HomePage() {
                 </div>
               );
             })}
-          </div>
+          </HorizontalAutoCarousel>
         </section>
       </div>
 
@@ -467,11 +473,16 @@ export default async function HomePage() {
               </Link>
             </div>
 
-            <div className="flex overflow-x-auto snap-x snap-mandatory no-scrollbar gap-4 pb-2 -mx-4 px-4 sm:mx-0 sm:px-0 sm:grid sm:grid-cols-2 lg:grid-cols-4 sm:gap-4 sm:overflow-visible">
+            <HorizontalAutoCarousel
+              itemCount={displayedPros.length}
+              stepPx={276}
+              intervalMs={3200}
+              ariaLabel="Top Professionals"
+            >
               {displayedPros.map((pro) => (
                 <div
                   key={pro.id}
-                  className="w-[265px] shrink-0 snap-start sm:w-auto bg-[#FFFDF5] text-slate-900 rounded-2xl p-5 shadow-sm border-2 border-amber-400 hover:shadow-md transition space-y-3 flex flex-col justify-between"
+                  className="w-[255px] sm:w-[260px] shrink-0 snap-start bg-[#FFFDF5] text-slate-900 rounded-2xl p-5 shadow-sm border-2 border-amber-400 hover:shadow-md transition space-y-3 flex flex-col justify-between"
                 >
                   <Link href={`/professional/${pro.id}`} className="block group">
                     <div className="flex items-center justify-between gap-2 mb-2">
@@ -541,7 +552,7 @@ export default async function HomePage() {
                   </div>
                 </div>
               ))}
-            </div>
+            </HorizontalAutoCarousel>
           </div>
         </section>
       </div>

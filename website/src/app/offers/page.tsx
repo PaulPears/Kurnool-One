@@ -614,6 +614,14 @@ export default function OffersPage() {
               </div>
             </div>
 
+            {/* Prominent Merchant Hot Deals Disclaimer (Always Visible Above Grid) */}
+            <div className="bg-amber-50 rounded-2xl border border-amber-200 p-3.5 sm:p-4 flex items-start gap-3 shadow-xs">
+              <ShieldCheck className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+              <p className="text-xs text-amber-950 leading-relaxed">
+                <strong>Merchant Hot Deals Disclaimer:</strong> Discounts, pricing, and availability are set directly by respective local stores and professionals. Please confirm offer terms directly before purchase.
+              </p>
+            </div>
+
             {filteredOffers.length === 0 ? (
               <div className="bg-white rounded-3xl border border-slate-200 p-12 text-center space-y-2">
                 <Tag className="w-10 h-10 text-rose-500 mx-auto" />
@@ -652,19 +660,26 @@ export default function OffersPage() {
                               className="w-full h-full object-cover group-hover:scale-105 transition duration-500"
                             />
                           ) : (
-                            <div className="w-full h-full flex items-center justify-center bg-rose-50 text-rose-500">
-                              <Tag className="w-12 h-12" />
+                            <div className="w-full h-full flex flex-col items-center justify-center bg-gradient-to-br from-rose-50 to-amber-50 text-rose-500 pt-8 pb-3 px-4">
+                              <Tag className="w-10 h-10 mb-1.5" />
+                              <span className="text-[11px] font-bold text-rose-700/80 text-center line-clamp-1">
+                                {offer.businessName}
+                              </span>
                             </div>
                           )}
-                          {offer.discountText && (
-                            <span className="absolute top-3 left-3 bg-rose-600 text-white text-[11px] font-black px-3 py-1 rounded-full uppercase shadow">
-                              {offer.discountText}
-                            </span>
-                          )}
-                          {offer.offerPrice && (
-                            <span className="absolute top-3 right-3 bg-emerald-600 text-white text-xs font-black px-3 py-1 rounded-full shadow">
-                              {offer.offerPrice}
-                            </span>
+                          {(offer.discountText || offer.offerPrice) && (
+                            <div className="absolute top-3 inset-x-3 flex items-start justify-between gap-2 pointer-events-none">
+                              {offer.discountText ? (
+                                <span className="bg-rose-600 text-white text-[11px] font-black px-3 py-1 rounded-full uppercase shadow max-w-[65%] truncate">
+                                  {offer.discountText}
+                                </span>
+                              ) : <span />}
+                              {offer.offerPrice && (
+                                <span className="bg-emerald-600 text-white text-xs font-black px-3 py-1 rounded-full shadow shrink-0">
+                                  {offer.offerPrice}
+                                </span>
+                              )}
+                            </div>
                           )}
                           {photos.length > 1 && (
                             <span className="absolute bottom-2.5 right-2.5 bg-black/65 text-white text-[10px] font-bold px-2 py-0.5 rounded-full">
@@ -726,18 +741,17 @@ export default function OffersPage() {
               )}
               </>
             )}
-
-            {/* Merchant Hot Deals Disclaimer */}
-            <div className="bg-white rounded-2xl border border-slate-200 p-4 flex items-start gap-3">
-              <ShieldCheck className="w-4 h-4 text-slate-500 shrink-0 mt-0.5" />
-              <p className="text-xs text-slate-600 leading-relaxed">
-                <strong>Merchant Hot Deals:</strong> Discounts, pricing, and availability are set directly by respective local stores and professionals. Please confirm offer terms directly before purchase.
-              </p>
-            </div>
           </div>
         ) : (
           /* ─── TAB 2: KURNOOL BAZAAR (BUY & SELL) ─── */
           <div className="space-y-5">
+            {/* Prominent Local Market Safety Disclaimer (Always Visible Above Grid) */}
+            <div className="bg-emerald-50 rounded-2xl border border-emerald-200 p-3.5 sm:p-4 flex items-start gap-3 shadow-xs">
+              <ShieldCheck className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
+              <p className="text-xs text-emerald-950 leading-relaxed">
+                <strong>Local Market Safety Disclaimer:</strong> Free community Local Market board. Always inspect items in person before paying. Kurnool One does not sell items, guarantee quality, or handle payments.
+              </p>
+            </div>
             {/* Search + Sell Button */}
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
               <div className="relative flex-1">
@@ -915,21 +929,13 @@ export default function OffersPage() {
               )}
               </>
             )}
-
-            {/* Local Market Safety Disclaimer */}
-            <div className="bg-white rounded-2xl border border-emerald-200 p-4 flex items-start gap-3">
-              <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-              <p className="text-xs text-slate-700 leading-relaxed">
-                <strong>Local Market Safety:</strong> Free Local Market board. Inspect items in person before paying. Kurnool One does not sell items or handle any payments.
-              </p>
-            </div>
           </div>
         )}
       </div>
 
       {/* ─── POST OFFER CHOOSER MODAL ─── */}
       {postOfferModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+        <div className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
           <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-5">
             <div className="flex items-center justify-between">
               <h3 className="text-lg font-black text-slate-900">Post an Offer</h3>
@@ -979,12 +985,13 @@ export default function OffersPage() {
             : `/business/${selectedOffer.businessId}`
           : null;
         return (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+          <div className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
             <div className="bg-white rounded-3xl max-w-lg w-full max-h-[90vh] overflow-y-auto shadow-2xl relative">
               <button
                 type="button"
                 onClick={() => setSelectedOffer(null)}
-                className="absolute top-4 right-4 z-10 p-2 rounded-full bg-white/90 hover:bg-slate-100 text-slate-700 shadow cursor-pointer"
+                aria-label="Close offer details"
+                className="absolute top-4 right-4 z-10 p-2 rounded-full bg-white/95 hover:bg-slate-100 text-slate-700 shadow border border-slate-200 cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -1021,7 +1028,7 @@ export default function OffersPage() {
               )}
 
               <div className="p-6 space-y-4">
-                <div className="flex flex-wrap items-center gap-2">
+                <div className={`flex flex-wrap items-center gap-2 ${photos.length === 0 ? 'pr-12' : ''}`}>
                   {selectedOffer.discountText && (
                     <span className="bg-rose-600 text-white text-xs font-black px-3 py-1 rounded-full uppercase">
                       {selectedOffer.discountText}
@@ -1120,6 +1127,13 @@ export default function OffersPage() {
                   <Flag className="w-3.5 h-3.5" />
                   <span>Report issue with this deal</span>
                 </button>
+
+                <div className="rounded-xl bg-amber-50 border border-amber-200 p-3 flex items-start gap-2.5 text-[11px] text-amber-950 leading-relaxed">
+                  <ShieldCheck className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+                  <span>
+                    <strong>Disclaimer:</strong> Discounts, pricing, and stock availability are set solely by the merchant. Please verify terms in-store before purchase.
+                  </span>
+                </div>
               </div>
             </div>
           </div>
@@ -1132,12 +1146,13 @@ export default function OffersPage() {
         const isSold = selectedItem.status === 'sold';
         const isOwner = Boolean(user?.uid && selectedItem.sellerUid && user.uid === selectedItem.sellerUid);
         return (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+          <div className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
             <div className="bg-white rounded-3xl max-w-lg w-full max-h-[90vh] overflow-y-auto shadow-2xl relative">
               <button
                 type="button"
                 onClick={() => setSelectedItem(null)}
-                className="absolute top-4 right-4 z-10 p-2 rounded-full bg-white/90 hover:bg-slate-100 text-slate-700 shadow cursor-pointer"
+                aria-label="Close item details"
+                className="absolute top-4 right-4 z-10 p-2 rounded-full bg-white/95 hover:bg-slate-100 text-slate-700 shadow border border-slate-200 cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -1181,7 +1196,7 @@ export default function OffersPage() {
               )}
 
               <div className="p-6 space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className={`flex flex-wrap items-center justify-between gap-2 ${photos.length === 0 ? 'pr-12' : ''}`}>
                   <span className="text-2xl font-black text-emerald-700">{selectedItem.price}</span>
                   <div className="flex items-center gap-1.5">
                     {selectedItem.sourceType === 'business' ? (
@@ -1300,6 +1315,13 @@ export default function OffersPage() {
                   <Flag className="w-3.5 h-3.5" />
                   <span>Report issue with this listing</span>
                 </button>
+
+                <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-3 flex items-start gap-2.5 text-[11px] text-emerald-950 leading-relaxed">
+                  <ShieldCheck className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
+                  <span>
+                    <strong>Safety Disclaimer:</strong> Inspect the item in person before paying. Never send advance UPI payments to strangers. Kurnool One does not sell items or handle payments.
+                  </span>
+                </div>
               </div>
             </div>
           </div>
@@ -1308,7 +1330,7 @@ export default function OffersPage() {
 
       {/* ─── SELL AN ITEM MODAL (Up to 5 Photos + Condition) ─── */}
       {postModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+        <div className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
           <div className="bg-white rounded-3xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-6 sm:p-8 shadow-2xl relative space-y-5">
             <button
               type="button"
