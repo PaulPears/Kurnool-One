@@ -1,6 +1,7 @@
 import React from 'react';
 import Link from 'next/link';
 import { Metadata } from 'next';
+import { SUPPORT_CONTACT } from '@/config/contact';
 import { ArrowLeft, Handshake, ShieldCheck } from 'lucide-react';
 
 export const metadata: Metadata = {
@@ -83,14 +84,20 @@ export default function PartnerTermsPage() {
             </p>
           </section>
 
-          <div className="pt-4 border-t border-slate-100 flex items-center gap-2 text-xs text-slate-500">
-            <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
-            <span>
-              Questions? Contact Partner Support at{' '}
-              <a href="mailto:kurnoolone1@gmail.com" className="text-blue-600 font-bold hover:underline">
-                kurnoolone1@gmail.com
-              </a>
-            </span>
+          <div className="pt-4 border-t border-slate-100 space-y-1.5 text-xs text-slate-500">
+            <div className="flex items-center gap-2">
+              <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
+              <span>
+                Questions? Contact Partner Support at{' '}
+                <a href={`mailto:${SUPPORT_CONTACT.email}`} className="text-blue-600 font-bold hover:underline">
+                  {SUPPORT_CONTACT.email}
+                </a>{' '}
+                • Mobile: {SUPPORT_CONTACT.allMobilesDisplay} • WhatsApp: {SUPPORT_CONTACT.whatsappNumbersDisplay}
+              </span>
+            </div>
+            <p>
+              Operated by <strong className="text-slate-700">Virtual Net Hub (Proprietor: M Paul Pears)</strong> • Udyam Reg: UDYAM-AP-07-0117005 • 44-72-A2, Cross Road 3, Prakash Nagar, Kurnool, Andhra Pradesh – 518004, India
+            </p>
           </div>
         </div>
       </div>

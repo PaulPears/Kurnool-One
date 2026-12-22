@@ -39,14 +39,14 @@ export default function ShippingPolicyPage() {
               <span>100% Digital Service — No Physical Shipping</span>
             </div>
             <p className="text-xs text-emerald-950 leading-relaxed">
-              Kurnool One charges only for a digital listing plan (₹399 or ₹999 for a business; ₹199 or ₹499 for a professional). It goes live on the website and the app after payment. Kurnool One does not collect rent, deposits, item prices, or brokerage, and <strong>no physical goods are sold or shipped</strong>.
+              Kurnool One charges only for optional digital listing plans (₹399 or ₹999 for a business; ₹199 or ₹499 for a professional on KurnoolOne.com, or the applicable Google Play Billing price for optional Android in-app upgrades when enabled). Paid tiers activate digitally and sync across both the Website and Android App. Kurnool One does not collect rent, deposits, item prices, or brokerage, and <strong>no physical goods are sold or shipped</strong>.
             </p>
           </div>
 
           <section className="space-y-3">
             <h2 className="text-base font-bold text-slate-900">1. Delivery Timeline (Instant Digital Activation)</h2>
             <p className="text-xs text-slate-600 leading-relaxed">
-              Upon successful online payment confirmation (UPI, Netbanking, Credit/Debit Card), your selected plan — <strong>Business Listing (₹399 / 6 Months)</strong>, <strong>Business Listing (₹999 / 1 Year)</strong>, <strong>Professional Listing (₹199 / 6 Months)</strong>, or <strong>Professional Listing (₹499 / 1 Year)</strong> — is activated <strong>digitally and instantaneously</strong> on both the Kurnool One Android App and KurnoolOne.com.
+              Upon successful payment confirmation via Cashfree Payments on KurnoolOne.com (UPI, Netbanking, Credit/Debit Card) or Google Play Billing inside the Android app (when enabled), your selected digital listing plan — <strong>Standard Business (6 Months)</strong>, <strong>Premium Featured Business (1 Year)</strong>, <strong>Standard Pro (6 Months)</strong>, or <strong>Elite Pro (1 Year)</strong> — is activated <strong>digitally and instantaneously</strong> on both the Kurnool One Android App and KurnoolOne.com.
             </p>
             <p className="text-xs text-slate-600 leading-relaxed">
               In rare cases of bank or UPI network delay, automated webhook verification completes activation within <strong>15 minutes</strong>.

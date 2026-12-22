@@ -279,7 +279,7 @@ export default function PricingPage() {
               <span>Secure Online Payments &amp; Policies</span>
             </p>
             <p>
-              All prices are in Indian Rupees (INR). Plans are activated digitally and immediately upon payment confirmation (no physical shipping). Review our{' '}
+              All website prices are in Indian Rupees (INR), inclusive of all applicable taxes (currently exempt from GST under statutory threshold limits). Paid plans activate digitally and immediately upon confirmation (no physical shipping) and <strong>sync automatically across both KurnoolOne.com and the Kurnool One Android App</strong>. Review our{' '}
               <Link href="/shipping-policy" className="text-blue-600 font-bold hover:underline">Shipping &amp; Delivery Policy</Link>,{' '}
               <Link href="/refund-policy" className="text-blue-600 font-bold hover:underline">Cancellation &amp; Refund Policy</Link>, and{' '}
               <Link href="/terms" className="text-blue-600 font-bold hover:underline">Terms &amp; Conditions</Link>.

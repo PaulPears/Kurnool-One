@@ -142,6 +142,7 @@ export default function ContactPage() {
                 <p><strong>Designation:</strong> Proprietor &amp; Compliance Lead</p>
                 <p><strong>Address:</strong> 44-72-A2, Cross Road 3, Prakash Nagar, Kurnool, Andhra Pradesh – 518004, India</p>
                 <p><strong>Email:</strong> <a href="mailto:kurnoolone1@gmail.com" className="text-blue-600 font-bold hover:underline">kurnoolone1@gmail.com</a></p>
+                <p><strong>Mobile:</strong> {SUPPORT_CONTACT.allMobilesDisplay} • <strong>WhatsApp:</strong> {SUPPORT_CONTACT.whatsappNumbersDisplay}</p>
                 <p><strong>Turnaround:</strong> Grievance acknowledged within 24 hours, resolved within 15 days.</p>
               </div>
             </div>

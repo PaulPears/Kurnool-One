@@ -40,7 +40,7 @@ export default function DisclaimerPage() {
               <span>1. Government Non-Affiliation Statement</span>
             </div>
             <p className="text-xs text-amber-950 leading-relaxed">
-              Kurnool One is an independent, privately-operated digital city directory operated by <strong>Virtual Net Hub (Proprietor: M Paul Pears)</strong>. Kurnool One charges only for digital listing plans (₹399 or ₹999 for businesses; ₹199 or ₹499 for professionals) and does not collect rent, deposits, item prices, or brokerage. Kurnool One is <strong>NOT</strong> affiliated with, operated by, endorsed by, or in any way officially associated with the Government of Andhra Pradesh, the District Collectorate of Kurnool, the Kurnool Municipal Corporation (KMC), Andhra Pradesh Police, or any official government agency.
+              Kurnool One is an independent, privately-operated digital city directory operated by <strong>Virtual Net Hub (Proprietor: M Paul Pears)</strong>. Kurnool One charges only for optional digital listing plans (₹399 or ₹999 for businesses; ₹199 or ₹499 for professionals on KurnoolOne.com, or the applicable Google Play Billing price for optional Android in-app upgrades when enabled) and does not collect rent, deposits, item prices, or brokerage. Kurnool One is <strong>NOT</strong> affiliated with, operated by, endorsed by, or in any way officially associated with the Government of Andhra Pradesh, the District Collectorate of Kurnool, the Kurnool Municipal Corporation (KMC), Andhra Pradesh Police, or any official government agency.
             </p>
           </div>
 
@@ -60,9 +60,17 @@ export default function DisclaimerPage() {
             </p>
           </section>
 
-          {/* 4. Grievance Redressal */}
+          {/* 4. City Updates, Media & Community Notices */}
+          <section className="space-y-3">
+            <h2 className="text-base font-bold text-slate-900">4. City Updates, Videos &amp; Community Notices</h2>
+            <p className="text-xs text-slate-600 leading-relaxed">
+              Local announcements, events, and community videos published in City Updates are moderated community notices shared for resident convenience and are not official government broadcasts. Residents should always cross-reference official government portals for statutory orders or emergency notices. Embedded YouTube videos remain subject to YouTube&apos;s Terms of Service.
+            </p>
+          </section>
+
+          {/* 5. Grievance Redressal */}
           <section className="space-y-3 border-t border-slate-100 pt-6">
-            <h2 className="text-base font-bold text-slate-900">4. Grievance Redressal Officer</h2>
+            <h2 className="text-base font-bold text-slate-900">5. Grievance Redressal Officer</h2>
             <p className="text-xs text-slate-600 leading-relaxed">
               In accordance with Information Technology (Intermediary Guidelines and Digital Media Ethics Code) Rules, 2021:
             </p>

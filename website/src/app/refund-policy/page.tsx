@@ -36,7 +36,7 @@ export default function RefundPolicyPage() {
           <section className="space-y-3">
             <h2 className="text-base font-bold text-slate-900">1. Listing Subscription Plans &amp; Transparent Pricing (INR)</h2>
             <p className="text-xs text-slate-600 leading-relaxed">
-              Kurnool One charges only for a digital listing plan (₹399 or ₹999 for a business; ₹199 or ₹499 for a professional). It goes live on the website and app after payment. Kurnool One does not collect rent, deposits, item prices, or brokerage. All fees are one-time term payments in Indian Rupees (INR) with <strong>no automatic recurring debit</strong>.
+              Kurnool One charges only for optional digital listing plans (₹399 or ₹999 for a business; ₹199 or ₹499 for a professional on KurnoolOne.com via Cashfree Payments, or the applicable platform-inclusive Google Play Billing price for optional Android in-app upgrades when enabled). Paid tiers sync automatically across both the Website and Android App. Kurnool One does not collect rent, deposits, item prices, or brokerage. All fees are one-time term payments in Indian Rupees (INR) with <strong>no automatic recurring debit</strong> (inclusive of applicable taxes; currently exempt from GST under statutory threshold limits).
             </p>
             <div className="overflow-x-auto rounded-2xl border border-slate-200">
               <table className="w-full text-left text-xs">
@@ -45,7 +45,7 @@ export default function RefundPolicyPage() {
                     <th className="px-4 py-3 font-bold">Plan Name</th>
                     <th className="px-4 py-3 font-bold">Category</th>
                     <th className="px-4 py-3 font-bold">Validity</th>
-                    <th className="px-4 py-3 font-bold">Price (INR)</th>
+                    <th className="px-4 py-3 font-bold">Website Price (INR)</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 text-slate-700">

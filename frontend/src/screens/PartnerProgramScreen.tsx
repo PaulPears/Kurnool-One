@@ -546,7 +546,7 @@ export default function PartnerProgramScreen({ navigation }: any) {
           <View style={styles.tableRow}>
             <View style={{ flex: 1 }}>
               <Text style={styles.planName}>Standard Business (6 Months)</Text>
-              <Text style={styles.planSub}>₹399 subscription • One-time onboarding incentive</Text>
+              <Text style={styles.planSub}>Standard Business Plan • One-time onboarding incentive</Text>
             </View>
             <Text style={styles.commissionAmt}>₹100</Text>
           </View>
@@ -554,7 +554,7 @@ export default function PartnerProgramScreen({ navigation }: any) {
           <View style={[styles.tableRow, { backgroundColor: '#ECFDF5', borderRadius: 8, paddingHorizontal: 8 }]}>
             <View style={{ flex: 1 }}>
               <Text style={[styles.planName, { color: '#065F46' }]}>👑 Yearly Featured Business</Text>
-              <Text style={styles.planSub}>₹999 / 1 Year • One-time onboarding incentive</Text>
+              <Text style={styles.planSub}>Yearly Featured Plan • One-time onboarding incentive</Text>
             </View>
             <Text style={[styles.commissionAmt, { color: '#059669', fontSize: 16 }]}>₹250</Text>
           </View>
@@ -562,7 +562,7 @@ export default function PartnerProgramScreen({ navigation }: any) {
           <View style={styles.tableRow}>
             <View style={{ flex: 1 }}>
               <Text style={styles.planName}>Standard Professional (6 Months)</Text>
-              <Text style={styles.planSub}>₹199 subscription • One-time onboarding incentive</Text>
+              <Text style={styles.planSub}>Standard Professional Plan • One-time onboarding incentive</Text>
             </View>
             <Text style={styles.commissionAmt}>₹50</Text>
           </View>
@@ -570,7 +570,7 @@ export default function PartnerProgramScreen({ navigation }: any) {
           <View style={styles.tableRow}>
             <View style={{ flex: 1 }}>
               <Text style={styles.planName}>Professional Elite (1 Year)</Text>
-              <Text style={styles.planSub}>₹499 subscription • One-time onboarding incentive</Text>
+              <Text style={styles.planSub}>Yearly Elite Plan • One-time onboarding incentive</Text>
             </View>
             <Text style={styles.commissionAmt}>₹150</Text>
           </View>
@@ -734,8 +734,8 @@ export default function PartnerProgramScreen({ navigation }: any) {
             <View style={{ flex: 1 }}>
               <Text style={{ fontSize: 12, color: '#92400E', fontWeight: '700', lineHeight: 17 }}>
                 {language === 'en'
-                  ? 'I agree to the Kurnool One Partner Terms, Tiered Commission Model (₹50–₹250 on new paid listings, ₹25–₹150 on renewals) and Monthly UPI Settlement Policy.'
-                  : 'నేను కర్నూలు వన్ పార్ట్‌నర్ నిబంధనలు, కమీషన్ విధానం (కొత్త పెయిడ్ లిస్టింగ్‌లపై ₹50–₹250, రెన్యూవల్‌లపై ₹25–₹150) మరియు నెలవారీ UPI చెల్లింపు నిబంధనలను అంగీకరిస్తున్నాను.'}
+                  ? 'I agree to the Kurnool One Partner Terms, One-Time Initial Onboarding Incentive Model (₹50–₹250 on newly referred paid listings; no renewal commissions) and Monthly UPI Settlement Policy.'
+                  : 'నేను కర్నూలు వన్ పార్ట్‌నర్ నిబంధనలు, వన్-టైమ్ ఆన్‌బోర్డింగ్ ఇన్సెంటివ్ విధానం (కొత్త పెయిడ్ లిస్టింగ్‌లపై ₹50–₹250; రెన్యూవల్ కమీషన్లు ఉండవు) మరియు నెలవారీ UPI చెల్లింపు నిబంధనలను అంగీకరిస్తున్నాను.'}
               </Text>
               <TouchableOpacity
                 onPress={() => Linking.openURL('https://kurnoolone.com/partner-terms').catch(() => {})}
@@ -778,9 +778,9 @@ export default function PartnerProgramScreen({ navigation }: any) {
         {/* FAQ Section */}
         <View style={styles.faqCard}>
           <Text style={styles.faqTitle}>Frequently Asked Questions</Text>
-          <Text style={styles.faqQ}>How much commission do I earn on new listings and renewals?</Text>
+          <Text style={styles.faqQ}>How much commission do I earn on new paid listings?</Text>
           <Text style={styles.faqA}>
-            You earn ₹100 on Standard Business (₹399), ₹250 on Yearly Featured Business (₹999), ₹50 on Standard Professional (₹199), and ₹150 on Professional Elite (₹499). On renewals, you earn ₹50 (Biz Standard), ₹150 (Biz Featured), ₹25 (Pro Standard), and ₹75 (Pro Elite).
+            You earn a one-time onboarding incentive of ₹100 on Standard Business (6 Months), ₹250 on Yearly Featured Business (1 Year), ₹50 on Standard Professional (6 Months), and ₹150 on Professional Elite (1 Year). Commissions apply only to initial paid onboarding of newly referred listings (no renewal commissions).
           </Text>
           <Text style={styles.faqQ}>When will I receive my commission payout?</Text>
           <Text style={styles.faqA}>

@@ -123,6 +123,9 @@ export default function PrivacyPolicyPage() {
                 <strong>Google AdMob (Android App Only):</strong> Serves in-app advertisements and may process Android Advertising ID and device diagnostics under Google’s Privacy Policy.
               </li>
               <li>
+                <strong>YouTube Embedded Player (City Updates):</strong> When a City Update embeds a YouTube video, playback uses YouTube&apos;s privacy-enhanced domain (<code>youtube-nocookie.com</code>) subject to Google/YouTube&apos;s Privacy Policy.
+              </li>
+              <li>
                 <strong>RBI-Regulated Payment Gateway Partners &amp; App Store Billing:</strong> Website listing plans are processed securely via Cashfree Payments on KurnoolOne.com; optional Android in-app upgrades (when enabled) are processed via Google Play Billing. Kurnool One never collects or stores your card numbers, CVV, or UPI PINs (only order IDs, purchase status, and active tier metadata are stored).
               </li>
             </ul>

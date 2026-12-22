@@ -121,12 +121,12 @@ export default function PrivacyPolicyScreen({ navigation }: any) {
         {/* Section 2B: Third-Party Service Providers */}
         <View style={styles.section}>
           <Text style={styles.sectionHeading}>
-            {language === 'en' ? '2B. Third-Party Services (Firebase, Expo Push, AdMob & Payment Gateways)' : '2B. థర్డ్-పార్టీ సేవలు (Firebase, AdMob & పేమెంట్ గేట్‌వే)'}
+            {language === 'en' ? '2B. Third-Party Services (Firebase, Push, AdMob, YouTube & Billing)' : '2B. థర్డ్-పార్టీ సేవలు (Firebase, AdMob, YouTube & బిల్లింగ్)'}
           </Text>
           <Text style={styles.bodyText}>
             {language === 'en'
-              ? '• Google Firebase (Auth, Firestore, Storage): Securely hosts accounts, listings, and uploaded photos over HTTPS.\n• Expo Push Service & Firebase Cloud Messaging: Delivers optional device push alerts using your push token.\n• Google AdMob (Android App): Displays ads using Android Advertising ID to keep the citizen directory free. You can limit ad personalization in Android Settings → Google → Ads.\n• RBI-Regulated Payment Gateway Partners (KurnoolOne.com): Processes optional paid digital listing plans on our website. Kurnool One never collects or stores card numbers, CVV, or UPI PINs.'
-              : 'కర్నూలు వన్ డేటా నిల్వ కోసం Google Firebase, నోటిఫికేషన్ల కోసం Expo/FCM, ప్రకటనల కోసం Google AdMob మరియు వెబ్‌సైట్ చెల్లింపుల కోసం RBI-నియంత్రిత పేమెంట్ గేట్‌వే సేవలను ఉపయోగిస్తుంది.'}
+              ? '• Google Firebase (Auth, Firestore, Storage): Securely hosts accounts, listings, and uploaded photos/videos over encrypted HTTPS.\n• Expo Push Service & Firebase Cloud Messaging: Delivers optional device push alerts using your push token.\n• Google AdMob (Android App): Displays ads using Android Advertising ID to keep the citizen directory free. You can limit ad personalization in Android Settings → Google → Ads.\n• YouTube (Google LLC): Optional embedded City Update videos open or play via YouTube under YouTube’s Terms and Privacy Policy.\n• Google Play Billing & Cashfree Payments: Optional Android in-app listing upgrades (when enabled) are processed via Google Play Billing; website listing plans are processed via RBI-regulated Cashfree Payments on KurnoolOne.com. Kurnool One stores only purchase/order IDs, active tier, and expiry metadata (never card numbers, CVV, or UPI PINs).'
+              : 'కర్నూలు వన్ డేటా నిల్వ కోసం Google Firebase, నోటిఫికేషన్ల కోసం Expo/FCM, ప్రకటనల కోసం Google AdMob, వీడియోల కోసం YouTube మరియు ఐచ్ఛిక పెయిడ్ ప్లాన్‌ల కోసం Android లో Google Play Billing & వెబ్‌సైట్‌లో Cashfree సేవలను ఉపయోగిస్తుంది. మేము ఎప్పుడూ కార్డ్ నంబర్లు, CVV లేదా UPI పిన్‌లను నిల్వ చేయము.'}
           </Text>
         </View>
 

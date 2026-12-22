@@ -227,7 +227,8 @@ export default function RevenueLedgerPanel() {
       }
 
       // Gateway / source filter
-      if (gatewayFilter === 'cashfree' && r.gateway === 'manual_admin') return false;
+      if (gatewayFilter === 'cashfree' && (r.gateway === 'manual_admin' || r.gateway === 'google_play')) return false;
+      if (gatewayFilter === 'google_play' && r.gateway !== 'google_play') return false;
       if (gatewayFilter === 'manual' && r.gateway !== 'manual_admin') return false;
 
       // Search
@@ -277,6 +278,7 @@ export default function RevenueLedgerPanel() {
 
   const metrics = useMemo(() => {
     let cashfreeGross = 0;
+    let googlePlayGross = 0;
     let manualGross = 0;
     let refundedTotal = 0;
     let paidCount = 0;
@@ -292,6 +294,7 @@ export default function RevenueLedgerPanel() {
         if (r.isRenewal) renewalCount += 1;
         const netAmt = Math.max(0, amt - partialRef);
         if (r.gateway === 'manual_admin') manualGross += netAmt;
+        else if (r.gateway === 'google_play') googlePlayGross += netAmt;
         else cashfreeGross += netAmt;
         if (partialRef > 0) refundedTotal += partialRef;
       } else if (r.status === 'refunded') {
@@ -303,9 +306,10 @@ export default function RevenueLedgerPanel() {
 
     return {
       cashfreeGross,
+      googlePlayGross,
       manualGross,
       refundedTotal,
-      netRevenue: cashfreeGross + manualGross,
+      netRevenue: cashfreeGross + googlePlayGross + manualGross,
       paidCount,
       renewalCount,
       newCount: Math.max(0, paidCount - renewalCount),
@@ -337,6 +341,7 @@ export default function RevenueLedgerPanel() {
       { Metric: 'Filter Period', Value: periodLabel },
       { Metric: 'Total Matching Records', Value: filteredRows.length },
       { Metric: 'Gross Cashfree Online Revenue (INR)', Value: metrics.cashfreeGross },
+      { Metric: 'Google Play In-App Revenue (INR)', Value: metrics.googlePlayGross },
       { Metric: 'Manual / Offline Grants (INR)', Value: metrics.manualGross },
       { Metric: 'Refunded Amount (INR)', Value: metrics.refundedTotal },
       { Metric: 'Net Active Revenue (INR)', Value: metrics.netRevenue },
@@ -357,7 +362,12 @@ export default function RevenueLedgerPanel() {
       Email: r.email || '-',
       Plan: r.planName,
       'Amount (INR)': r.amount,
-      Gateway: r.gateway === 'manual_admin' ? 'Manual Admin Grant' : 'Cashfree PG',
+      Gateway:
+        r.gateway === 'manual_admin'
+          ? 'Manual Admin Grant'
+          : r.gateway === 'google_play'
+          ? 'Google Play Billing'
+          : 'Cashfree PG',
       Status: r.status.toUpperCase(),
       Type: r.isRenewal ? 'Renewal' : 'New',
       'Start Date': r.startDate || '-',
@@ -460,7 +470,11 @@ export default function RevenueLedgerPanel() {
           r.email || '-',
           r.planName,
           r.amount,
-          r.gateway === 'manual_admin' ? 'Manual Admin Grant' : 'Cashfree PG',
+          r.gateway === 'manual_admin'
+            ? 'Manual Admin Grant'
+            : r.gateway === 'google_play'
+            ? 'Google Play Billing'
+            : 'Cashfree PG',
           r.status.toUpperCase(),
           r.isRenewal ? 'Renewal' : 'New',
           r.startDate || '-',
@@ -500,11 +514,13 @@ export default function RevenueLedgerPanel() {
         </div>
 
         <div className="p-4 rounded-2xl bg-slate-900 border border-slate-800">
-          <span className="text-[10px] font-bold text-blue-400 uppercase tracking-wider block">Cashfree Online</span>
+          <span className="text-[10px] font-bold text-blue-400 uppercase tracking-wider block">Online Gateways</span>
           <span className="text-2xl font-black text-white mt-1 block">
-            ₹{metrics.cashfreeGross.toLocaleString('en-IN')}
+            ₹{(metrics.cashfreeGross + metrics.googlePlayGross).toLocaleString('en-IN')}
           </span>
-          <span className="text-[10px] text-slate-400 mt-0.5 block">Verified gateway payments</span>
+          <span className="text-[10px] text-slate-400 mt-0.5 block">
+            Cashfree ₹{metrics.cashfreeGross.toLocaleString('en-IN')} • Play ₹{metrics.googlePlayGross.toLocaleString('en-IN')}
+          </span>
         </div>
 
         <div className="p-4 rounded-2xl bg-slate-900 border border-slate-800">
@@ -538,7 +554,7 @@ export default function RevenueLedgerPanel() {
           <div>
             <h3 className="font-bold text-white text-sm flex items-center gap-2">
               <IndianRupee className="w-4 h-4 text-emerald-400" />
-              Cashfree Payments &amp; Subscriptions Revenue Ledger
+              Payments &amp; Subscriptions Revenue Ledger (Cashfree + Google Play)
             </h3>
             <p className="text-[11px] text-slate-400 mt-0.5">
               Filter by Day, Month, Year or Expiry, and export to Excel (.xlsx) or CSV (.csv)
@@ -705,6 +721,7 @@ export default function RevenueLedgerPanel() {
           >
             <option value="all">All Payment Sources</option>
             <option value="cashfree">Cashfree Online Only</option>
+            <option value="google_play">Google Play In-App Only</option>
             <option value="manual">Manual Admin Grants Only</option>
           </select>
 

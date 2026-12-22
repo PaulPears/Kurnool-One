@@ -58,7 +58,7 @@ export default function TermsPage() {
           <section className="space-y-2">
             <h2 className="text-base font-bold text-slate-900">3. Paid Listing Scope &amp; Independent Directory Status</h2>
             <p className="text-xs text-slate-600 leading-relaxed">
-              Kurnool One charges only for a digital listing plan (₹399 or ₹999 for a business; ₹199 or ₹499 for a professional). It goes live on the website and app after payment. Kurnool One does not collect rent, deposits, item prices, or brokerage. Kurnool One operates strictly as an independent online local directory and is not the shop, landlord, service provider, or seller. All engagements and transactions between citizens and third parties occur directly between those parties.
+              Kurnool One charges only for optional digital listing plans (₹399 or ₹999 for a business; ₹199 or ₹499 for a professional on KurnoolOne.com, or the applicable Google Play Billing price for optional Android in-app upgrades when enabled). Once activated, paid plans sync automatically across both the Website and Mobile App. Kurnool One does not collect rent, deposits, item prices, or brokerage. Kurnool One operates strictly as an independent online local directory and is not the shop, landlord, service provider, or seller. All engagements and transactions between citizens and third parties occur directly between those parties.
             </p>
           </section>
 
