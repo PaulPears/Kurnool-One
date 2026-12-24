@@ -18,6 +18,8 @@ import {
   BusinessItem,
 } from '../services/directoryService';
 import BusinessHoursSelector from '../components/BusinessHoursSelector';
+import PlayBillingPlanSelector from '../components/PlayBillingPlanSelector';
+import { PLAY_BILLING_ENABLED, type PlayBillingSkuConfig } from '../config/playBilling';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { auth } from '../config/firebase';
 import {
@@ -38,6 +40,7 @@ export default function RegisterBusinessScreen({ navigation }: any) {
   // Existing listing detection state
   const [existingBusinesses, setExistingBusinesses] = useState<BusinessItem[]>([]);
   const [showExistingModal, setShowExistingModal] = useState(false);
+  const [selectedPlaySku, setSelectedPlaySku] = useState<PlayBillingSkuConfig['sku'] | null>(null);
 
   useEffect(() => {
     const unsub = auth.onAuthStateChanged((u) => {
@@ -251,6 +254,7 @@ export default function RegisterBusinessScreen({ navigation }: any) {
         verificationBadge: 'none',
         claimStatus: 'claimed',
         ownerUid: effectiveUid,
+        ownerEmail: (currentUser?.email || localUser?.email || '').trim().toLowerCase() || undefined,
         operatingHours,
       });
 
@@ -274,11 +278,15 @@ export default function RegisterBusinessScreen({ navigation }: any) {
         }));
       } catch { }
 
-      Alert.alert(
-        'Business Published! 🛡️',
-        'Your Free Basic business listing is now live on Kurnool One.',
-        [{ text: 'Open My Dashboard', onPress: () => navigation.replace('ManageBusiness', { businessId: createdBizId }) }]
-      );
+      if (selectedPlaySku && PLAY_BILLING_ENABLED && Platform.OS === 'android') {
+        navigation.replace('ManageBusiness', { businessId: createdBizId, autoPurchaseSku: selectedPlaySku });
+      } else {
+        Alert.alert(
+          'Business Published! 🛡️',
+          'Your Free Basic business listing is now live on Kurnool One.',
+          [{ text: 'Open My Dashboard', onPress: () => navigation.replace('ManageBusiness', { businessId: createdBizId }) }]
+        );
+      }
     } catch (e: any) {
       console.error('Business registration error:', e);
       Alert.alert(
@@ -668,38 +676,46 @@ export default function RegisterBusinessScreen({ navigation }: any) {
             onChangeText={setDescription}
           />
 
-          {/* Free Business Listing Summary (Consumption-Only Play Compliant) */}
-          <View style={[styles.planOptionCard, styles.planOptionCardActive, { marginTop: 20, marginBottom: 16 }]}>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                <Ionicons name="checkmark-circle" size={20} color="#2563EB" />
-                <Text style={[styles.planOptionTitle, { color: '#1D4ED8' }]}>
-                  {language === 'en' ? 'Free Basic Business Listing' : 'ఉచిత వ్యాపార లిస్టింగ్'}
-                </Text>
-              </View>
-              <View style={styles.priceBadge}>
-                <Text style={styles.priceBadgeText}>FREE</Text>
-              </View>
-            </View>
-            <Text style={styles.planOptionSub}>
-              {language === 'en'
-                ? '100% Free inside Kurnool One Android App • Instant Publication'
-                : 'కర్నూలు వన్ యాప్‌లో 100% ఉచితం • తక్షణ ప్రచురణ'}
-            </Text>
-            <View style={{ marginTop: 8, paddingTop: 8, borderTopWidth: 1, borderTopColor: '#F1F5F9', gap: 5 }}>
-              {[
-                'Business storefront card in selected Kurnool category',
-                'Direct Call button, address & operating hours display',
-                'Full storefront editing anytime from My Business dashboard',
-                'Any active account visibility tier syncs automatically',
-              ].map((feat, fIdx) => (
-                <View key={fIdx} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                  <Ionicons name="checkmark-circle" size={14} color="#059669" />
-                  <Text style={{ fontSize: 11, color: '#334155', fontWeight: '500', flex: 1 }}>{feat}</Text>
+          {PLAY_BILLING_ENABLED && Platform.OS === 'android' ? (
+            <PlayBillingPlanSelector
+              targetType="business"
+              selectedSku={selectedPlaySku}
+              onSelectSku={setSelectedPlaySku}
+              language={language}
+            />
+          ) : (
+            <View style={[styles.planOptionCard, styles.planOptionCardActive, { marginTop: 20, marginBottom: 16 }]}>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  <Ionicons name="checkmark-circle" size={20} color="#2563EB" />
+                  <Text style={[styles.planOptionTitle, { color: '#1D4ED8' }]}>
+                    {language === 'en' ? 'Free Basic Business Listing' : 'ఉచిత వ్యాపార లిస్టింగ్'}
+                  </Text>
                 </View>
-              ))}
+                <View style={styles.priceBadge}>
+                  <Text style={styles.priceBadgeText}>FREE</Text>
+                </View>
+              </View>
+              <Text style={styles.planOptionSub}>
+                {language === 'en'
+                  ? '100% Free inside Kurnool One Android App • Instant Publication'
+                  : 'కర్నూలు వన్ యాప్‌లో 100% ఉచితం • తక్షణ ప్రచురణ'}
+              </Text>
+              <View style={{ marginTop: 8, paddingTop: 8, borderTopWidth: 1, borderTopColor: '#F1F5F9', gap: 5 }}>
+                {[
+                  'Business storefront card in selected Kurnool category',
+                  'Direct Call button, address & operating hours display',
+                  'Full storefront editing anytime from My Business dashboard',
+                  'Any active account visibility tier syncs automatically',
+                ].map((feat, fIdx) => (
+                  <View key={fIdx} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                    <Ionicons name="checkmark-circle" size={14} color="#059669" />
+                    <Text style={{ fontSize: 11, color: '#334155', fontWeight: '500', flex: 1 }}>{feat}</Text>
+                  </View>
+                ))}
+              </View>
             </View>
-          </View>
+          )}
 
           <TouchableOpacity
             onPress={handleSubmitRegistration}
@@ -710,9 +726,11 @@ export default function RegisterBusinessScreen({ navigation }: any) {
               <ActivityIndicator color="#FFFFFF" />
             ) : (
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                <Ionicons name="checkmark-circle-outline" size={18} color="#FFFFFF" />
+                <Ionicons name={selectedPlaySku ? 'logo-google-playstore' : 'checkmark-circle-outline'} size={18} color="#FFFFFF" />
                 <Text style={styles.submitBtnText}>
-                  {language === 'en' ? 'Publish Business Listing (Free)' : 'ఉచితంగా వ్యాపారాన్ని నమోదు చేయండి'}
+                  {selectedPlaySku
+                    ? (language === 'en' ? 'Publish & Upgrade via Google Play' : 'ప్రచురించి Google Play లో అప్‌గ్రేడ్ చేయండి')
+                    : (language === 'en' ? 'Publish Business Listing (Free)' : 'ఉచితంగా వ్యాపారాన్ని నమోదు చేయండి')}
                 </Text>
               </View>
             )}

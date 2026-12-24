@@ -9,7 +9,7 @@
  * Actual display prices in the UI are always fetched live from Google Play Store via
  * react-native-iap getProducts() (never hardcode lower website prices in-app).
  */
-export const PLAY_BILLING_ENABLED = false;
+export const PLAY_BILLING_ENABLED = true;
 
 export const PLAY_BILLING_VERIFY_URL = 'https://kurnoolone.com/api/payments/google-play/verify';
 

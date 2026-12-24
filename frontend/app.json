@@ -3,7 +3,7 @@
     "name": "Kurnool One",
     "slug": "kurnool-kaburlu",
     "owner": "mpaulpears",
-    "version": "1.0.11",
+    "version": "1.0.12",
     "orientation": "portrait",
     "icon": "./assets/logo.png",
     "userInterfaceStyle": "light",
@@ -24,7 +24,7 @@
       },
       "predictiveBackGestureEnabled": false,
       "package": "com.kurnoolone",
-      "versionCode": 12,
+      "versionCode": 13,
       "googleServicesFile": "./google-services.json"
     },
     "web": {

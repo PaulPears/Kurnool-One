@@ -17,6 +17,8 @@ import {
   ProfessionalItem,
 } from '../services/directoryService';
 import BusinessHoursSelector from '../components/BusinessHoursSelector';
+import PlayBillingPlanSelector from '../components/PlayBillingPlanSelector';
+import { PLAY_BILLING_ENABLED, type PlayBillingSkuConfig } from '../config/playBilling';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { auth } from '../config/firebase';
 import {
@@ -38,6 +40,7 @@ export default function RegisterProfessionalScreen({ navigation }: any) {
   // Existing profile detection state
   const [existingProfile, setExistingProfile] = useState<ProfessionalItem | null>(null);
   const [showExistingModal, setShowExistingModal] = useState(false);
+  const [selectedPlaySku, setSelectedPlaySku] = useState<PlayBillingSkuConfig['sku'] | null>(null);
 
   useEffect(() => {
     const unsub = auth.onAuthStateChanged((u) => {
@@ -246,6 +249,7 @@ export default function RegisterProfessionalScreen({ navigation }: any) {
         tier: 'free',
         status: 'active',
         userId: effectiveUid,
+        ownerEmail: (currentUser?.email || localUser?.email || '').trim().toLowerCase() || undefined,
         planId: 'pro_free',
         paymentStatus: 'free',
       });
@@ -269,13 +273,17 @@ export default function RegisterProfessionalScreen({ navigation }: any) {
         }));
       } catch {}
 
-      Alert.alert(
-        language === 'en' ? 'Profile Published! 🛡️' : 'ప్రొఫైల్ ప్రచురించబడింది!',
-        language === 'en'
-          ? 'Your Free Basic professional profile is now live in Kurnool One.'
-          : 'మీ ప్రొఫైల్ ఇప్పుడు కర్నూలు వన్‌లో ప్రత్యక్షంగా ఉంది.',
-        [{ text: 'Open My Dashboard', onPress: () => navigation.replace('ManageProfessional', { proId: createdProId }) }]
-      );
+      if (selectedPlaySku && PLAY_BILLING_ENABLED && Platform.OS === 'android') {
+        navigation.replace('ManageProfessional', { proId: createdProId, autoPurchaseSku: selectedPlaySku });
+      } else {
+        Alert.alert(
+          language === 'en' ? 'Profile Published! 🛡️' : 'ప్రొఫైల్ ప్రచురించబడింది!',
+          language === 'en'
+            ? 'Your Free Basic professional profile is now live in Kurnool One.'
+            : 'మీ ప్రొఫైల్ ఇప్పుడు కర్నూలు వన్‌లో ప్రత్యక్షంగా ఉంది.',
+          [{ text: 'Open My Dashboard', onPress: () => navigation.replace('ManageProfessional', { proId: createdProId }) }]
+        );
+      }
     } catch (e: any) {
       console.error('Professional registration error:', e);
       Alert.alert(
@@ -677,38 +685,46 @@ export default function RegisterProfessionalScreen({ navigation }: any) {
           />
         </View>
 
-        {/* Free Professional Profile Summary (Consumption-Only Play Compliant) */}
-        <View style={[styles.planItemCard, styles.planItemCardActive, { marginTop: 20, marginBottom: 16 }]}>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <Ionicons name="checkmark-circle" size={20} color="#0D9488" />
-              <Text style={[styles.planItemTitle, { color: '#0F766E' }]}>
-                {language === 'en' ? 'Free Basic Professional Profile' : 'ఉచిత ప్రొఫెషనల్ ప్రొఫైల్'}
-              </Text>
-            </View>
-            <View style={styles.proPriceBadge}>
-              <Text style={styles.proPriceBadgeText}>FREE</Text>
-            </View>
-          </View>
-          <Text style={styles.planItemSub}>
-            {language === 'en'
-              ? '100% Free inside Kurnool One Android App • Instant Publication'
-              : 'కర్నూలు వన్ యాప్‌లో 100% ఉచితం • తక్షణ ప్రచురణ'}
-          </Text>
-          <View style={{ marginTop: 8, paddingTop: 8, borderTopWidth: 1, borderTopColor: '#F1F5F9', gap: 5 }}>
-            {[
-              'Personal profile card in your selected skill category',
-              'Direct Call button, service areas & working hours display',
-              'Full profile & rates editing anytime from Pro Dashboard',
-              'Any active account visibility tier syncs automatically',
-            ].map((feat, fIdx) => (
-              <View key={fIdx} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                <Ionicons name="checkmark-circle" size={14} color="#0D9488" />
-                <Text style={{ fontSize: 11, color: '#334155', fontWeight: '500', flex: 1 }}>{feat}</Text>
+        {PLAY_BILLING_ENABLED && Platform.OS === 'android' ? (
+          <PlayBillingPlanSelector
+            targetType="professional"
+            selectedSku={selectedPlaySku}
+            onSelectSku={setSelectedPlaySku}
+            language={language}
+          />
+        ) : (
+          <View style={[styles.planItemCard, styles.planItemCardActive, { marginTop: 20, marginBottom: 16 }]}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <Ionicons name="checkmark-circle" size={20} color="#0D9488" />
+                <Text style={[styles.planItemTitle, { color: '#0F766E' }]}>
+                  {language === 'en' ? 'Free Basic Professional Profile' : 'ఉచిత ప్రొఫెషనల్ ప్రొఫైల్'}
+                </Text>
               </View>
-            ))}
+              <View style={styles.proPriceBadge}>
+                <Text style={styles.proPriceBadgeText}>FREE</Text>
+              </View>
+            </View>
+            <Text style={styles.planItemSub}>
+              {language === 'en'
+                ? '100% Free inside Kurnool One Android App • Instant Publication'
+                : 'కర్నూలు వన్ యాప్‌లో 100% ఉచితం • తక్షణ ప్రచురణ'}
+            </Text>
+            <View style={{ marginTop: 8, paddingTop: 8, borderTopWidth: 1, borderTopColor: '#F1F5F9', gap: 5 }}>
+              {[
+                'Personal profile card in your selected skill category',
+                'Direct Call button, service areas & working hours display',
+                'Full profile & rates editing anytime from Pro Dashboard',
+                'Any active account visibility tier syncs automatically',
+              ].map((feat, fIdx) => (
+                <View key={fIdx} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  <Ionicons name="checkmark-circle" size={14} color="#0D9488" />
+                  <Text style={{ fontSize: 11, color: '#334155', fontWeight: '500', flex: 1 }}>{feat}</Text>
+                </View>
+              ))}
+            </View>
           </View>
-        </View>
+        )}
 
         {/* Submit Button */}
         <TouchableOpacity
@@ -720,9 +736,11 @@ export default function RegisterProfessionalScreen({ navigation }: any) {
             <ActivityIndicator color="#FFFFFF" />
           ) : (
             <>
-              <Ionicons name="checkmark-circle-outline" size={18} color="#FFFFFF" />
+              <Ionicons name={selectedPlaySku ? 'logo-google-playstore' : 'checkmark-circle-outline'} size={18} color="#FFFFFF" />
               <Text style={styles.submitBtnText}>
-                {language === 'en' ? 'Publish Professional Profile (Free)' : 'ఉచితంగా ప్రొఫైల్ నమోదు చేయండి'}
+                {selectedPlaySku
+                  ? (language === 'en' ? 'Publish & Upgrade via Google Play' : 'ప్రచురించి Google Play లో అప్‌గ్రేడ్ చేయండి')
+                  : (language === 'en' ? 'Publish Professional Profile (Free)' : 'ఉచితంగా ప్రొఫైల్ నమోదు చేయండి')}
               </Text>
             </>
           )}

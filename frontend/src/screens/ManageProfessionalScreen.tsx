@@ -129,6 +129,8 @@ import { doc, getDoc } from 'firebase/firestore';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import BusinessHoursSelector from '../components/BusinessHoursSelector';
 import TierFeaturesAccordion from '../components/TierFeaturesAccordion';
+import PlayBillingUpgradeCard from '../components/PlayBillingUpgradeCard';
+import { PLAY_BILLING_ENABLED } from '../config/playBilling';
 import { CalendarDatePickerModal } from '../components/CalendarDatePickerModal';
 import { pickImageWithFreeStyleCrop } from '../utils/imageUploadHelper';
 
@@ -559,8 +561,12 @@ export default function ManageProfessionalScreen({ navigation, route }: any) {
       Alert.alert(
         language === 'en' ? 'Standard & Elite Account Feature' : 'స్టాండర్డ్ / ఎలైట్ ఫీచర్',
         language === 'en'
-          ? 'Uploading up to 4 additional portfolio photos is included with Standard Pro & Elite Pro accounts. Listing tiers cannot be purchased inside this app — any active tier on your account syncs here automatically.'
-          : '4 అదనపు పోర్ట్‌ఫోలియో ఫోటోలు స్టాండర్డ్ ప్రో మరియు ఎలైట్ ప్రో ఖాతాలకు అందుబాటులో ఉంటాయి. ఈ యాప్‌లో ప్లాన్‌లు కొనుగోలు చేయలేరు — మీ ఖాతాలోని యాక్టివ్ ప్లాన్ ఆటోమేటిక్‌గా సింక్ అవుతుంది.',
+          ? (PLAY_BILLING_ENABLED
+              ? 'Uploading up to 4 additional portfolio photos is included with Standard Pro & Elite Pro accounts. Upgrade anytime using the Google Play upgrade card above.'
+              : 'Uploading up to 4 additional portfolio photos is included with Standard Pro & Elite Pro accounts. Listing tiers cannot be purchased inside this app — any active tier on your account syncs here automatically.')
+          : (PLAY_BILLING_ENABLED
+              ? '4 అదనపు పోర్ట్‌ఫోలియో ఫోటోలు స్టాండర్డ్ ప్రో మరియు ఎలైట్ ప్రో ఖాతాలకు అందుబాటులో ఉంటాయి. పైన ఉన్న Google Play కార్డ్ ద్వారా అప్‌గ్రేడ్ చేయండి.'
+              : '4 అదనపు పోర్ట్‌ఫోలియో ఫోటోలు స్టాండర్డ్ ప్రో మరియు ఎలైట్ ప్రో ఖాతాలకు అందుబాటులో ఉంటాయి. ఈ యాప్‌లో ప్లాన్‌లు కొనుగోలు చేయలేరు — మీ ఖాతాలోని యాక్టివ్ ప్లాన్ ఆటోమేటిక్‌గా సింక్ అవుతుంది.'),
         [{ text: language === 'en' ? 'OK' : 'సరే', style: 'cancel' }]
       );
       return;
@@ -864,6 +870,14 @@ export default function ManageProfessionalScreen({ navigation, route }: any) {
           language={language}
         />
 
+        <PlayBillingUpgradeCard
+          targetType="professional"
+          targetId={profile.id}
+          language={language}
+          autoPurchaseSku={route?.params?.autoPurchaseSku || null}
+          onUpgraded={() => { void loadData(); }}
+        />
+
         {/* Analytics Card */}
         <View style={styles.analyticsCard}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
@@ -922,8 +936,12 @@ export default function ManageProfessionalScreen({ navigation, route }: any) {
             </View>
             <Text style={{ fontSize: 12.5, color: '#7F1D1D', lineHeight: 18 }}>
               {language === 'en'
-                ? 'This profile is currently awaiting account tier activation outside this app. Once active on your account, it syncs here automatically.'
-                : 'ఈ ప్రొఫైల్ ప్రస్తుతం యాక్టివేషన్ కోసం వేచి ఉంది. మీ ఖాతాలో యాక్టివేట్ అయిన వెంటనే ఇక్కడ ఆటోమేటిక్‌గా సింక్ అవుతుంది.'}
+                ? (PLAY_BILLING_ENABLED
+                    ? 'This profile is currently awaiting activation. You can upgrade right now using the Google Play card above, or any active tier on your account will sync automatically.'
+                    : 'This profile is currently awaiting account tier activation outside this app. Once active on your account, it syncs here automatically.')
+                : (PLAY_BILLING_ENABLED
+                    ? 'ఈ ప్రొఫైల్ యాక్టివేషన్ కోసం వేచి ఉంది. పైన ఉన్న Google Play కార్డ్ ద్వారా ఇప్పుడే అప్‌గ్రేడ్ చేయవచ్చు లేదా మీ ఖాతాలోని యాక్టివ్ ప్లాన్ ఆటోమేటిక్‌గా సింక్ అవుతుంది.'
+                    : 'ఈ ప్రొఫైల్ ప్రస్తుతం యాక్టివేషన్ కోసం వేచి ఉంది. మీ ఖాతాలో యాక్టివేట్ అయిన వెంటనే ఇక్కడ ఆటోమేటిక్‌గా సింక్ అవుతుంది.')}
             </Text>
           </View>
         )}
@@ -936,8 +954,12 @@ export default function ManageProfessionalScreen({ navigation, route }: any) {
               Alert.alert(
                 language === 'en' ? 'Standard & Elite Account Feature' : 'వెరిఫైడ్ ప్రొఫెషనల్ ఫీచర్',
                 language === 'en'
-                  ? 'Broadcasting service offers and discounts is included with Standard Pro and Elite Pro accounts. Listing tiers cannot be purchased inside this app — any active tier on your account syncs here automatically.'
-                  : 'సేవా ఆఫర్లు స్టాండర్డ్ ప్రో మరియు ఎలైట్ ప్రో ఖాతాలకు అందుబాటులో ఉంటాయి. ఈ యాప్‌లో ప్లాన్‌లు కొనుగోలు చేయలేరు — మీ ఖాతాలోని యాక్టివ్ ప్లాన్ ఆటోమేటిక్‌గా సింక్ అవుతుంది.',
+                  ? (PLAY_BILLING_ENABLED
+                      ? 'Broadcasting service offers and discounts is included with Standard Pro and Elite Pro accounts. Upgrade anytime using the Google Play upgrade card above.'
+                      : 'Broadcasting service offers and discounts is included with Standard Pro and Elite Pro accounts. Listing tiers cannot be purchased inside this app — any active tier on your account syncs here automatically.')
+                  : (PLAY_BILLING_ENABLED
+                      ? 'సేవా ఆఫర్లు స్టాండర్డ్ ప్రో మరియు ఎలైట్ ప్రో ఖాతాలకు అందుబాటులో ఉంటాయి. పైన ఉన్న Google Play కార్డ్ ద్వారా అప్‌గ్రేడ్ చేయండి.'
+                      : 'సేవా ఆఫర్లు స్టాండర్డ్ ప్రో మరియు ఎలైట్ ప్రో ఖాతాలకు అందుబాటులో ఉంటాయి. ఈ యాప్‌లో ప్లాన్‌లు కొనుగోలు చేయలేరు — మీ ఖాతాలోని యాక్టివ్ ప్లాన్ ఆటోమేటిక్‌గా సింక్ అవుతుంది.'),
                 [{ text: language === 'en' ? 'OK' : 'సరే', style: 'cancel' }]
               );
               return;
@@ -1101,8 +1123,12 @@ export default function ManageProfessionalScreen({ navigation, route }: any) {
               Alert.alert(
                 language === 'en' ? 'Standard & Elite Account Feature' : 'ప్రో ప్రొడక్ట్ ఫీచర్',
                 language === 'en'
-                  ? 'Listing items in Local Market is included with Standard Pro (up to 15 items) and Elite Pro (up to 50 items) accounts. Listing tiers cannot be purchased inside this app — any active tier on your account syncs here automatically.'
-                  : 'కర్నూలు బజార్‌లో ఉత్పత్తుల జాబితా స్టాండర్డ్ ప్రో మరియు ఎలైట్ ప్రో ఖాతాలకు అందుబాటులో ఉంటుంది. ఈ యాప్‌లో ప్లాన్‌లు కొనుగోలు చేయలేరు — మీ ఖాతాలోని యాక్టివ్ ప్లాన్ ఆటోమేటిక్‌గా సింక్ అవుతుంది.',
+                  ? (PLAY_BILLING_ENABLED
+                      ? 'Listing items in Local Market is included with Standard Pro (up to 15 items) and Elite Pro (up to 50 items) accounts. Upgrade anytime using the Google Play upgrade card above.'
+                      : 'Listing items in Local Market is included with Standard Pro (up to 15 items) and Elite Pro (up to 50 items) accounts. Listing tiers cannot be purchased inside this app — any active tier on your account syncs here automatically.')
+                  : (PLAY_BILLING_ENABLED
+                      ? 'లోకల్ మార్కెట్‌లో ఉత్పత్తుల జాబితా స్టాండర్డ్ ప్రో మరియు ఎలైట్ ప్రో ఖాతాలకు అందుబాటులో ఉంటుంది. పైన ఉన్న Google Play కార్డ్ ద్వారా అప్‌గ్రేడ్ చేయండి.'
+                      : 'కర్నూలు బజార్‌లో ఉత్పత్తుల జాబితా స్టాండర్డ్ ప్రో మరియు ఎలైట్ ప్రో ఖాతాలకు అందుబాటులో ఉంటుంది. ఈ యాప్‌లో ప్లాన్‌లు కొనుగోలు చేయలేరు — మీ ఖాతాలోని యాక్టివ్ ప్లాన్ ఆటోమేటిక్‌గా సింక్ అవుతుంది.'),
                 [{ text: 'OK', style: 'cancel' }]
               );
               return;
@@ -1310,7 +1336,9 @@ export default function ManageProfessionalScreen({ navigation, route }: any) {
                 : 'Call & WhatsApp Inquiry Log'}
             </Text>
             <Text style={[styles.emptyLeadsSub, { color: '#78350F' }]}>
-              Live client inquiry details are included with Standard Pro &amp; Elite Pro accounts. Listing tiers cannot be purchased inside this app — any active tier on your account syncs here automatically.
+              {PLAY_BILLING_ENABLED
+                ? 'Live client inquiry details are included with Standard Pro & Elite Pro accounts. Upgrade anytime using the Google Play card above.'
+                : 'Live client inquiry details are included with Standard Pro & Elite Pro accounts. Listing tiers cannot be purchased inside this app — any active tier on your account syncs here automatically.'}
             </Text>
           </View>
         ) : leads.length === 0 ? (

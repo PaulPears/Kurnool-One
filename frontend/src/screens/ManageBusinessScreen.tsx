@@ -32,6 +32,8 @@ import {
   OfferItem,
 } from '../services/directoryService';
 import TierFeaturesAccordion from '../components/TierFeaturesAccordion';
+import PlayBillingUpgradeCard from '../components/PlayBillingUpgradeCard';
+import { PLAY_BILLING_ENABLED } from '../config/playBilling';
 
 const getBusinessPlanMeta = (b: BusinessItem | null) => {
   if (!b) {
@@ -536,8 +538,12 @@ export default function ManageBusinessScreen({ navigation, route }: any) {
       Alert.alert(
         language === 'en' ? 'Standard & Featured Account Perk' : 'స్టాండర్డ్ / ఫీచర్డ్ ఫీచర్',
         language === 'en'
-          ? 'Free Basic accounts include 1 storefront photo. Extended 10-photo galleries are included with Standard & Featured accounts. Listing tiers cannot be purchased inside this app — any active tier on your account syncs here automatically.'
-          : 'ఉచిత ఖాతాలో 1 ఫోటో ఉంటుంది. 10 ఫోటోల గ్యాలరీ స్టాండర్డ్ మరియు ఫీచర్డ్ ఖాతాలకు అందుబాటులో ఉంటుంది. ఈ యాప్‌లో ప్లాన్‌లు కొనుగోలు చేయలేరు — మీ ఖాతాలోని యాక్టివ్ ప్లాన్ ఇక్కడ ఆటోమేటిక్‌గా సింక్ అవుతుంది.',
+          ? (PLAY_BILLING_ENABLED
+              ? 'Free Basic accounts include 1 storefront photo. Upgrade to Standard or Featured via the Google Play upgrade card above to unlock 10-photo galleries.'
+              : 'Free Basic accounts include 1 storefront photo. Extended 10-photo galleries are included with Standard & Featured accounts. Listing tiers cannot be purchased inside this app — any active tier on your account syncs here automatically.')
+          : (PLAY_BILLING_ENABLED
+              ? 'ఉచిత ఖాతాలో 1 ఫోటో ఉంటుంది. 10 ఫోటోల గ్యాలరీ కోసం పైన ఉన్న Google Play అప్‌గ్రేడ్ కార్డ్ ద్వారా స్టాండర్డ్ లేదా ఫీచర్డ్ ప్లాన్‌కు అప్‌గ్రేడ్ చేయండి.'
+              : 'ఉచిత ఖాతాలో 1 ఫోటో ఉంటుంది. 10 ఫోటోల గ్యాలరీ స్టాండర్డ్ మరియు ఫీచర్డ్ ఖాతాలకు అందుబాటులో ఉంటుంది. ఈ యాప్‌లో ప్లాన్‌లు కొనుగోలు చేయలేరు — మీ ఖాతాలోని యాక్టివ్ ప్లాన్ ఇక్కడ ఆటోమేటిక్‌గా సింక్ అవుతుంది.'),
         [{ text: language === 'en' ? 'OK' : 'సరే', style: 'cancel' }]
       );
       return;
@@ -890,6 +896,14 @@ export default function ManageBusinessScreen({ navigation, route }: any) {
           language={language}
         />
 
+        <PlayBillingUpgradeCard
+          targetType="business"
+          targetId={business.id}
+          language={language}
+          autoPurchaseSku={route?.params?.autoPurchaseSku || null}
+          onUpgraded={() => { void loadData(); }}
+        />
+
         {/* Pending Activation Info Notice (Read-Only) */}
         {business.paymentStatus === 'unpaid' && (
           <View
@@ -910,8 +924,12 @@ export default function ManageBusinessScreen({ navigation, route }: any) {
             </View>
             <Text style={{ fontSize: 12.5, color: '#7F1D1D', lineHeight: 18 }}>
               {language === 'en'
-                ? 'This listing is currently awaiting account tier activation outside this app. Once active on your account, it syncs here automatically.'
-                : 'ఈ లిస్టింగ్ ప్రస్తుతం యాక్టివేషన్ కోసం వేచి ఉంది. మీ ఖాతాలో యాక్టివేట్ అయిన వెంటనే ఇక్కడ ఆటోమేటిక్‌గా సింక్ అవుతుంది.'}
+                ? (PLAY_BILLING_ENABLED
+                    ? 'This listing is currently awaiting activation. You can upgrade right now using the Google Play card above, or any active tier on your account will sync automatically.'
+                    : 'This listing is currently awaiting account tier activation outside this app. Once active on your account, it syncs here automatically.')
+                : (PLAY_BILLING_ENABLED
+                    ? 'ఈ లిస్టింగ్ యాక్టివేషన్ కోసం వేచి ఉంది. పైన ఉన్న Google Play కార్డ్ ద్వారా ఇప్పుడే అప్‌గ్రేడ్ చేయవచ్చు లేదా మీ ఖాతాలోని యాక్టివ్ ప్లాన్ ఆటోమేటిక్‌గా సింక్ అవుతుంది.'
+                    : 'ఈ లిస్టింగ్ ప్రస్తుతం యాక్టివేషన్ కోసం వేచి ఉంది. మీ ఖాతాలో యాక్టివేట్ అయిన వెంటనే ఇక్కడ ఆటోమేటిక్‌గా సింక్ అవుతుంది.')}
             </Text>
           </View>
         )}
@@ -953,8 +971,12 @@ export default function ManageBusinessScreen({ navigation, route }: any) {
               Alert.alert(
                 language === 'en' ? 'Standard & Featured Account Feature' : 'ప్రచార ఫీచర్',
                 language === 'en'
-                  ? 'Publishing Hot Deals and Festival Offers is included with Standard and Featured merchant accounts. Listing tiers cannot be purchased inside this app — any active tier on your account syncs here automatically.'
-                  : 'హాట్ డీల్స్ మరియు ఆఫర్లు స్టాండర్డ్ మరియు ఫీచర్డ్ ఖాతాలకు అందుబాటులో ఉంటాయి. ఈ యాప్‌లో ప్లాన్‌లు కొనుగోలు చేయలేరు — మీ ఖాతాలోని యాక్టివ్ ప్లాన్ ఆటోమేటిక్‌గా సింక్ అవుతుంది.',
+                  ? (PLAY_BILLING_ENABLED
+                      ? 'Publishing Hot Deals and Festival Offers is included with Standard and Featured accounts. Upgrade anytime using the Google Play upgrade card above.'
+                      : 'Publishing Hot Deals and Festival Offers is included with Standard and Featured merchant accounts. Listing tiers cannot be purchased inside this app — any active tier on your account syncs here automatically.')
+                  : (PLAY_BILLING_ENABLED
+                      ? 'హాట్ డీల్స్ మరియు ఆఫర్లు స్టాండర్డ్ మరియు ఫీచర్డ్ ఖాతాలకు అందుబాటులో ఉంటాయి. పైన ఉన్న Google Play కార్డ్ ద్వారా అప్‌గ్రేడ్ చేయండి.'
+                      : 'హాట్ డీల్స్ మరియు ఆఫర్లు స్టాండర్డ్ మరియు ఫీచర్డ్ ఖాతాలకు అందుబాటులో ఉంటాయి. ఈ యాప్‌లో ప్లాన్‌లు కొనుగోలు చేయలేరు — మీ ఖాతాలోని యాక్టివ్ ప్లాన్ ఆటోమేటిక్‌గా సింక్ అవుతుంది.'),
                 [{ text: language === 'en' ? 'OK' : 'సరే', style: 'cancel' }]
               );
               return;
@@ -1110,8 +1132,12 @@ export default function ManageBusinessScreen({ navigation, route }: any) {
               Alert.alert(
                 language === 'en' ? 'Standard & Featured Account Feature' : 'స్టోర్ ప్రొడక్ట్ ఫీచర్',
                 language === 'en'
-                  ? 'Posting items in Local Market is included with Standard (up to 15 items) and Featured (up to 50 items) accounts. Listing tiers cannot be purchased inside this app — any active tier on your account syncs here automatically.'
-                  : 'లోకల్ మార్కెట్‌లో స్టోర్ ఉత్పత్తుల పోస్టింగ్ స్టాండర్డ్ మరియు ఫీచర్డ్ ఖాతాలకు అందుబాటులో ఉంటుంది. ఈ యాప్‌లో ప్లాన్‌లు కొనుగోలు చేయలేరు — మీ ఖాతాలోని యాక్టివ్ ప్లాన్ ఆటోమేటిక్‌గా సింక్ అవుతుంది.',
+                  ? (PLAY_BILLING_ENABLED
+                      ? 'Posting items in Local Market is included with Standard (up to 15 items) and Featured (up to 50 items) accounts. Upgrade anytime using the Google Play upgrade card above.'
+                      : 'Posting items in Local Market is included with Standard (up to 15 items) and Featured (up to 50 items) accounts. Listing tiers cannot be purchased inside this app — any active tier on your account syncs here automatically.')
+                  : (PLAY_BILLING_ENABLED
+                      ? 'లోకల్ మార్కెట్‌లో స్టోర్ ఉత్పత్తుల పోస్టింగ్ స్టాండర్డ్ మరియు ఫీచర్డ్ ఖాతాలకు అందుబాటులో ఉంటుంది. పైన ఉన్న Google Play కార్డ్ ద్వారా అప్‌గ్రేడ్ చేయండి.'
+                      : 'లోకల్ మార్కెట్‌లో స్టోర్ ఉత్పత్తుల పోస్టింగ్ స్టాండర్డ్ మరియు ఫీచర్డ్ ఖాతాలకు అందుబాటులో ఉంటుంది. ఈ యాప్‌లో ప్లాన్‌లు కొనుగోలు చేయలేరు — మీ ఖాతాలోని యాక్టివ్ ప్లాన్ ఆటోమేటిక్‌గా సింక్ అవుతుంది.'),
                 [{ text: 'OK', style: 'cancel' }]
               );
               return;
@@ -1231,7 +1257,9 @@ export default function ManageBusinessScreen({ navigation, route }: any) {
                 : 'Call & WhatsApp Inquiry Log'}
             </Text>
             <Text style={[styles.emptyLeadsSub, { color: '#78350F' }]}>
-              Live customer inquiry details are included with Standard &amp; Featured business accounts. Listing tiers cannot be purchased inside this app — any active tier on your account syncs here automatically.
+              {PLAY_BILLING_ENABLED
+                ? 'Live customer inquiry details are included with Standard & Featured business accounts. Upgrade anytime using the Google Play card above.'
+                : 'Live customer inquiry details are included with Standard & Featured business accounts. Listing tiers cannot be purchased inside this app — any active tier on your account syncs here automatically.'}
             </Text>
           </View>
         ) : leads.length === 0 ? (

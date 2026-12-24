@@ -809,6 +809,11 @@ export default function RevenueLedgerPanel() {
                         <span className="text-[10px] text-slate-500 block">
                           {r.gateway === 'manual_admin' ? 'Manual Grant' : r.gateway === 'google_play' ? 'Google Play' : 'Cashfree PG'} • {r.isRenewal ? 'Renewal' : 'New'}
                         </span>
+                        {r.gateway === 'google_play' && (r.status === 'paid' || r.status === 'active') && (
+                          <span className="text-[9px] text-sky-400/90 block mt-0.5">
+                            Refund via Play Console (RTDN auto-syncs)
+                          </span>
+                        )}
                       </td>
 
                       <td className="py-3 px-4">
