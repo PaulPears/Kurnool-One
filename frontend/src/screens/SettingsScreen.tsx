@@ -325,7 +325,7 @@ export default function SettingsScreen({ navigation }: any) {
           />
           <Text style={styles.footerAppName}>KURNOOL ONE • కర్నూలు వన్</Text>
           <Text style={styles.footerVersion}>
-            Version {Application.nativeApplicationVersion || '1.0.12'} (Build {Application.nativeBuildVersion || '13'})
+            Version {Application.nativeApplicationVersion || '1.0.13'} (Build {Application.nativeBuildVersion || '14'})
           </Text>
           <Text style={styles.footerSub}>Proudly Made for the Citizens of Historic Kurnool</Text>
         </View>
